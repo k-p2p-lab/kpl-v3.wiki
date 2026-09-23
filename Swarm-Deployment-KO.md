@@ -8,7 +8,7 @@
 
 하나 이상의 Linux 서버에서 활성 Swarm manager의 `scripts/swarm.sh`로 `stack.swarm.yaml`을 배포·관리합니다. Swarm은 **선택한 서버마다 Agent 하나**를 유지하고, Controller가 실험의 Peer를 Agent에 배분합니다. Peer는 해당 서버의 독립 Docker 컨테이너입니다. Swarm 서비스처럼 Peer를 다른 서버로 자동 재배치하지 않습니다.
 
-실행 가능한 배포 근거는 [`stack.swarm.yaml`](https://github.com/k-p2p-lab/v3/blob/master/stack.swarm.yaml), [`scripts/swarm.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm.sh), [`scripts/swarm-config.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm-config.sh)입니다. 실제 서비스·네트워크 대응은 [v3 아키텍처](https://github.com/k-p2p-lab/v3/wiki/Architecture-KO)를, 개념 아키텍처는 [Hub](https://github.com/k-p2p-lab/v3/wiki/Project-Overview-KO)를 참고하십시오.
+실행 가능한 배포 근거는 [`stack.swarm.yaml`](https://github.com/k-p2p-lab/v3/blob/master/stack.swarm.yaml), [`scripts/swarm.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm.sh), [`scripts/swarm-config.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm-config.sh)입니다. 실제 서비스·네트워크 대응은 [v3 아키텍처](https://github.com/k-p2p-lab/v3/wiki/Architecture-KO)를, 개념 아키텍처는 [공통 개념](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO)를 참고하십시오.
 
 ## 배포 전 준비
 

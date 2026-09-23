@@ -4,7 +4,7 @@ English | [한국어](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-K
 
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) · [v3 index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index)
 
-This wiki is the canonical home for both project-wide and v3 implementation documentation. The former Hub/v3 split is retained as a distinction between page responsibilities, rather than separate copies of documentation.
+This wiki is the canonical home for both project-wide and v3 implementation documentation. Project concepts and v3 implementation contracts have separate page responsibilities within this wiki.
 
 ## Repository ownership
 
@@ -12,7 +12,6 @@ This wiki is the canonical home for both project-wide and v3 implementation docu
 | --- | --- |
 | `v3.wiki` | Project concepts, research/publications, all operator/developer guides, schemas/formulas, navigation, and documentation images |
 | `v3` | Source code, deployment files, executable examples, tests, machine-readable validation inputs, and README links to the wiki |
-| `hub` | Project entry README, source/wiki links, and branding assets |
 
 Within the wiki, ask **“Would this remain true if the implementation changed?”** Stable intent belongs to project pages; behavior tied to a software revision belongs to v3 pages. Link between the two instead of duplicating a contract.
 
@@ -29,9 +28,11 @@ Within the wiki, ask **“Would this remain true if the implementation changed?�
 
 A v2 compatibility table for v3 belongs with v3 compatibility pages. A publication about v2 belongs in Publications. Performance evidence stays with its implementation scope, fixture, environment, and limitations.
 
-## Hub structure
+<a id="hub-structure"></a>
 
-Former Hub documents now form the project section of this wiki.
+## Project pages
+
+Project purpose, concepts, research, and publications are maintained directly in these wiki pages.
 
 | Document | Responsibility |
 | --- | --- |
@@ -41,7 +42,7 @@ Former Hub documents now form the project section of this wiki.
 | [PUBLICATIONS](https://github.com/k-p2p-lab/v3/wiki/Publications) | Platform publications, studies using K-P2PLab, and citation guidance |
 | This document | Ownership, splitting, navigation, and maintenance rules for the unified wiki |
 
-Keep operational examples and current capabilities in v3 pages. The Hub repository README points to the wiki. Research-method explanations and publications remain separate because they serve different readers and change for different reasons.
+Keep operational examples and current capabilities in v3 pages. The v3 README provides a short entry point to this wiki. Research-method explanations and publications remain separate because they serve different readers and change for different reasons.
 
 ## Implementation structure
 
@@ -75,7 +76,7 @@ Split when the reader's task or the content's owner changes. Do not split solely
 
 Use full wiki URLs for Markdown links, without `.md`, for example `[Agent capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity)`. Preserve section anchors when editing a page. Code, directory, and example links must use the v3 repository’s `blob`/`tree` URLs; local `../internal` paths resolve in the wiki repository and cannot identify v3 sources. Wiki images live under `images/` and use raw wiki URLs.
 
-When code behavior changes, update its owning wiki page and Korean pair with the corresponding source revision. Keep Home, the index, and Sidebar aligned when adding or renaming pages. Repository READMEs are short entry points; do not recreate detailed guides under either repository’s `docs` directory.
+When code behavior changes, update its owning wiki page and Korean pair with the corresponding source revision. Keep Home, the index, and Sidebar aligned when adding or renaming pages. The v3 README is a short entry point. Keep documentation and images in the wiki; do not recreate a `docs` directory in v3.
 
 ## Local editing and validation
 
@@ -98,7 +99,9 @@ The migration imported 56 Markdown documents (28 English/Korean pairs), includin
 
 | Source | Migration baseline |
 | --- | --- |
-| hub | [b399b16f3a52](https://github.com/k-p2p-lab/hub/commit/b399b16f3a520692aa64ec282eb21f86c2cb1538) |
+| Former project repository | `b399b16f3a520692aa64ec282eb21f86c2cb1538` |
 | v3 | [c20624ac6d21](https://github.com/k-p2p-lab/v3/commit/c20624ac6d21e831188d5183ddc3ed424c1d34b3) |
 
-Detailed Markdown pages were removed from Hub/v3 `docs`; short directory READMEs now point here. Use the migration map to find a former page, or Git history to read its original version. The v2 audit manifest moved to [`scripts/data/v2-analysis-coverage.json`](https://github.com/k-p2p-lab/v3/blob/master/scripts/data/v2-analysis-coverage.json) in v3 because the audit script consumes it. It remains versioned with the code, while the explanatory coverage page lives in this wiki.
+The former Hub repository is retired; its content, logo, and diagrams are owned by this wiki. The v3 `docs` directory, including its entry stubs and architecture image, has been removed. The migration map retains former path/revision identifiers solely as provenance; it requires no access to the old repository. Wiki Git history tracks subsequent documentation changes. The v2 audit manifest moved to [`scripts/data/v2-analysis-coverage.json`](https://github.com/k-p2p-lab/v3/blob/master/scripts/data/v2-analysis-coverage.json) in v3 because the audit script consumes it. It remains versioned with the code, while the explanatory coverage page lives in this wiki.
+
+The `wikiAssets` entries in the migration map record the original paths, wiki paths, and SHA-256 hashes of the logo and architecture PNG. Conceptual, experiment-cycle, and implementation diagrams are also retained as Mermaid source in their wiki pages.

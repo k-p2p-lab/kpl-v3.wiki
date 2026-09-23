@@ -8,6 +8,14 @@
 
 이 문서는 [공통 개념](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO)의 프로젝트 공통 개념을 현재 v3 구현에 대응시킵니다. v3 소스 저장소에 구현된 실행 컴포넌트, Docker 배치, 통신 경로와 격리 보장을 설명합니다. 프로젝트 목표, 버전에 독립적인 설계 원칙, 연구 배경과 출판물은 이 위키의 별도 페이지에서 관리합니다.
 
+## 아키텍처 개요
+
+![K-P2PLab v3 아키텍처 개요](https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/architecture-v3.png)
+
+영역은 제어·관측·Peer 실행의 책임을 요약합니다. 그림의 Control/P2P network 구분은 개요이며, 실제 overlay 연결과 트래픽 경로는 [Docker 네트워크와 외부 공개 endpoint](#docker-네트워크와-외부-공개-endpoint)를 기준으로 확인하십시오. 원본 PNG도 이 위키에 보관합니다.
+
+## 구성 요소와 통신 도식
+
 ```mermaid
 flowchart TB
     operator["운영자 브라우저 또는 REST client"]

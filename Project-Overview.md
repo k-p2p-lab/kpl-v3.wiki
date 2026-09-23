@@ -47,7 +47,7 @@ This page is the **project overview** in the unified K-P2PLab Wiki. It connects 
 | Installation, configuration, execution, recovery, and analysis | [v3 documentation][v3-docs] |
 | Where to write or update a document | [Wiki documentation guide](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide) |
 
-This wiki separates project-wide concepts and research context from v3 implementation contracts. For overlapping topics, link from the concept to the relevant v3 guide instead of copying commands, defaults, or formulas. The Hub and v3 repository READMEs link here; source code and runnable examples remain in v3.
+This wiki separates project-wide concepts and research context from v3 implementation contracts. For overlapping topics, link from the concept to the relevant v3 guide instead of copying commands, defaults, or formulas. The v3 repository README links here; source code and runnable examples remain in v3.
 
 ## Current v3 Capabilities
 

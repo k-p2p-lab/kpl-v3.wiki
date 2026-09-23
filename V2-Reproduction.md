@@ -8,7 +8,7 @@ English | [Korean](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction-KO)
 
 This review uses the actual Controller/Peer code in `kpl-v2` and `exp/exp-2603_churn-02.sh` as its reference. Where documentation and implementation differ, the implementation takes precedence. The settings below reproduce the main experimental conditions; they do not reproduce the exact packet order or topology of a historical run.
 
-These compatibility details belong to v3. For the project-wide version history and research context, see the [Hub](https://github.com/k-p2p-lab/hub).
+These compatibility details belong to v3. For the project-wide version history and research context, see the [project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview).
 
 ## Container isolation and placement
 

@@ -4,7 +4,7 @@ English | [한국어](https://github.com/k-p2p-lab/v3/wiki/Home-KO)
 
 <img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/logo.png" alt="K-P2PLab" width="160">
 
-The unified documentation for K-P2PLab: project concepts and research, plus deployment, experiments, operations, and reference for the v3 implementation. Detailed guides previously maintained in the Hub and v3 `docs` directories live here.
+The unified documentation for K-P2PLab: project concepts and research, plus deployment, experiments, operations, and reference for the v3 implementation. All project and implementation guides, diagrams, and documentation images are maintained here.
 
 ## Start here
 
@@ -35,4 +35,4 @@ Run shell commands and example paths from the **v3 source repository root**. Use
 
 Project-level principles and v3 implementation contracts remain distinct within this wiki. Exact fields, defaults, formulas, and failure handling belong to their reference pages. Historical benchmark/validation records describe their recorded conditions; they do not verify the current deployment.
 
-[Hub repository](https://github.com/k-p2p-lab/hub) · [v3 source](https://github.com/k-p2p-lab/v3) · [Local wiki editing](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide#local-editing-and-validation)
+[v3 source](https://github.com/k-p2p-lab/v3) · [Local wiki editing](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide#local-editing-and-validation)

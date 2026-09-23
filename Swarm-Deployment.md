@@ -8,7 +8,7 @@ English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO)
 
 Deploy and manage `stack.swarm.yaml` from an active Swarm manager using `scripts/swarm.sh`, on one or more Linux servers. Swarm maintains **one Agent on each selected server**, and the Controller distributes an experiment's Peers among those Agents. Each Peer is a separate Docker container on its assigned server. Peers are not automatically rescheduled to another server as Swarm services would be.
 
-The executable deployment sources are [`stack.swarm.yaml`](https://github.com/k-p2p-lab/v3/blob/master/stack.swarm.yaml), [`scripts/swarm.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm.sh), and [`scripts/swarm-config.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm-config.sh). See [v3 architecture](https://github.com/k-p2p-lab/v3/wiki/Architecture) for actual service/network mapping and the [Hub](https://github.com/k-p2p-lab/hub) for conceptual architecture.
+The executable deployment sources are [`stack.swarm.yaml`](https://github.com/k-p2p-lab/v3/blob/master/stack.swarm.yaml), [`scripts/swarm.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm.sh), and [`scripts/swarm-config.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm-config.sh). See [v3 architecture](https://github.com/k-p2p-lab/v3/wiki/Architecture) for actual service/network mapping and [conceptual architecture](https://github.com/k-p2p-lab/v3/wiki/Concepts) for the logical responsibilities.
 
 ## Before Deployment
 

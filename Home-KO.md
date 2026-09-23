@@ -4,7 +4,7 @@
 
 <img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/logo.png" alt="K-P2PLab" width="160">
 
-K-P2PLab의 통합 문서입니다. 프로젝트 공통 개념·연구부터 v3 구현체의 배포·실험·운영·참조까지 안내합니다. 기존 Hub와 v3의 `docs`에 있던 상세 문서를 이곳에서 관리합니다.
+K-P2PLab의 통합 문서입니다. 프로젝트 공통 개념·연구부터 v3 구현체의 배포·실험·운영·참조까지 안내합니다. 프로젝트와 구현체의 상세 문서·도식·문서 이미지를 모두 이곳에서 관리합니다.
 
 ## 시작하기
 
@@ -35,4 +35,4 @@ K-P2PLab의 통합 문서입니다. 프로젝트 공통 개념·연구부터 v3 
 
 이 위키에서도 프로젝트 공통 원칙과 v3 구현 계약을 구분합니다. 정확한 필드·기본값·수식·실패 처리는 해당 참조 페이지에서 관리합니다. 과거 벤치마크·검증은 당시 조건의 기록이며 현재 배포를 검증한 결과는 아닙니다.
 
-[Hub 저장소](https://github.com/k-p2p-lab/hub) · [v3 소스](https://github.com/k-p2p-lab/v3) · [위키 로컬 편집](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO#로컬-편집과-검증)
+[v3 소스](https://github.com/k-p2p-lab/v3) · [위키 로컬 편집](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO#로컬-편집과-검증)

@@ -288,5 +288,20 @@
   ],
   "sourceAssets": {
     "v3/docs/v2-analysis-coverage.json": "v3/scripts/data/v2-analysis-coverage.json"
-  }
+  },
+  "retiredRepositories": [
+    "hub"
+  ],
+  "wikiAssets": [
+    {
+      "source": "hub/figs/logo.png",
+      "path": "images/logo.png",
+      "sha256": "1f53a5af31bdc3b1bac009feaeab7f04be44627f371a21e447f8cc4557cb3a0e"
+    },
+    {
+      "source": "v3/docs/images/architecture-v3.png",
+      "path": "images/architecture-v3.png",
+      "sha256": "a53cd245393d8f3b6939b191537c7626cd17e89bcc5cda6f05bd261f6cc4842d"
+    }
+  ]
 }

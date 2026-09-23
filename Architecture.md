@@ -8,6 +8,14 @@ English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Architecture-KO)
 
 This document maps the project-wide concepts in [Concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) to the current v3 implementation. It describes the executable components, Docker placement, communication paths, and isolation guarantees implemented in the v3 source repository. Project goals, version-independent design principles, research context, and publications occupy separate pages in this wiki.
 
+## Architecture overview
+
+![K-P2PLab v3 architecture overview](https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/architecture-v3.png)
+
+The areas summarize control, observation, and Peer execution responsibilities. The Control/P2P network labels describe this overview; use [Docker networks and exposed endpoints](#docker-networks-and-exposed-endpoints) for the actual overlay attachments and traffic paths. The original PNG is stored in this wiki.
+
+## Component and communication diagram
+
 ```mermaid
 flowchart TB
     operator["Operator browser or REST client"]
