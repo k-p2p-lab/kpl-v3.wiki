@@ -1,10 +1,10 @@
-# K-P2PLab Wiki
+# 한국어 문서
 
-[English](https://github.com/k-p2p-lab/v3/wiki/Home) | 한국어
+[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › 한국어 문서
 
 <img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/logo.png" alt="K-P2PLab" width="160">
 
-K-P2PLab의 통합 문서입니다. 프로젝트 공통 개념·연구부터 v3 구현체의 배포·실험·운영·참조까지 안내합니다. 프로젝트와 구현체의 상세 문서·도식·문서 이미지를 모두 이곳에서 관리합니다.
+영어 문서를 기본으로 하는 K-P2PLab 위키의 한국어 문서 섹션입니다. 아래 목차에서 프로젝트 개념·연구와 v3 배포·실험·운영·참조를 한국어로 읽을 수 있습니다. 각 문서 상단의 **영어 원문** 링크로 해당 영어 페이지를 확인할 수 있습니다.
 
 ## 시작하기
 

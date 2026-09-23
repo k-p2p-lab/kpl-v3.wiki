@@ -1,7 +1,5 @@
 # Agent Capacity and Peer Placement
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -42,3 +40,7 @@ The Controller serializes reservations across concurrent experiments. An Agent h
 Docker creation admission receives a 45-second budget. After admission, configuration copying, startup, and address inspection share a fresh 45-second budget. A shorter original deadline limits both stages. Cancellation during admission is held until its bounded result is collected so cleanup can identify a late-created container; startup steps are immediately cancelable. See [`internal/agent/docker.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/docker.go). If a busy server repeatedly exceeds these limits, lower join `parallelism` and capacity and investigate disk and daemon load.
 
 Check [overlay and deployment limits](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment#distribution-and-capacity) before increasing total capacity. Use [monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring) for observed readiness, cleanup queues, and process load, and the [performance investigation](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance) for a repeatable development benchmark.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO).

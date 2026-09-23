@@ -1,7 +1,5 @@
 # Protocol configuration reference
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -292,3 +290,7 @@ The schema is split across [common node configuration](https://github.com/k-p2p-
 
 
 Scalar struct fields are covered by the typed schema. Library options that accept Go functions or interfaces use the named policies described here. Arbitrary score functions, validators, stores, discovery providers, feature tests, tracer implementations, request hooks, and Kademlia `WithCustomMessageSender` implementations require a code extension; YAML does not execute Go or load arbitrary implementations. KPL retains its telemetry tracers and Peer network isolation so protocol options remain observable within the experiment system.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options-KO).

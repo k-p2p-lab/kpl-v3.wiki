@@ -1,7 +1,5 @@
 # Swarm Deployment and Operations
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -339,3 +337,7 @@ The environment consisted of **two isolated Docker daemons on the same WSL2 Linu
 | Clean shutdown | Run `run-20260904T040249Z-34d32bbb9559adbba6519a558c6cc107` completed; both Agents reported activeNodes 0, and each daemon had zero remaining Peer containers |
 
 The historical publication and delivery counts above came from cumulative `kpl_events_total`; the snapshot summaries at that time used the recent-event buffer. Current v3 run summaries accumulate independently of that buffer, as defined in [experiment metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics). The first load run exposed a shared 45-second creation-and-startup timeout that terminated a Peer. The results above were obtained after separating those stage budgets.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO).

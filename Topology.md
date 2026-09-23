@@ -1,7 +1,5 @@
 # Inspect Transport, Kademlia, and GossipSub Topology
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Topology-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -85,3 +83,7 @@ During a run, the Controller saves group state/degree/clustering/score summaries
 ## Development checks
 
 Use `make test-linux` or `docker build --target test -t kpl-v3:test .` with an already available Linux Docker engine for Peer mesh/DHT snapshots, Agent ordering/copying, Controller edges/freshness, and embedded HTML checks. Run native `go test ./...` only on Linux; do not execute Go tests or test binaries on Windows. Run `node --test internal/webui/topology_test.cjs internal/webui/topology-layout_test.cjs` with a modern Node.js runtime for layer/topic filters, sector layout and settling, churn, camera behavior, and DOM interaction regressions. The JavaScript tests use built-in Node.js modules and require no npm packages. These checks do not replace a browser visual review or a real multi-server experiment. See the [development guide](https://github.com/k-p2p-lab/v3/wiki/Development) for the full validation boundary.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Topology-KO).

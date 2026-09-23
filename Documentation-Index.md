@@ -1,7 +1,5 @@
 # K-P2PLab v3 Documentation
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Repository and quick start](https://github.com/k-p2p-lab/v3/wiki/Getting-Started) · [Concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) · [Documentation policy](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide)
@@ -63,3 +61,7 @@ This is the task map for v3 within the unified wiki. Project concepts, research 
 | [v2 analysis coverage](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage) | Source inventory, analysis/visualization mapping, definitions, and evidence limits |
 
 The [version comparison manifest](https://github.com/k-p2p-lab/v3/blob/master/scripts/data/v2-analysis-coverage.json) supports the v2 audit. Runnable YAML inputs remain in the v3 source repository’s [`examples/`](https://github.com/k-p2p-lab/v3/tree/master/examples). Historical results and benchmarks describe their recorded environment; they are not current deployment verification.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO).

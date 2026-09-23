@@ -1,7 +1,5 @@
 # Development Guide
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Development-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -77,3 +75,7 @@ python3 scripts/audit-v2-analysis.py --v2 ../v2
 ```
 
 This detects changed v2 analysis fields/source hashes; it does not prove numerical equivalence or current runtime validation. Distinguish performed checks from retained historical records, and do not add separate bug-fix diaries during documentation updates.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Development-KO).

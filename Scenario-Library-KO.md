@@ -1,8 +1,6 @@
 # 시나리오 라이브러리
 
-[English](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library) | 한국어
-
-[위키 홈](https://github.com/k-p2p-lab/v3/wiki/Home-KO)
+[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library)
 
 [문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
 

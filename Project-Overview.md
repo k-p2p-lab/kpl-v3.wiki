@@ -8,11 +8,6 @@
   </p>
 
   <p>
-    <b>English</b> ·
-    <a href="https://github.com/k-p2p-lab/v3/wiki/Project-Overview-KO">한국어</a>
-  </p>
-
-  <p>
     <b>Overview</b> ·
     <a href="https://github.com/k-p2p-lab/v3/wiki/Concepts">Concepts</a> ·
     <a href="https://github.com/k-p2p-lab/v3/wiki/Research">Research</a> ·
@@ -95,3 +90,7 @@ For installation, configuration, supported features, and implementation-specific
 [v1-paper]: https://doi.org/10.22670/knom.2024.27.2.40
 [v2-paper]: https://doi.org/10.23919/APNOMS67058.2025.11181317
 [v3-docs]: https://github.com/k-p2p-lab/v3/wiki/Documentation-Index
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Project-Overview-KO).

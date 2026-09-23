@@ -1,7 +1,5 @@
 # v2 analysis and visualization coverage
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -61,3 +59,7 @@ Exact formulas, aggregation, graph sampling and Eager/Lazy inference belong in [
 New detailed IDs and graph edges exist only in logs collected after deploying that version. See [API](https://github.com/k-p2p-lab/v3/wiki/API#detailed-peer-logs) for fields/omission limits, [retention](https://github.com/k-p2p-lab/v3/wiki/Results#analysis-and-image-retention) for source/analysis/image boundaries, and [bandwidth](https://github.com/k-p2p-lab/v3/wiki/Bandwidth) for the additional measured stream-usage definition.
 
 Validation is in [research metrics](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_research_test.go), [origin inference](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_origin_test.go), [Peer tracing](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/tracer_test.go), [research UI](https://github.com/k-p2p-lab/v3/blob/master/internal/webui/research_test.cjs), and [result image](https://github.com/k-p2p-lab/v3/blob/master/internal/webui/result_images_test.cjs) tests. See [development](https://github.com/k-p2p-lab/v3/wiki/Development#documentation) for the source-inventory check.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage-KO).

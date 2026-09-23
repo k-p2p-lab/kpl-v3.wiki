@@ -1,7 +1,5 @@
 # Run, Stop, and Recover Experiments
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -64,3 +62,7 @@ Both modes wait for prior Peer cleanup before new work starts. Resolve unreachab
 The initial **Scenario estimate** combines waits, repeats and sampled intervals while accounting for overlapping background jobs, `wait-jobs`, `stop-all`, and `onExit`. Readiness barriers initially use their configured timeout allowance. Request counts use the configured maxima; actual eligible publishers/leavers may be fewer. Node startup, capacity waits, request processing and cleanup are not known in advance. As phases finish, their actual boundaries replace predictions. Completed successful Runs in the same active group supply average phase and total times, including cleanup, for later estimates; **Based on N completed runs** identifies this correction.
 
 These are estimates, not deadlines. **Estimating…** means there is not enough timing information. If a Run exceeds its estimate, **Taking longer than estimated** appears and later queued Run/group estimates move forward. Stopping or finishing a Run removes its forecast. Estimates do not schedule an automatic stop and are not retained in saved results.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO).

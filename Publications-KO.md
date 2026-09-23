@@ -1,8 +1,6 @@
 # 출판물과 인용
 
-[English](https://github.com/k-p2p-lab/v3/wiki/Publications) | 한국어
-
-[위키 홈](https://github.com/k-p2p-lab/v3/wiki/Home-KO)
+[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Publications)
 
 [프로젝트 소개](https://github.com/k-p2p-lab/v3/wiki/Project-Overview-KO) · [개념](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO) · [연구](https://github.com/k-p2p-lab/v3/wiki/Research-KO) · [출판·인용](https://github.com/k-p2p-lab/v3/wiki/Publications-KO) · [문서 기준](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO)
 

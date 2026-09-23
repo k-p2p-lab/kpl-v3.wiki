@@ -1,7 +1,5 @@
 # Scenario Configuration Reference
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -259,3 +257,7 @@ A non-zero scenario seed reproduces sampled delays, distribution samples, and ra
 The Docker runtime isolates each Peer and supports per-node P2P egress conditions. `wait-ready` confirms Peer initialization and API readiness; it does not verify mesh convergence. Periodic topic discovery repairs transport candidates under churn, while GossipSub heartbeat and GRAFT processing still need time to converge. Add a settling phase when the experiment needs it. Scenario seeds reproduce application sampling and ordering under the documented conditions, but do not promise identical kernel packet impairment or network timing. HopWave is not supported.
 
 Stopped-node history is retained in memory and included in full Agent registration and full Controller snapshots. Routine partial heartbeats, discovery, and dashboard SSE use active nodes and pending updates, avoiding repeated full-history processing. This does not bound retained memory or full-snapshot size: long-running, high-volume churn still needs a bounded retention policy and a separate paginated history API. Set an explicit `parallelism` for large parallel phases; omitting it still permits the whole batch to run concurrently.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference-KO).

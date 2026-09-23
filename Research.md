@@ -1,7 +1,5 @@
 # Research Design and Reporting
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Research-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview) · [Concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) · [Research](https://github.com/k-p2p-lab/v3/wiki/Research) · [Publications](https://github.com/k-p2p-lab/v3/wiki/Publications) · [Documentation policy](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide)
@@ -113,3 +111,7 @@ Follow the [version-specific citation guidance](https://github.com/k-p2p-lab/v3/
 
 [v3-results]: https://github.com/k-p2p-lab/v3/wiki/Results
 [v3-recovery]: https://github.com/k-p2p-lab/v3/wiki/Experiments
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Research-KO).

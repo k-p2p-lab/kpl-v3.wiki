@@ -1,7 +1,5 @@
 # Concepts and Architecture
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview) · [Concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) · [Research](https://github.com/k-p2p-lab/v3/wiki/Research) · [Publications](https://github.com/k-p2p-lab/v3/wiki/Publications) · [Documentation policy](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide)
@@ -100,3 +98,7 @@ Hosts of different sizes can use capacity-proportional placement. A ratio of Pee
 
 [v3-capacity]: https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity
 [v3-architecture]: https://github.com/k-p2p-lab/v3/wiki/Architecture
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO).

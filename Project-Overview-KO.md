@@ -8,11 +8,6 @@
   </p>
 
   <p>
-    <a href="https://github.com/k-p2p-lab/v3/wiki/Project-Overview">English</a> ·
-    <b>한국어</b>
-  </p>
-
-  <p>
     <b>개요</b> ·
     <a href="https://github.com/k-p2p-lab/v3/wiki/Concepts-KO">개념</a> ·
     <a href="https://github.com/k-p2p-lab/v3/wiki/Research-KO">연구</a> ·
@@ -24,7 +19,7 @@
 
 ---
 
-[위키 홈](https://github.com/k-p2p-lab/v3/wiki/Home-KO)
+[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Project-Overview)
 
 ## 개요
 

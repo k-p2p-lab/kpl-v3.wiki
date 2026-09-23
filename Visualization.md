@@ -1,7 +1,5 @@
 # Experiment result images
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -69,3 +67,7 @@ The [background analysis API](https://github.com/k-p2p-lab/v3/wiki/API#backgroun
 The server retains completed analysis JSON. The browser generates PNGs, CSVs and comparison ZIPs while the view is open. The **Download results** source ZIP, **Download analysis JSON**, and **Download all PNG + CSV (ZIP)** are different artifacts. See [analysis and image retention](https://github.com/k-p2p-lab/v3/wiki/Results#analysis-and-image-retention) for contents and persistence.
 
 [Experiment metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics) · [v2 coverage](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage) · [Bandwidth](https://github.com/k-p2p-lab/v3/wiki/Bandwidth)
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO).

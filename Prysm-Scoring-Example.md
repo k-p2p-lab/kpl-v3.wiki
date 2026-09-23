@@ -1,7 +1,5 @@
 # Three delay cohorts with Prysm beacon-block scoring
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Prysm-Scoring-Example-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -92,3 +90,7 @@ jq --arg run "$KPL_RUN_ID" -f scripts/score-cohorts.jq \
 Grafana **KP2PLab Experiment Analysis** provides run-level delivery/coverage, latency, and graft/prune traffic. `kpl_nodes` and `kpl_network_configured_*` have group labels; existing delivery/latency metrics do not. Balanced placement means Agent filters cannot substitute for cohorts. A `1s` delivery deadline can miss multi-hop or TCP-retransmitted messages without invalid-message penalties. Check unknown pairs, pending publications, and telemetry drops. Export the result ZIP separately for complete collected events and session-window metrics; the score JSONL remains a separate artifact.
 
 For a scoring-off control, copy the YAML, change its `name`, and set the shared `score.enabled` to `false`; all three profiles inherit it. Keep delays, churn, mesh, publishing, and seed fixed and run it separately. Compare repeated runs with actual populations and publication counts: a seed does not reproduce container timing or protocol outcomes. See [metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics) and [protocol options](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options).
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Prysm-Scoring-Example-KO).

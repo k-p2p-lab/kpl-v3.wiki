@@ -1,7 +1,5 @@
 # Wiki Documentation Guide
 
-English | [한국어](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) · [v3 index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index)
 
 This wiki is the canonical home for both project-wide and v3 implementation documentation. Project concepts and v3 implementation contracts have separate page responsibilities within this wiki.
@@ -72,7 +70,9 @@ Split when the reader's task or the content's owner changes. Do not split solely
 
 ## Navigation and maintenance
 
-`Home.md` and `Home-KO.md` are the entry points. `_Sidebar.md` lists both languages for every topic; `_Footer.md` supplies common navigation. Use stable, flat ASCII page names such as `Agent-Capacity.md` and `Agent-Capacity-KO.md`. English is the default. Update both languages, section coverage, examples, and destinations together; keep actual English UI labels in Korean instructions.
+English is the primary documentation: `Home.md` is the main entry point, and the default sidebar, index, and footer use English. `_Sidebar.md` keeps Korean navigation in a collapsed **한국어 문서** section. `Home-KO.md` is the landing page for those translations. English pages link to their Korean translation at the bottom; Korean pages link back to their section and the corresponding English original at the top.
+
+Use stable, flat ASCII page names such as `Agent-Capacity.md` and `Agent-Capacity-KO.md`; the Korean subsection is organized through navigation while existing page URLs remain stable. Update the English original first and keep Korean section coverage, examples, and destinations aligned with it. Keep actual English UI labels in Korean instructions.
 
 Use full wiki URLs for Markdown links, without `.md`, for example `[Agent capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity)`. Preserve section anchors when editing a page. Code, directory, and example links must use the v3 repository’s `blob`/`tree` URLs; local `../internal` paths resolve in the wiki repository and cannot identify v3 sources. Wiki images live under `images/` and use raw wiki URLs.
 
@@ -91,7 +91,7 @@ Edit Markdown pages here. Run application, Swarm, and development commands from 
 
 Before publishing, check page/anchor links, same-language destinations, source-file links, images, Sidebar/index reachability, tables, code fences, and structured examples. Documentation checks do not establish runtime behavior. Historical tests are not checks performed on a later revision.
 
-GitHub documents [wiki links and images](https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content), [sidebar/footer files](https://docs.github.com/en/communities/documenting-your-project-with-wikis/creating-a-footer-or-sidebar-for-your-wiki), and [editing/publishing a wiki Git repository](https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages).
+GitHub documents [wiki links and images](https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content), [sidebar/footer files](https://docs.github.com/en/communities/documenting-your-project-with-wikis/creating-a-footer-or-sidebar-for-your-wiki), [collapsed sections](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/organizing-information-with-collapsed-sections), and [editing/publishing a wiki Git repository](https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages).
 
 ## Migration record
 
@@ -105,3 +105,7 @@ The migration imported 56 Markdown documents (28 English/Korean pairs), includin
 The former Hub repository is retired; its content, logo, and diagrams are owned by this wiki. The v3 `docs` directory, including its entry stubs and architecture image, has been removed. The migration map retains former path/revision identifiers solely as provenance; it requires no access to the old repository. Wiki Git history tracks subsequent documentation changes. The v2 audit manifest moved to [`scripts/data/v2-analysis-coverage.json`](https://github.com/k-p2p-lab/v3/blob/master/scripts/data/v2-analysis-coverage.json) in v3 because the audit script consumes it. It remains versioned with the code, while the explanatory coverage page lives in this wiki.
 
 The `wikiAssets` entries in the migration map record the original paths, wiki paths, and SHA-256 hashes of the logo and architecture PNG. Conceptual, experiment-cycle, and implementation diagrams are also retained as Mermaid source in their wiki pages.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO).

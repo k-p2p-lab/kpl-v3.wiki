@@ -1,7 +1,5 @@
 # Dashboard Guide
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Dashboard-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -41,3 +39,7 @@ A session expiry opens **Login required**; log in again to return to the Dashboa
 Use [stream diagnosis](https://github.com/k-p2p-lab/v3/wiki/Monitoring#dashboard-stream-traffic) for a connection that stays in recovery, [authentication](https://github.com/k-p2p-lab/v3/wiki/API#authentication) for session behavior, and [Dashboard SSE](https://github.com/k-p2p-lab/v3/wiki/API#dashboard-sse) for the wire format.
 
 The Dashboard coalesces telemetry bursts into at most four renders per second and retains unchanged text, lists, and topology elements. Live metric updates preserve the open card and the horizontal scroll position while refreshing its values.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Dashboard-KO).

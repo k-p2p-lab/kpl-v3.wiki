@@ -1,7 +1,5 @@
 # Publish While Workers Churn on Swarm
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Churn-Publish-Example-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -110,3 +108,7 @@ A fixed seed makes random sampling reproducible when the eligible populations an
 The reviewed v2 `exp/exp-2603_churn-02.sh` script kept 10 boot nodes stable, scheduled up to 10,000 worker joins, waited, published one batch from up to 10 randomly selected workers using 32-byte raw data on all their topics, then collected for 30 seconds while churn continued.
 
 This example deliberately uses two boot nodes, a smaller expected worker population, **30 newly selected publication rounds**, one explicit topic, added P2P network conditions, and **envelopes for latency measurement**. Its balanced Agent placement also differs from v2's per-join random worker-server selection. It preserves the churn-and-observe idea while making repeated observations practical on a small Swarm. The session-window metric definition is an independent v3 experimental choice, not a v2 reproduction contract. It does not establish equivalent results or reconstruct missing v2 configuration files. See the [v2 reproduction notes](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction) for the compatibility boundaries.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Churn-Publish-Example-KO).

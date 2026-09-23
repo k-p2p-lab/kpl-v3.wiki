@@ -1,7 +1,5 @@
 # REST API
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/API-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -288,3 +286,7 @@ The same four scenario job counters are present in `/api/v1/snapshot` and SSE sn
 See [visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) for analysis responses, charts and export formats.
 
 [Bandwidth measurement](https://github.com/k-p2p-lab/v3/wiki/Bandwidth) · [v2 analysis coverage audit](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage)
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/API-KO).

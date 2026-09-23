@@ -1,7 +1,5 @@
 # Publications and Citation
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Publications-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview) · [Concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) · [Research](https://github.com/k-p2p-lab/v3/wiki/Research) · [Publications](https://github.com/k-p2p-lab/v3/wiki/Publications) · [Documentation policy](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide)
@@ -49,3 +47,7 @@ For experiments using **v3**, reference the [public implementation repository][v
 [v2-paper]: https://doi.org/10.23919/APNOMS67058.2025.11181317
 [ntcm-paper]: https://doi.org/10.1109/ICBC67748.2026.11575499
 [churn-paper]: https://doi.org/10.23919/APNOMS67058.2025.11181302
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Publications-KO).

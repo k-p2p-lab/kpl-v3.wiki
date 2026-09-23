@@ -1,7 +1,5 @@
 # Reproducing v2 scenario and network experiments
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -109,3 +107,7 @@ The following retained record reports validation on Docker Desktop Linux on 2026
 - Final churn run `run-20260904T022448Z-0f9d`: 16 Peers joined over about 86 seconds, with three publications and eight deliveries. One publication failed because its selected Peer had left, but the failure was recorded as `phase-operation-failed`, and the experiment continued to normal completion. All Peers reached stopped state, with zero remaining managed containers.
 
 This validation establishes configuration application and real communication at a small scale. It does not measure maximum TBF throughput, overlays across multiple physical hosts, or churn performance with hundreds or thousands of Peers.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction-KO).

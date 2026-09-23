@@ -1,7 +1,5 @@
 # K-P2PLab Wiki
 
-English | [한국어](https://github.com/k-p2p-lab/v3/wiki/Home-KO)
-
 <img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/logo.png" alt="K-P2PLab" width="160">
 
 The unified documentation for K-P2PLab: project concepts and research, plus deployment, experiments, operations, and reference for the v3 implementation. All project and implementation guides, diagrams, and documentation images are maintained here.
@@ -36,3 +34,7 @@ Run shell commands and example paths from the **v3 source repository root**. Use
 Project-level principles and v3 implementation contracts remain distinct within this wiki. Exact fields, defaults, formulas, and failure handling belong to their reference pages. Historical benchmark/validation records describe their recorded conditions; they do not verify the current deployment.
 
 [v3 source](https://github.com/k-p2p-lab/v3) · [Local wiki editing](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide#local-editing-and-validation)
+
+## Translations
+
+English is the primary documentation. Browse [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) for Korean translations, also available in the sidebar’s expandable Korean section.

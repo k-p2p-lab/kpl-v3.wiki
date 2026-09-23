@@ -1,7 +1,5 @@
 # Monitoring, Access Logs, and Connection Diagnosis
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Monitoring-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -200,3 +198,7 @@ This section moved to [results](https://github.com/k-p2p-lab/v3/wiki/Results#dow
 ## Analysis and image retention
 
 This section moved to [results](https://github.com/k-p2p-lab/v3/wiki/Results#analysis-and-image-retention).
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Monitoring-KO).

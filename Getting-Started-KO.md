@@ -1,8 +1,6 @@
 # K-P2PLab v3
 
-[English](https://github.com/k-p2p-lab/v3/wiki/Getting-Started) | 한국어
-
-[위키 홈](https://github.com/k-p2p-lab/v3/wiki/Home-KO)
+[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Getting-Started)
 
 이 위키는 실행 가능한 [v3 구현체](https://github.com/k-p2p-lab/v3)의 배포·설정·버전별 동작을 설명합니다. 프로젝트 공통 배경은 [프로젝트 개요](https://github.com/k-p2p-lab/v3/wiki/Project-Overview-KO)를 참고하십시오.
 

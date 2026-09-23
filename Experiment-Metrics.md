@@ -1,7 +1,5 @@
 # Experiment Metric Definitions
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -221,3 +219,7 @@ The procedure moved to [execution and repetition](https://github.com/k-p2p-lab/v
 ### Continue the remaining runs after a failure
 
 See [recovery choices](https://github.com/k-p2p-lab/v3/wiki/Experiments#recover-saved-work) for continuing the never-started remainder or retrying unfinished iterations.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO).

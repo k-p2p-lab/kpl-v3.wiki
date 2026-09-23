@@ -1,7 +1,5 @@
 # Scenario Library
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -44,3 +42,7 @@ Records are stored as individual JSON files under `<data-dir>/scenarios`. Swarm 
 The Controller writes each record through a temporary file and atomic filesystem operation. It rejects malformed or unexpected record content when listing or loading the library rather than returning a partially trusted scenario.
 
 Storage, payload limits, and validation are implemented in [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/scenarios.go); the editor workflow is in [`internal/webui/static/app.js`](https://github.com/k-p2p-lab/v3/blob/master/internal/webui/static/app.js).
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library-KO).

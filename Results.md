@@ -1,7 +1,5 @@
 # Saved Results, Exports, and Retention
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Results-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -89,3 +87,7 @@ Preserve the entire Controller data directory, including hidden entries:
 | `logs/` | Rotating access and authentication history |
 
 A run ZIP preserves one experiment, not the entire Controller. Back up Prometheus and Grafana volumes separately for their history/settings; see [monitoring retention](https://github.com/k-p2p-lab/v3/wiki/Monitoring#retention-and-operation). Restoring run files makes results available; it does not restore sessions, live counters, or execute unfinished runs automatically. Use [recovery](https://github.com/k-p2p-lab/v3/wiki/Experiments) deliberately. See [deployment storage and restart](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment#data-storage-and-restart) for volume location, write durability, and shutdown conditions.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Results-KO).

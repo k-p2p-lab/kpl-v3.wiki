@@ -1,7 +1,5 @@
 # Controller Performance Investigation and Benchmarks
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -50,3 +48,7 @@ kpl_local_telemetry_queue_events
 ## SSE payload evidence
 
 An earlier synthetic trace-heavy 20-second fixture (21 updates) reduced JSON payload from 85,767,024 to 170,144 bytes when using the compact Dashboard stream. This is a regression-fixture measurement, not a mobile-network measurement or a bandwidth guarantee for arbitrary cluster sizes. [Dashboard SSE](https://github.com/k-p2p-lab/v3/wiki/API#dashboard-sse) owns the current format; [connection diagnosis](https://github.com/k-p2p-lab/v3/wiki/Monitoring#dashboard-stream-traffic) describes operational checks.
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance-KO).

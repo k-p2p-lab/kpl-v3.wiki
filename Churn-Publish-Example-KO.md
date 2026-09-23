@@ -1,8 +1,6 @@
 # Swarm에서 Worker Churn 중 반복 발행
 
-[English](https://github.com/k-p2p-lab/v3/wiki/Churn-Publish-Example) | 한국어
-
-[위키 홈](https://github.com/k-p2p-lab/v3/wiki/Home-KO)
+[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Churn-Publish-Example)
 
 [문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
 

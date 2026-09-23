@@ -1,7 +1,5 @@
 # K-P2PLab v3 Implementation Architecture
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Architecture-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -127,3 +125,7 @@ The production target is rootful Docker Engine on Linux. Per-Peer network condit
 | Agent lifecycle and Docker isolation | [`internal/agent/agent.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/agent.go), [`internal/agent/docker.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/docker.go) |
 | Peer protocols, transport discovery, traffic control | [`internal/peer/peer.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/peer.go), [`internal/peer/discovery.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/discovery.go), [`internal/netem/netem.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/netem/netem.go) |
 | Dashboard and retained records | [`internal/webui/static`](https://github.com/k-p2p-lab/v3/tree/master/internal/webui/static), [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/scenarios.go), [`internal/controller/results.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/results.go) |
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Architecture-KO).

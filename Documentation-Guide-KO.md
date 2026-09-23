@@ -1,8 +1,6 @@
 # 위키 문서 관리 안내
 
-[English](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide) | 한국어
-
-[위키 홈](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [v3 문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO)
+[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide) · [v3 문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO)
 
 프로젝트 공통 문서와 v3 구현 문서의 기준 위치는 이 위키입니다. 이 위키 안에서 프로젝트 공통 개념과 v3 구현 계약의 페이지별 책임을 구분합니다.
 
@@ -72,7 +70,9 @@ Monitoring은 Prometheus/Grafana·접근 로그·연결 진단, Results는 저�
 
 ## 탐색과 유지보수
 
-진입점은 `Home.md`와 `Home-KO.md`입니다. `_Sidebar.md`는 모든 주제의 두 언어를, `_Footer.md`는 공통 탐색을 제공합니다. `Agent-Capacity.md`와 `Agent-Capacity-KO.md`처럼 평탄하고 안정적인 ASCII 페이지 이름을 사용합니다. 영어를 기본으로 하며 두 언어의 절 범위·예제·대상을 함께 갱신하고 한국어 안내에서도 실제 영어 UI 레이블을 유지합니다.
+영어 문서를 기준으로 합니다. `Home.md`가 기본 진입점이며 기본 사이드바·목차·Footer는 영어로 구성합니다. `_Sidebar.md`의 **한국어 문서**는 기본적으로 접힌 하위 섹션이고, `Home-KO.md`는 한국어 번역을 모아 보는 진입점입니다. 영어 페이지 하단에는 한국어 번역 링크를, 한국어 페이지 상단에는 한국어 문서 섹션과 해당 영어 원문 링크를 둡니다.
+
+`Agent-Capacity.md`와 `Agent-Capacity-KO.md`처럼 평탄하고 안정적인 ASCII 페이지 이름을 사용합니다. 한국어 하위 섹션은 탐색 구조로 구성하여 기존 페이지 URL을 유지합니다. 영어 원문을 먼저 갱신하고 한국어의 절 범위·예제·대상을 맞춥니다. 한국어 안내에서도 실제 영어 UI 레이블을 유지합니다.
 
 Markdown 링크는 `.md` 없는 전체 위키 URL을 사용합니다. 예: `[Agent 용량](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO)`. 편집 시 절 앵커를 보존합니다. 소스·디렉터리·예제 링크는 v3 저장소의 `blob`/`tree` URL을 사용합니다. 로컬 `../internal` 경로는 위키 저장소를 기준으로 해석되어 v3 소스를 가리킬 수 없습니다. 위키 이미지는 `images/`에 두고 raw 위키 URL로 연결합니다.
 
@@ -91,7 +91,7 @@ cd v3.wiki
 
 게시 전에 페이지·앵커, 같은 언어 연결, 소스 파일·이미지, Sidebar·목차에서의 접근, 표·코드 펜스·구조화 예제를 검사합니다. 문서 검사는 실행 동작을 검증하지 않으며 과거 테스트를 이후 리비전에서 수행한 것으로 표시하지 않습니다.
 
-GitHub 공식 문서의 [위키 링크·이미지](https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content), [Sidebar·Footer 파일](https://docs.github.com/en/communities/documenting-your-project-with-wikis/creating-a-footer-or-sidebar-for-your-wiki), [위키 Git 편집·게시](https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages)를 참고하십시오.
+GitHub 공식 문서의 [위키 링크·이미지](https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content), [Sidebar·Footer 파일](https://docs.github.com/en/communities/documenting-your-project-with-wikis/creating-a-footer-or-sidebar-for-your-wiki), [접을 수 있는 섹션](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/organizing-information-with-collapsed-sections), [위키 Git 편집·게시](https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages)를 참고하십시오.
 
 ## 이식 기록
 

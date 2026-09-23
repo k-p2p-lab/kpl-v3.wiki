@@ -1,7 +1,5 @@
 # K-P2PLab v3
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Getting-Started-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 This wiki describes the runnable [v3 implementation](https://github.com/k-p2p-lab/v3), deployment, configuration, and version-specific behavior. For project-wide context, see [project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview).
@@ -62,3 +60,7 @@ Use the **[complete documentation index](https://github.com/k-p2p-lab/v3/wiki/Do
 | Observe and retain | [Dashboard](https://github.com/k-p2p-lab/v3/wiki/Dashboard), [monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring), [results](https://github.com/k-p2p-lab/v3/wiki/Results) |
 | Analyze | [Metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics), [figures and comparison](https://github.com/k-p2p-lab/v3/wiki/Visualization) |
 | Integrate and develop | [API](https://github.com/k-p2p-lab/v3/wiki/API), [architecture](https://github.com/k-p2p-lab/v3/wiki/Architecture), [development](https://github.com/k-p2p-lab/v3/wiki/Development) |
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Getting-Started-KO).

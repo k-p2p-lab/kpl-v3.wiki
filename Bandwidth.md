@@ -1,7 +1,5 @@
 # P2P bandwidth measurement
 
-English | [Korean](https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO)
-
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
 
 [Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
@@ -65,3 +63,7 @@ Grafana's **P2P stream bandwidth** panels apply Run/Agent filters, not Topic: on
 Live gauges/counters reflect sessions seen during the current Controller lifetime. Historical logs are not automatically loaded into Prometheus memory on restart; use saved-result analysis/ZIP for reconstruction, and the Prometheus server's retained history for earlier scrapes. A new cumulative sample recovers that session's previous bytes. A short experiment may finish between scrapes: final counters remain observable, while the stored analysis preserves its sampled throughput.
 
 [Visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) · [Complete v2 coverage audit](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage)
+
+---
+
+Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO).
