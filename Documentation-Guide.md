@@ -1,0 +1,104 @@
+# Wiki Documentation Guide
+
+English | [한국어](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO)
+
+[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) · [v3 index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index)
+
+This wiki is the canonical home for both project-wide and v3 implementation documentation. The former Hub/v3 split is retained as a distinction between page responsibilities, rather than separate copies of documentation.
+
+## Repository ownership
+
+| Repository | Maintained content |
+| --- | --- |
+| `v3.wiki` | Project concepts, research/publications, all operator/developer guides, schemas/formulas, navigation, and documentation images |
+| `v3` | Source code, deployment files, executable examples, tests, machine-readable validation inputs, and README links to the wiki |
+| `hub` | Project entry README, source/wiki links, and branding assets |
+
+Within the wiki, ask **“Would this remain true if the implementation changed?”** Stable intent belongs to project pages; behavior tied to a software revision belongs to v3 pages. Link between the two instead of duplicating a contract.
+
+| Topic | Project pages | v3 implementation pages |
+| --- | --- | --- |
+| Purpose and capabilities | Research objectives and design principles | Current supported features, prerequisites, and limitations |
+| Architecture | Control, distributed execution, observation, and their conceptual relationships | Processes, services, networks, permissions, persistence, failure boundaries, and source map |
+| Capacity and placement | Requested population vs. admitted capacity vs. observed readiness | CLI defaults, Agent overrides, scheduling algorithm, acknowledgments, reservations, and cleanup |
+| Experiment lifecycle | Design, evidence collection, comparison, and recovery provenance | YAML actions, timing, run/batch states, stopping, continuation, and retry |
+| Measurement | Population, uncertainty, units, and fair reporting principles | Exact formulas, definition versions, events, fields, aggregation, and known gaps |
+| Operations and access | Link to the chosen implementation | Deployment, accounts, authentication, logs, SSE, troubleshooting, backups, and retention |
+| Analysis and figures | Interpretation and comparability requirements | Analysis jobs, chart controls, export formats, and stored artifacts |
+| History and publications | Project lineage, bibliographic records, and citation guidance | Compatibility mappings, migrations, source inventories, benchmarks, and validation evidence for that version |
+
+A v2 compatibility table for v3 belongs with v3 compatibility pages. A publication about v2 belongs in Publications. Performance evidence stays with its implementation scope, fixture, environment, and limitations.
+
+## Hub structure
+
+Former Hub documents now form the project section of this wiki.
+
+| Document | Responsibility |
+| --- | --- |
+| [Project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview) | Short project introduction, reading paths, repository boundary, and version lineage |
+| [CONCEPTS](https://github.com/k-p2p-lab/v3/wiki/Concepts) | Design principles, logical architecture, capacity and workload concepts |
+| [RESEARCH](https://github.com/k-p2p-lab/v3/wiki/Research) | Research questions, experiment cycle, reporting rules, and measurement background |
+| [PUBLICATIONS](https://github.com/k-p2p-lab/v3/wiki/Publications) | Platform publications, studies using K-P2PLab, and citation guidance |
+| This document | Ownership, splitting, navigation, and maintenance rules for the unified wiki |
+
+Keep operational examples and current capabilities in v3 pages. The Hub repository README points to the wiki. Research-method explanations and publications remain separate because they serve different readers and change for different reasons.
+
+## Implementation structure
+
+[The v3 index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) groups the implementation pages by reader task.
+
+| Reader task | v3 canonical documents |
+| --- | --- |
+| Start and operate the platform | [Swarm-Deployment](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment), [Agent-Capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity), [Monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring) |
+| Prepare, execute, stop, and recover experiments | [Scenario-Library](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library), [Experiments](https://github.com/k-p2p-lab/v3/wiki/Experiments); executable walkthroughs in [Churn-Publish-Example](https://github.com/k-p2p-lab/v3/wiki/Churn-Publish-Example) |
+| Inspect the live network | [Dashboard](https://github.com/k-p2p-lab/v3/wiki/Dashboard), [Topology](https://github.com/k-p2p-lab/v3/wiki/Topology) |
+| Preserve, analyze, and export evidence | [Results](https://github.com/k-p2p-lab/v3/wiki/Results), [Visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) |
+| Look up exact contracts | [Scenario-Reference](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference), [Protocol-Options](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options), [API](https://github.com/k-p2p-lab/v3/wiki/API), [Experiment-Metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics), [Bandwidth](https://github.com/k-p2p-lab/v3/wiki/Bandwidth) |
+| Understand or change the implementation | [Architecture](https://github.com/k-p2p-lab/v3/wiki/Architecture), [Development](https://github.com/k-p2p-lab/v3/wiki/Development), [Churn-Performance](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance) |
+| Compare with earlier implementations | [V2-Reproduction](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction), [V2-Analysis-Coverage](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage) |
+
+Monitoring owns Prometheus/Grafana, access logs, and connection diagnosis. Results owns retained files and export/backup boundaries. Experiments owns execution and recovery. API owns HTTP payloads, status codes, SSE framing, and cache semantics. Metric and bandwidth pages own formulas; Visualization owns chart operation.
+
+## When to split a document
+
+Split when the reader's task or the content's owner changes. Do not split solely because a file is long, or create a new page for every bug fix.
+
+- Keep a procedure's prerequisites, steps, outcome, and failure handling together.
+- Separate procedures from exhaustive schemas and formulas; link to the relevant reference section.
+- Separate live observation, retained source results, computed analysis, and monitoring history because their lifetimes differ.
+- Keep related protocol options and metric definitions together when users need to compare them.
+- Put measured optimization and historical validation evidence in development or compatibility material, with its date, inputs, and limits. Do not present it as validation of a later checkout.
+
+## Navigation and maintenance
+
+`Home.md` and `Home-KO.md` are the entry points. `_Sidebar.md` lists both languages for every topic; `_Footer.md` supplies common navigation. Use stable, flat ASCII page names such as `Agent-Capacity.md` and `Agent-Capacity-KO.md`. English is the default. Update both languages, section coverage, examples, and destinations together; keep actual English UI labels in Korean instructions.
+
+Use full wiki URLs for Markdown links, without `.md`, for example `[Agent capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity)`. Preserve section anchors when editing a page. Code, directory, and example links must use the v3 repository’s `blob`/`tree` URLs; local `../internal` paths resolve in the wiki repository and cannot identify v3 sources. Wiki images live under `images/` and use raw wiki URLs.
+
+When code behavior changes, update its owning wiki page and Korean pair with the corresponding source revision. Keep Home, the index, and Sidebar aligned when adding or renaming pages. Repository READMEs are short entry points; do not recreate detailed guides under either repository’s `docs` directory.
+
+## Local editing and validation
+
+Clone the wiki independently when working locally:
+
+```sh
+git clone https://github.com/k-p2p-lab/v3.wiki.git
+cd v3.wiki
+```
+
+Edit Markdown pages here. Run application, Swarm, and development commands from the **v3 source checkout**. The wiki stores documentation only; it is not an application checkout. A wiki commit and a v3 commit have independent histories: record the source commit when retaining benchmark or validation evidence.
+
+Before publishing, check page/anchor links, same-language destinations, source-file links, images, Sidebar/index reachability, tables, code fences, and structured examples. Documentation checks do not establish runtime behavior. Historical tests are not checks performed on a later revision.
+
+GitHub documents [wiki links and images](https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content), [sidebar/footer files](https://docs.github.com/en/communities/documenting-your-project-with-wikis/creating-a-footer-or-sidebar-for-your-wiki), and [editing/publishing a wiki Git repository](https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages).
+
+## Migration record
+
+The migration imported 56 Markdown documents (28 English/Korean pairs), including the original repository introductions and the v3 index. The [migration map](https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/migration-map.json) records each original path, content hash, destination, and source revision. The table below identifies the migration baseline, not the current application revision.
+
+| Source | Migration baseline |
+| --- | --- |
+| hub | [b399b16f3a52](https://github.com/k-p2p-lab/hub/commit/b399b16f3a520692aa64ec282eb21f86c2cb1538) |
+| v3 | [c20624ac6d21](https://github.com/k-p2p-lab/v3/commit/c20624ac6d21e831188d5183ddc3ed424c1d34b3) |
+
+Detailed Markdown pages were removed from Hub/v3 `docs`; short directory READMEs now point here. Use the migration map to find a former page, or Git history to read its original version. The v2 audit manifest moved to [`scripts/data/v2-analysis-coverage.json`](https://github.com/k-p2p-lab/v3/blob/master/scripts/data/v2-analysis-coverage.json) in v3 because the audit script consumes it. It remains versioned with the code, while the explanatory coverage page lives in this wiki.
