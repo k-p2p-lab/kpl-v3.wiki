@@ -2,7 +2,15 @@
 
 [Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › 한국어 문서
 
-<img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/logo.png" alt="K-P2PLab" width="160">
+<div align="center">
+  <img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/logo.png" alt="K-P2PLab 로고" width="200">
+
+  <h1>K-P2PLab</h1>
+
+  <p>
+    <strong>K-P2PLab: 피어별 컨테이너 격리를 제공하는 중앙 오케스트레이션 기반 탄력적 다중 호스트 P2P 테스트베드</strong>
+  </p>
+</div>
 
 영어 문서를 기본으로 하는 K-P2PLab 위키의 한국어 문서 섹션입니다. 아래 목차에서 프로젝트 개념·연구와 v3 배포·실험·운영·참조를 한국어로 읽을 수 있습니다. 각 문서 상단의 **영어 원문** 링크로 해당 영어 페이지를 확인할 수 있습니다.
 

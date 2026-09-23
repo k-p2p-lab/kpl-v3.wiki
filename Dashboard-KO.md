@@ -8,7 +8,7 @@
 
 ## Dashboard 내장 시각화
 
-페이지 제목 아래 **Network / Experiments / Agents / Results** 바로가기로 원하는 패널에 이동합니다. 접힌 패널은 자동으로 펼칩니다. 키보드 사용자는 **Skip to dashboard** 링크로 상단 메뉴를 건너뛸 수 있습니다.
+**Metrics** 아래의 **Network Overview**, **Exp Progress**, **Agent Status**, **Recent Network Events**, **Saved Results** 탭으로 화면을 전환합니다. 한 번에 하나의 작업 화면을 표시하며 메트릭 행은 모든 탭 위에서 공통으로 볼 수 있습니다. 키보드 사용자는 **Skip to dashboard** 링크로 상단 메뉴를 건너뛸 수 있습니다.
 
 **Metrics**는 클러스터·전달·대역폭·관측 지표 카드 11개를 가로 한 행에 표시합니다. 가로로 스크롤하거나 **Previous metrics / Next metrics** 화살표 버튼으로 이동하십시오. 카드에 마우스를 올리면 해당 카드 하나만 가로로 넓어지면서 상세 수치와 설명을 보여 줍니다. 긴 상세 내용은 펼친 카드 안에서 세로로 스크롤합니다. 폭이 좁은 모바일 화면에서는 상세 내용을 지표 수치 아래로 펼쳐 텍스트를 읽기 쉽게 표시합니다.
 
@@ -24,13 +24,23 @@ Run이 완료·실패·취소되면 해당 실험의 캐러셀 수치는 초기 
 
 **Saved results → Images**에서 서버 백그라운드 분석을 접수하고 개요·메시지·반복 비교 그림을 PNG/CSV/ZIP으로 다운로드합니다. 저장 기록을 사용하며 Prometheus 보존과 독립적입니다. 조작 방법은 [결과 이미지](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO), 계산 정의는 [실험 지표](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#저장-결과-연구-지표)를 참고하십시오.
 
-### 패널 접기와 펼치기
+<a id="패널-접기와-펼치기"></a>
 
-**Network overview**, **Experiment progress**, **Agent status**, **Recent network events**, **Saved results** 헤더의 **Collapse / Expand** 버튼으로 패널을 접고 펼칩니다. 좁은 화면에는 화살표 아이콘을 표시합니다. 클릭·탭과 키보드 Enter/Space를 지원합니다. 다섯 패널은 기본으로 열리며, 같은 브라우저의 Dashboard origin에 선택을 저장해 새로고침 뒤에도 유지합니다.
+### 작업 화면 탭
 
-**Network overview**와 **Experiment progress**는 전체 폭의 세로 배치를 유지합니다. 넓은 화면에서 **Agent status** 또는 **Recent network events** 중 하나를 접으면 짧은 제목을 위에 두고 열린 패널을 아래에 전체 폭으로 표시합니다. 둘 다 펼치면 기존 Agent/events 열 배치를 복원합니다. 둘 다 접으면 짧은 제목 둘을 나란히 표시하며, 모바일에서는 세로 배치를 유지합니다.
+| 탭 | 내용 |
+| --- | --- |
+| Network Overview | 실시간 토폴로지, 레이어, 화면 조작과 Peer 상세 |
+| Exp Progress | 실행 목록, 단계·작업 진행률, 종료 예상과 정지 |
+| Agent Status | Agent 상태, 용량 설정과 메트릭 링크 |
+| Recent Network Events | 최근 Peer 활동과 전달 이벤트 |
+| Saved Results | 검색, 복구, 다운로드, 분석과 삭제 |
 
-패널을 숨겨도 실험·백그라운드 분석과 실시간 데이터 갱신은 계속됩니다. **Network overview**를 접으면 배치 애니메이션도 멈추고, 다시 펼치면 최신 상태를 표시하며 기존 **Pause motion** 선택을 유지합니다. 이 버튼은 패널 표시만 바꿉니다.
+클릭·터치로 탭의 작업 화면을 전체 폭으로 엽니다. 탭에 포커스가 있을 때 좌우 방향키로 전환하고 Home/End로 첫 번째·마지막 탭을 선택합니다. Tab 키는 선택한 패널로 이동합니다. 좁은 화면에서는 탭 막대를 가로로 스크롤합니다. 패널의 Collapse/Expand 버튼은 사용하지 않습니다.
+
+URL의 `#network`, `#experiments`, `#agents`, `#events`, `#results`가 선택한 탭을 나타내므로 새로고침·직접 링크·브라우저 뒤로/앞으로 이동 시 해당 화면을 복원합니다. URL에 탭이 없으면 Network Overview를 먼저 표시합니다. 시나리오 편집기에서 실행을 제출하거나 저장된 배치를 이어하기·재시도하면 Exp Progress로 이동합니다.
+
+탭을 바꿔도 실험·백그라운드 분석·실시간 갱신은 계속됩니다. Network Overview를 벗어나면 배치 애니메이션을 멈추며 돌아오면 최신 토폴로지를 표시합니다. 필터, 여전히 존재하는 Peer 선택과 Pause motion 설정을 유지합니다. 메트릭 행과 실시간 값은 모든 탭에서 공유하며 탭 전환 중에도 카드의 펼침 상태를 유지합니다.
 
 ## 로그인과 실시간 갱신
 

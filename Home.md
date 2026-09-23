@@ -1,6 +1,14 @@
 # K-P2PLab Wiki
 
-<img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/logo.png" alt="K-P2PLab" width="160">
+<div align="center">
+  <img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/logo.png" alt="K-P2PLab logo" width="200">
+
+  <h1>K-P2PLab</h1>
+
+  <p>
+    <strong>K-P2PLab: An Elastic, Centrally Orchestrated Multi-Host P2P Testbed with Per-Peer Container Isolation</strong>
+  </p>
+</div>
 
 The unified documentation for K-P2PLab: project concepts and research, plus deployment, experiments, operations, and reference for the v3 implementation. All project and implementation guides, diagrams, and documentation images are maintained here.
 

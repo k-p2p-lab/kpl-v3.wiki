@@ -8,7 +8,7 @@ Open the Controller address from `sh scripts/swarm.sh access` and log in with th
 
 ## Built-in Dashboard visualization
 
-Use **Network / Experiments / Agents / Results** beneath the page heading to jump to a panel. A collapsed target opens automatically. Keyboard users can use **Skip to dashboard** to move past the header.
+Use the tabs beneath **Metrics** to switch between **Network Overview**, **Exp Progress**, **Agent Status**, **Recent Network Events**, and **Saved Results**. One workspace is displayed at a time; the metrics row remains available above every tab. Keyboard users can use **Skip to dashboard** to move past the header.
 
 **Metrics** places all 11 cluster, delivery, bandwidth and observation cards in one horizontal row. Scroll sideways or use the **Previous metrics / Next metrics** arrow buttons. Hover over a card to expand that card horizontally and reveal its detailed values and explanation; only one card expands at a time. Long details scroll vertically within the expanded card. On narrow mobile screens, expanded details appear below the metric value to keep the text readable.
 
@@ -24,13 +24,23 @@ When a run finishes, fails or is canceled, its carousel measurements reset to th
 
 **Saved results → Images** submits server background analysis and provides overview, message and repeated-run charts as PNG/CSV/ZIP. It uses saved records independently of Prometheus retention. See [result images](https://github.com/k-p2p-lab/v3/wiki/Visualization) for operation and [experiment metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#saved-result-research-metrics) for definitions.
 
-### Show and hide panels
+<a id="show-and-hide-panels"></a>
 
-Use the header's **Collapse / Expand** button on **Network overview**, **Experiment progress**, **Agent status**, **Recent network events**, or **Saved results**. Narrow screens show an arrow icon. The buttons support click, tap, and keyboard Enter/Space. All five panels start open; this browser remembers your choices for the Dashboard origin after reload.
+### Workspace tabs
 
-**Network overview** and **Experiment progress** remain stacked at full width. On wide screens, collapsing either **Agent status** or **Recent network events** puts its compact header above the other panel, which fills the available width. Reopening both restores the Agent/events columns. Collapsing both leaves two compact headers side by side; mobile layouts remain vertical.
+| Tab | Contents |
+| --- | --- |
+| Network Overview | Live topology, layers, camera controls, and Peer details |
+| Exp Progress | Runs, phase/job progress, finish estimates, and stop controls |
+| Agent Status | Agent health, capacity settings, and metrics links |
+| Recent Network Events | Recent Peer activity and delivery events |
+| Saved Results | Search, recovery, downloads, analysis, and deletion |
 
-Experiments, background analysis and live data updates continue while a panel is hidden. Collapsing **Network overview** also stops its layout animation; reopening displays the latest state and preserves your **Pause motion** choice. These controls change only panel visibility.
+Click or tap a tab to open its full-width workspace. With a tab focused, use Left/Right arrows to switch tabs or Home/End to select the first/last tab; Tab moves into the selected panel. On small screens, the tab bar scrolls horizontally. Panel Collapse/Expand controls are no longer used.
+
+The URL records the selected tab (`#network`, `#experiments`, `#agents`, `#events`, or `#results`), so reload, direct links, and browser Back/Forward restore that view. Without a tab in the URL, Network Overview opens first. Submitting a run from the scenario editor, or continuing/retrying a saved batch, opens Exp Progress.
+
+Experiments, background analysis, and live updates continue across tab changes. Leaving Network Overview stops layout animation; returning displays the latest topology while preserving filters, selection when the Peer still exists, and the Pause motion preference. The metrics row and its live values are shared across all tabs; switching tabs also preserves an expanded metric card.
 
 ## Login and live updates
 
