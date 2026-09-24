@@ -1,16 +1,16 @@
 # Swarm Deployment and Operations
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
 Deploy and manage `stack.swarm.yaml` from an active Swarm manager using `scripts/swarm.sh`, on one or more Linux servers. Swarm maintains **one Agent on each selected server**, and the Controller distributes an experiment's Peers among those Agents. Each Peer is a separate Docker container on its assigned server. Peers are not automatically rescheduled to another server as Swarm services would be.
 
-The executable deployment sources are [`stack.swarm.yaml`](https://github.com/k-p2p-lab/v3/blob/master/stack.swarm.yaml), [`scripts/swarm.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm.sh), and [`scripts/swarm-config.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm-config.sh). See [v3 architecture](https://github.com/k-p2p-lab/v3/wiki/Architecture) for actual service/network mapping and [conceptual architecture](https://github.com/k-p2p-lab/v3/wiki/Concepts) for the logical responsibilities.
+The executable deployment sources are [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml), [`scripts/swarm.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm.sh), and [`scripts/swarm-config.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm-config.sh). See [v3 architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture) for actual service/network mapping and [conceptual architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) for the logical responsibilities.
 
 ## Before Deployment
 
-Start with Linux servers already joined to the same Swarm, using rootful Docker without userns-remap. Place the v3 source repository on a manager and install the Docker CLI, coreutils `timeout`, `readlink` with `-f` support, `awk`, and the usual POSIX shell utilities. Run commands from the repository directory against the **active Swarm manager** selected by the current Docker context. Workers do not need a copy of the repository or a manually started Agent.
+Start with Linux servers already joined to the same Swarm, using rootful Docker without userns-remap. Place the `kpl-v3` source repository on a manager and install the Docker CLI, coreutils `timeout`, `readlink` with `-f` support, `awk`, and the usual POSIX shell utilities. Run commands from the repository directory against the **active Swarm manager** selected by the current Docker context. Workers do not need a copy of the repository or a manually started Agent.
 
 Swarm membership does not create an image registry. You need a registry reachable from the manager and every target node, with authentication and HTTPS trust already configured where required. The helper does not install a registry or change the Docker daemons' global TLS/insecure-registry settings. For example, `172.20.4.171:5000/kpl-v3:v3` can replace the example image below if that is your existing registry; an HTTP registry requires the relevant Docker daemons to be configured for it beforehand.
 
@@ -55,7 +55,7 @@ swarm --env-file .env.<Tab>
 
 No `bash-completion` package is required. Node/context candidates use read-only Docker queries in the caller's current Docker context, with a one-second timeout (one further second before forced termination) and a five-second cache. Docker failures produce no dynamic candidates; command/option/path completion still works. The helper never reads the credentials file or suggests stored passwords, and does not replace completion for `sh` or `bash`. Use the `swarm` shortcut for these completions.
 
-The activation script must be **sourced**, not executed with `sh` or `bash`. It only changes the current shell. To enable it in future terminals, add `source /absolute/path/to/kpl/v3/scripts/activate-swarm.sh` to `~/.bashrc` (quote a path containing spaces). To remove the shortcut/completion from the current shell, run `complete -r swarm` and `unset -f swarm`. Completion does not automatically elevate privileges; use your usual Docker access setup.
+The activation script must be **sourced**, not executed with `sh` or `bash`. It only changes the current shell. To enable it in future terminals, add `source /absolute/path/to/kpl-v3/scripts/activate-swarm.sh` to `~/.bashrc` (quote a path containing spaces). To remove the shortcut/completion from the current shell, run `complete -r swarm` and `unset -f swarm`. Completion does not automatically elevate privileges; use your usual Docker access setup.
 
 ## First Deployment, Experiment, and Download
 
@@ -72,7 +72,7 @@ sh scripts/swarm.sh publish
 
 Replace the image reference with your registry and repository. `init` validates the supplied settings, selects the current manager as the control node by default, and creates a private `.env.swarm` without overwriting an existing file. It generates separate dashboard and Grafana credentials. If configuration already exists, use `configure KEY=VALUE...` to change it. `config` shows effective settings with credentials redacted.
 
-`login` infers the registry from `KPL_IMAGE` and runs an interactive login under the same account as the helper. `publish` builds the v3 source repository and pushes the configured image tag. Skip `publish` when that image is already published. The default build targets the native platform; for mixed architectures, use a capable existing Buildx builder and publish every target architecture, including the manager:
+`login` infers the registry from `KPL_IMAGE` and runs an interactive login under the same account as the helper. `publish` builds the `kpl-v3` source repository and pushes the configured image tag. Skip `publish` when that image is already published. The default build targets the native platform; for mixed architectures, use a capable existing Buildx builder and publish every target architecture, including the manager:
 
 ```sh
 sh scripts/swarm.sh publish --platforms linux/amd64,linux/arm64
@@ -108,13 +108,13 @@ In the Dashboard, choose **Run experiment**, replace the entire **YAML scenario*
 
 The example creates one boot Peer and five workers. Workers use 25ms delay, 2ms jitter, and 0.5% loss. After readiness and a 20-second settling period, it publishes fifty messages with `payloadSize: 4096`, waits one minute for collection, and runs `stop-all`. With equally sized, otherwise idle Agents, balanced placement spreads the Peers across them. Confirm Peers appear on different Agents and publish/deliver events are present. Readiness confirms process initialization, not GossipSub mesh convergence, and message delivery counts depend on actual conditions.
 
-For analysis, open the Grafana URL, sign in, and select this experiment in **Run** on **KP2PLab Experiment Analysis**. Use **Agent** and **Topic** to compare servers and traffic. Dashboard message summaries accumulate the whole selected run independently of the recent-event buffer. Live counters reset on Controller restart; saved analysis and ZIP metrics are rebuilt from recorded files. Grafana applies each panel's filters and aggregation rules. See the [monitoring guide](https://github.com/k-p2p-lab/v3/wiki/Monitoring).
+For analysis, open the Grafana URL, sign in, and select this experiment in **Run** on **KP2PLab Experiment Analysis**. Use **Agent** and **Topic** to compare servers and traffic. Dashboard message summaries accumulate the whole selected run independently of the recent-event buffer. Live counters reset on Controller restart; saved analysis and ZIP metrics are rebuilt from recorded files. Grafana applies each panel's filters and aggregation rules. See the [monitoring guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring).
 
 ### 4. Download results, then remove services
 
 Wait for the run to finish and check that its Peers are stopped. With no other experiments running, Agent occupancy should return to zero. To cancel an active run, use its **Stop** button and wait for cleanup.
 
-Choose **Download results** on the run or in **Saved results**. The ZIP contains `scenario.yaml`, `experiment.json`, `events.jsonl`, optional `observations.jsonl`, `metrics.json`, and `export.json`. Observation summaries, graph samples and bandwidth counters are included when collected. It includes the full saved event log and metrics rebuilt from that prefix, independently of the 300-event recent buffer, but not the Prometheus/Grafana time-series database. **Download snapshot** on a running experiment contains only records saved at the download boundary. **Delete** removes an inactive saved result after confirmation. [Download contents and limits](https://github.com/k-p2p-lab/v3/wiki/Results#download-experiment-results)
+Choose **Download results** on the run or in **Saved results**. The ZIP contains `scenario.yaml`, `experiment.json`, `events.jsonl`, optional `observations.jsonl`, `metrics.json`, and `export.json`. Observation summaries, graph samples and bandwidth counters are included when collected. It includes the full saved event log and metrics rebuilt from that prefix, independently of the 300-event recent buffer, but not the Prometheus/Grafana time-series database. **Download snapshot** on a running experiment contains only records saved at the download boundary. **Delete** removes an inactive saved result after confirmation. [Download contents and limits](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#download-experiment-results)
 
 Download before removing the services, since removal also takes the web pages offline:
 
@@ -124,9 +124,9 @@ sh scripts/swarm.sh remove
 
 Removal deletes stack services directly, even with failed tasks, missing task history, or offline workers. It does not wait for clean Controller/Agent exits or verify final logs and standalone Peer cleanup. Experiment, Prometheus, and Grafana volumes and the external Peer network remain. Reuse the same configuration when redeploying retained volumes. **Saved results** then exposes retained runs again; a previously running record appears as `interrupted` and is not automatically resumed. That state does not establish Peer cleanup.
 
-For a longer experiment with workers continuously joining and expiring, follow [random publishing during churn](https://github.com/k-p2p-lab/v3/wiki/Churn-Publish-Example). It uses two stable bootstrap Peers, repeated publisher selection, and a final collection/cleanup stage.
+For a longer experiment with workers continuously joining and expiring, follow [random publishing during churn](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Publish-Example). It uses two stable bootstrap Peers, repeated publisher selection, and a final collection/cleanup stage.
 
-The deploy helper derives browser-facing Controller metrics and Prometheus self-link URLs from the control node address and the published ports. These values are generated automatically, not stored as additional `.env.swarm` settings. Prometheus must reach `KPL_HTTP_PORT` on that node; see [monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring#retention-and-operation).
+The deploy helper derives browser-facing Controller metrics and Prometheus self-link URLs from the control node address and the published ports. These values are generated automatically, not stored as additional `.env.swarm` settings. Prometheus must reach `KPL_HTTP_PORT` on that node; see [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#retention-and-operation).
 
 ## Configuration and Network
 
@@ -147,13 +147,13 @@ Keep `KPL_CONTROL_NODE_ID` pinned to the **exact Node ID of the node retaining t
 
 The helper reads allowed `KEY=VALUE` entries in `.env.swarm` **literally**, without sourcing it or executing shell expressions. One matching pair of outer quotes is removed; variables, command substitutions, and escapes are not expanded. Exported environment variables take precedence over file values, so check `config` if a file change seems ineffective. `sudo` may filter environment variables; use the same account throughout and keep routine settings in the helper's file. Select another file with `sh scripts/swarm.sh --env-file /path/to/lab.env config`.
 
-For `publish`, keep a custom configuration outside the repository or in a root `.env.*` file covered by [`.dockerignore`](https://github.com/k-p2p-lab/v3/blob/master/.dockerignore). The helper checks the configured path and its resolved symlink target before building, rejects unverified in-repository paths, and rejects a `Dockerfile.dockerignore` override. This prevents the helper's credential file from being sent in its image build context.
+For `publish`, keep a custom configuration outside the repository or in a root `.env.*` file covered by [`.dockerignore`](https://github.com/k-p2p-lab/kpl-v3/blob/master/.dockerignore). The helper checks the configured path and its resolved symlink target before building, rejects unverified in-repository paths, and rejects a `Dockerfile.dockerignore` override. This prevents the helper's credential file from being sent in its image build context.
 
 Agents use only their local node's Docker socket and do not require access to the manager API. Each Agent derives its ID from `{{.Service.Name}}-{{.Node.ID}}` and uses its own task's Peer overlay IPv4 for `advertise-url` and `self-url`. It reads that daemon's Swarm `NodeAddr` to advertise a separate metrics URL through the host-mode port. The control API remains on TCP 8090 inside the overlays and is not published; Peer control and libp2p ports are not published either. A service VIP or shared DNSRR address cannot identify an individual Agent reliably. At startup, an Agent resolves its actual local image ID for Peer creation, keeping Agent and Peer binaries identical on that node. [Swarm global services and templates](https://docs.docker.com/engine/swarm/services/)
 
 ## Update an image using the same tag
 
-After updating the v3 source repository, finish active experiments, then run:
+After updating the `kpl-v3` source repository, finish active experiments, then run:
 
 ```sh
 sh scripts/swarm.sh publish
@@ -216,7 +216,7 @@ Makefile targets forward `NODES` unchanged, so `make swarm-add-node NODES='--wor
 | `sh scripts/swarm.sh remove-node worker-b` | Exclude the target node from the service, confirm clean Agent shutdown, then remove its placement label |
 | `sh scripts/swarm.sh remove` | Directly delete stack services, including unhealthy tasks; retain data volumes and the Peer network |
 
-For web access and login records, use `logs access` and `logs auth`. To read a Controller on another node, add `--context NAME` for that node’s Docker daemon while keeping the caller connected to a manager. See [web access and authentication logs](https://github.com/k-p2p-lab/v3/wiki/Monitoring#web-access-and-authentication-logs) for examples and file retention.
+For web access and login records, use `logs access` and `logs auth`. To read a Controller on another node, add `--context NAME` for that node’s Docker daemon while keeping the caller connected to a manager. See [web access and authentication logs](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#web-access-and-authentication-logs) for examples and file retention.
 
 After a server is added, subsequent joins can use its capacity; existing Peers do not move. **`remove-node` stops the Peers managed by that server's Agent and therefore affects active experiments.** Labels belonging to other stacks are not changed.
 
@@ -237,7 +237,7 @@ sh scripts/swarm.sh credentials
 
 The migration removes the retired token entry, preserves unrelated settings, and generates `KPL_PASSWORD` only if it is missing. The retired token is not reused as a password. To choose credentials, use `configure KPL_USER=... KPL_PASSWORD=...`; environment overrides still take precedence at deployment. Publish the updated image and deploy Controller and Agents together after finishing experiments and cleaning up retained Peers. Their internal service key is generated automatically from the login settings; the browser never needs it.
 
-All dashboard data, SSE, validation, analysis and downloads require login. Health/clock, Prometheus metrics and target discovery remain public for monitoring. Internal registration/telemetry and Peer discovery use the service key; Peer config JSON retains mode `0600`. Grafana has a separate account. HTTP is not encrypted; use a trusted management network or HTTPS proxy. See [API authentication](https://github.com/k-p2p-lab/v3/wiki/API#authentication) for session-cookie curl examples.
+All dashboard data, SSE, validation, analysis and downloads require login. Health/clock, Prometheus metrics and target discovery remain public for monitoring. Internal registration/telemetry and Peer discovery use the service key; Peer config JSON retains mode `0600`. Grafana has a separate account. HTTP is not encrypted; use a trusted management network or HTTPS proxy. See [API authentication](https://github.com/k-p2p-lab/kpl-v3/wiki/API#authentication) for session-cookie curl examples.
 
 ## Migrate an Earlier v3 Stack
 
@@ -264,7 +264,7 @@ The new placement uses stack-specific `kpl.<stack>.agent` labels instead of the 
 
 ## Distribution and Capacity
 
-Set startup defaults and per-Agent UI overrides using [Agent capacity and placement](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity). That guide owns balanced/random/pinned policies, proportional allocation, admission, and cleanup occupancy. The constraints below concern the deployment network.
+Set startup defaults and per-Agent UI overrides using [Agent capacity and placement](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity). That guide owns balanced/random/pinned policies, proportional allocation, admission, and cleanup occupancy. The constraints below concern the deployment network.
 
 Docker recommends `/24` addressing for ordinary overlay networks. Service tasks and endpoints consume addresses in addition to Peers, so do not set `server count × capacity` equal to the full address count. The default capacity of 20 is a starting point, not a performance guarantee. Extending v2's `/16` configuration or merely increasing capacity does not establish support for thousands of Peers. The current configuration uses a single shared Peer overlay; hundreds or thousands of Peers require a design for reachability across multiple networks and separate load testing. [Swarm overlay size limitations](https://docs.docker.com/engine/swarm/networking/#overlay-network-size-limitations)
 
@@ -291,7 +291,7 @@ Agent updates and rollbacks use `stop-first`. Changing this to `start-first` can
 
 Draining a node affects Swarm service tasks. v3 Peers are standalone containers, so Swarm does not migrate them directly. A clean Agent shutdown removes its Peers. After an abnormal exit, restarting on the same node with the same Agent ID and Peer network name reclaims leftover containers. If the node rejoins or the stack, service, or network name changes, inspect labels on that server and separately remove Peers left under the previous ownership scope. Whole-host failures and network partitions are not hidden by recreating Peers on other servers.
 
-The Controller is a single instance without a shared database or leader election. Keep `replicas: 1`. If the control node fails, the Controller does not automatically move to another node with empty local volumes; restore backups and set a new Node ID as needed. At startup, the Controller does not restore live experiment state or counters into memory or automatically resume active experiments. Retained files are available through **Saved results** in the Dashboard and the [result download API](https://github.com/k-p2p-lab/v3/wiki/Results#download-experiment-results), including after a restart. A previously running record is displayed as `interrupted`, which does not confirm Peer cleanup.
+The Controller is a single instance without a shared database or leader election. Keep `replicas: 1`. If the control node fails, the Controller does not automatically move to another node with empty local volumes; restore backups and set a new Node ID as needed. At startup, the Controller does not restore live experiment state or counters into memory or automatically resume active experiments. Retained files are available through **Saved results** in the Dashboard and the [result download API](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#download-experiment-results), including after a restart. A previously running record is displayed as `interrupted`, which does not confirm Peer cleanup.
 
 A Controller crash alone does not stop Peers on Agents. An orderly Controller shutdown cancels active runs, then asks registered Agents to remove remaining Peers, including those retained by completed single runs that omitted `stop-all`. Before a planned update, finish or cancel active runs and allow this cleanup to complete. An unreachable Agent or cleanup failure is reported as a shutdown error; inspect that host for leftovers.
 
@@ -307,21 +307,21 @@ Controller records, Prometheus time series, and Grafana data live in separate na
 
 The Controller fails at startup when its data directory is not writable. It writes run metadata to a temporary file and renames it on the same filesystem, preventing partial JSON reads. Event logs use append writes. Neither path forcibly synchronizes each write to disk, so power loss can lose recent records. Retained results become available after restart, while live execution and counters are not restored.
 
-Background job state, completed analysis JSON and compact summaries also live in the Controller volume. Completed work can be reused after restart; unfinished/canceled work is resubmitted. Ordinary run ZIPs do not include these caches; see [analysis and image retention](https://github.com/k-p2p-lab/v3/wiki/Results#analysis-and-image-retention) for preservation boundaries.
+Background job state, completed analysis JSON and compact summaries also live in the Controller volume. Completed work can be reused after restart; unfinished/canceled work is resubmitted. Ordinary run ZIPs do not include these caches; see [analysis and image retention](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#analysis-and-image-retention) for preservation boundaries.
 
 ## Validation Scope
 
-Use `make test-linux` or `docker build --target test -t kpl-v3:test .` for the current Go regression suite and all four shell regressions: `test-swarm-agent.sh`, `test-check-swarm.sh`, `test-swarm-config.sh`, and `test-swarm.sh`. These shell tests simulate Docker responses to verify direct removal despite unhealthy tasks/offline nodes/missing history, isolation from other stacks, removal/query errors, partial-cleanup retries, clean shutdown verification for `remove-node`, and configuration-file handling. They do not deploy a real cluster. See [development checks](https://github.com/k-p2p-lab/v3/wiki/Development#container-and-browser-regression-checks) for the separate browser and opt-in kernel tests.
+Use `make test-linux` or `docker build --target test -t kpl-v3:test .` for the current Go regression suite and all four shell regressions: `test-swarm-agent.sh`, `test-check-swarm.sh`, `test-swarm-config.sh`, and `test-swarm.sh`. These shell tests simulate Docker responses to verify direct removal despite unhealthy tasks/offline nodes/missing history, isolation from other stacks, removal/query errors, partial-cleanup retries, clean shutdown verification for `remove-node`, and configuration-file handling. They do not deploy a real cluster. See [development checks](https://github.com/k-p2p-lab/kpl-v3/wiki/Development#container-and-browser-regression-checks) for the separate browser and opt-in kernel tests.
 
-An earlier validation record reports `remove-node`, `add-node`, and full `remove` with Controller and Agent test services that exit on SIGTERM in a separate Docker 29.7.2 daemon. It reports clean exits recorded as `shutdown / PID 0 / exit 0`, a new task after placement was restored, zero stack services after final removal, and preservation of an unaffected running task ID when another node was excluded. The original execution artifacts are not included in the v3 source repository, so this is a historical report, not verification of the current checkout or a full registry/Peer experiment. That report predates the current direct-service-removal behavior of `remove`; see [`scripts/swarm.sh`](https://github.com/k-p2p-lab/v3/blob/master/scripts/swarm.sh) and its mock tests for the current implementation.
+An earlier validation record reports `remove-node`, `add-node`, and full `remove` with Controller and Agent test services that exit on SIGTERM in a separate Docker 29.7.2 daemon. It reports clean exits recorded as `shutdown / PID 0 / exit 0`, a new task after placement was restored, zero stack services after final removal, and preservation of an unaffected running task ID when another node was excluded. The original execution artifacts are not included in the `kpl-v3` source repository, so this is a historical report, not verification of the current checkout or a full registry/Peer experiment. That report predates the current direct-service-removal behavior of `remove`; see [`scripts/swarm.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm.sh) and its mock tests for the current implementation.
 
 For Swarm preflight, use `sh scripts/swarm.sh check`; the helper loads configuration and invokes the deployment checker. This checks configuration, placement, and the overlay, but does not install kernel rules on every Agent node or verify cross-host traffic. Validate actual network shaping with a scenario on the selected Swarm nodes. Neither deployment preflight nor the package tests replace the distributed smoke test, actual cross-host VXLAN communication, or throughput measurements.
 
-Run the [distributed experiment example](https://github.com/k-p2p-lab/v3/blob/master/examples/swarm-smoke.yaml) on at least two servers. Check that ready Peers appear on different Agents, advertised addresses belong to the Peer overlay, and publish/deliver events occur on both servers. The example creates one boot Peer and five workers, requiring total capacity of at least 6. Then increase the target Peer count gradually while recording readiness delays, failure rates, distribution, and resource usage. Also verify exclusion of stale Agents, leftover-container cleanup, and Prometheus target replacement after network partitions or Agent restarts.
+Run the [distributed experiment example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-smoke.yaml) on at least two servers. Check that ready Peers appear on different Agents, advertised addresses belong to the Peer overlay, and publish/deliver events occur on both servers. The example creates one boot Peer and five workers, requiring total capacity of at least 6. Then increase the target Peer count gradually while recording readiness delays, failure rates, distribution, and resource usage. Also verify exclusion of stale Agents, leftover-container cleanup, and Prometheus target replacement after network partitions or Agent restarts.
 
 ### Earlier Stack Validation: 2026-09-04
 
-The historical record below predates the manager CLI `scripts/swarm.sh`, and its original run archive is not included in the v3 source repository. It is not validation of the current checkout or the CLI's complete `init/deploy/add-node/remove-node/remove` path on an actual cluster.
+The historical record below predates the manager CLI `scripts/swarm.sh`, and its original run archive is not included in the `kpl-v3` source repository. It is not validation of the current checkout or the CLI's complete `init/deploy/add-node/remove-node/remove` path on an actual cluster.
 
 The environment consisted of **two isolated Docker daemons on the same WSL2 Linux kernel**. Docker 29.7.2 manager and worker daemons were configured with an actual attachable overlay. The existing host's Swarm state was not changed. This tested placement, VXLAN, and service discovery between two daemons, not physical-server NICs, MTUs, failures, or throughput at scale. The same local image was preloaded into both daemons; registry authentication and image pulls require separate validation.
 
@@ -336,8 +336,8 @@ The environment consisted of **two isolated Docker daemons on the same WSL2 Linu
 | Task replacement | After an image update, node-based Agent IDs were preserved while task IPs changed and Prometheus targets were refreshed |
 | Clean shutdown | Run `run-20260904T040249Z-34d32bbb9559adbba6519a558c6cc107` completed; both Agents reported activeNodes 0, and each daemon had zero remaining Peer containers |
 
-The historical publication and delivery counts above came from cumulative `kpl_events_total`; the snapshot summaries at that time used the recent-event buffer. Current v3 run summaries accumulate independently of that buffer, as defined in [experiment metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics). The first load run exposed a shared 45-second creation-and-startup timeout that terminated a Peer. The results above were obtained after separating those stage budgets.
+The historical publication and delivery counts above came from cumulative `kpl_events_total`; the snapshot summaries at that time used the recent-event buffer. Current v3 run summaries accumulate independently of that buffer, as defined in [experiment metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics). The first load run exposed a shared 45-second creation-and-startup timeout that terminated a Peer. The results above were obtained after separating those stage budgets.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO).

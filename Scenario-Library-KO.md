@@ -1,8 +1,8 @@
 # 시나리오 라이브러리
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
 대시보드는 재사용할 검증된 YAML 시나리오를 Controller에 저장합니다. 라이브러리와 실험 결과는 서로 독립적입니다. 시나리오 저장만으로 실행되지 않고 편집한 YAML을 실행해도 자동 저장되지 않으며, 어느 한쪽을 삭제해도 다른 쪽은 삭제되지 않습니다.
 
@@ -21,7 +21,7 @@ PC에서는 목록과 편집기를 나란히 표시합니다. 모바일에서는
 
 이름은 앞뒤 공백을 제거한 뒤 검사하며 필수이고, Unicode 128자 이하이며 제어 문자를 포함할 수 없습니다. YAML도 필수이며 1 MiB 이하이고 저장 전에 일반 시나리오 검증을 통과해야 합니다. 이름은 중복될 수 있으며 각 항목에는 별도의 생성 ID가 부여됩니다. 목록은 최근 수정 순으로 정렬합니다.
 
-라이브러리 이름과 YAML 최상위 `name`은 독립적입니다. 전자는 저장한 편집기 입력을 구분하고 후자는 실험 run의 이름으로 사용합니다. 저장은 [시나리오 schema](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference-KO)를 검증하며 Agent 용량 예약이나 Docker, 커널 지원, 연결성 검사는 수행하지 않습니다.
+라이브러리 이름과 YAML 최상위 `name`은 독립적입니다. 전자는 저장한 편집기 입력을 구분하고 후자는 실험 run의 이름으로 사용합니다. 저장은 [시나리오 schema](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO)를 검증하며 Agent 용량 예약이나 Docker, 커널 지원, 연결성 검사는 수행하지 않습니다.
 
 ## 작성 중인 시나리오 검증
 
@@ -31,11 +31,11 @@ PC에서는 목록과 편집기를 나란히 표시합니다. 모바일에서는
 
 ## 예상 종료 시각
 
-실시간 진행 예측과 불확실성은 [실행 예상 종료 시각](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO#예상-종료-시각)을 참고하십시오.
+실시간 진행 예측과 불확실성은 [실행 예상 종료 시각](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO#예상-종료-시각)을 참고하십시오.
 
 ## REST API
 
-요청 본문, 응답, 제한과 curl 예제는 [시나리오 라이브러리 API](https://github.com/k-p2p-lab/v3/wiki/API-KO#시나리오-라이브러리)에 있습니다.
+요청 본문, 응답, 제한과 curl 예제는 [시나리오 라이브러리 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#시나리오-라이브러리)에 있습니다.
 
 ## 저장과 백업
 
@@ -43,4 +43,4 @@ PC에서는 목록과 편집기를 나란히 표시합니다. 모바일에서는
 
 Controller는 임시 파일과 원자적 파일시스템 연산으로 각 항목을 기록합니다. 목록 또는 항목을 읽을 때 형식이 잘못되거나 예상하지 않은 내용이 있으면 부분적으로 신뢰한 시나리오를 반환하지 않고 오류로 처리합니다.
 
-저장, payload 한도와 검증은 [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/scenarios.go), 편집기 사용 흐름은 [`internal/webui/static/app.js`](https://github.com/k-p2p-lab/v3/blob/master/internal/webui/static/app.js)에 구현되어 있습니다.
+저장, payload 한도와 검증은 [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/scenarios.go), 편집기 사용 흐름은 [`internal/webui/static/app.js`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/webui/static/app.js)에 구현되어 있습니다.

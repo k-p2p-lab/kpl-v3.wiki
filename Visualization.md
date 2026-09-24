@@ -1,8 +1,8 @@
 # Experiment result images
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
 Choose **Saved results → Images** to submit background analysis. The server reads logs, calculates graph and propagation metrics, fits distributions, and saves the result. The browser renders white-background, 1,600px PNGs. **Graph images** starts with a collapsed list of chart titles; expand a title to see its image and **PNG ↓ / CSV ↓** links. **Download analysis JSON** downloads the full server artifact.
 
@@ -10,7 +10,7 @@ Choose **Saved results → Images** to submit background analysis. The server re
 
 Within the selected category, **Search Metrics** matches names, keywords and metric IDs without case sensitivity. **Metric Type** filters groups such as Nodes & Peers, Topology, Delivery & Propagation, Control Traffic, Peer Scores and Bandwidth. **Sort Within Groups** offers the default order, A–Z and Z–A; the displayed count reflects the active filters. **Clear Filters** resets search and type. Expanded metrics remain open when returning after search, sorting or category changes, and these operations reuse prepared images. Metric titles use consistent title case while preserving names and units such as GossipSub, PageRank, FRT and ms.
 
-Delivery & Propagation shows All Peers alongside receiving peer groups for latency, propagation, duplicate accumulation, hops, message FRT/reachability/DRC, and eager/lazy estimates. The same group series appear in batch means and PNG/CSV exports. Missing historical identities appear as Unknown Group. See [receiver-group definitions](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#receiver-group-breakdowns).
+Delivery & Propagation shows All Peers alongside receiving peer groups for latency, propagation, duplicate accumulation, hops, message FRT/reachability/DRC, and eager/lazy estimates. The same group series appear in batch means and PNG/CSV exports. Missing historical identities appear as Unknown Group. See [receiver-group definitions](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#receiver-group-breakdowns).
 
 **Download all PNG + CSV (ZIP)** includes every category, even when search, type filters or collapsed titles hide metrics. Individual and batch result views use the same organization. Batch summary tables separate Common and GossipSub; their saved `research.node_count` statistic is explicitly labeled **GossipSub Node Count** because it retains that protocol's original population.
 
@@ -62,20 +62,20 @@ Import v2 metric JSONL, propagation trees, duplicate-time maps, `x_case/y/yerr` 
 
 ## Check definitions and collection evidence
 
-Main Metrics and the additional `research` values use different populations, windows and aggregation even when their names match. Research reachability is conditioned on receipt observation times; raw messages can also have a research log-time estimate when timing evidence exists. See [saved-result research metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#saved-result-research-metrics) for definitions, units, samples and graph normalization. Do not group different definitions as repeats under one Series/Case. Imported v2 values retain their original definitions and are not automatically converted.
+Main Metrics and the additional `research` values use different populations, windows and aggregation even when their names match. Research reachability is conditioned on receipt observation times; raw messages can also have a research log-time estimate when timing evidence exists. See [saved-result research metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#saved-result-research-metrics) for definitions, units, samples and graph normalization. Do not group different definitions as repeats under one Series/Case. Imported v2 values retain their original definitions and are not automatically converted.
 
-Eager Push/Lazy Pull colors and contribution values are metadata estimates. Zero classified eager/lazy receipts can coexist with unknown receipts, so report the unclassified count. The [estimation rules](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#eager-push-and-lazy-pull-estimates) define message-ID/GRAFT/IHAVE/IWANT evidence and conflicts; [detailed Peer logs](https://github.com/k-p2p-lab/v3/wiki/API#detailed-peer-logs) define available fields and omission limits.
+Eager Push/Lazy Pull colors and contribution values are metadata estimates. Zero classified eager/lazy receipts can coexist with unknown receipts, so report the unclassified count. The [estimation rules](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#eager-push-and-lazy-pull-estimates) define message-ID/GRAFT/IHAVE/IWANT evidence and conflicts; [detailed Peer logs](https://github.com/k-p2p-lab/kpl-v3/wiki/API#detailed-peer-logs) define available fields and omission limits.
 
-Reanalysis cannot recover message IDs, graph edges or session evidence absent from historical records. Deploy the current image to Controller/Agents and run new Peers to collect that version's logs, following [Swarm updates](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment#failures-updates-and-shutdown). The current implementation uses upstream libp2p observations and needs no Python runtime or image-generation service.
+Reanalysis cannot recover message IDs, graph edges or session evidence absent from historical records. Deploy the current image to Controller/Agents and run new Peers to collect that version's logs, following [Swarm updates](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#failures-updates-and-shutdown). The current implementation uses upstream libp2p observations and needs no Python runtime or image-generation service.
 
 ## Analysis persistence and API
 
-The [background analysis API](https://github.com/k-p2p-lab/v3/wiki/API#background-analysis) defines job state/version, source snapshot time and full/compact responses. The source boundary is captured after the job acquires its computation slot, not at queue admission. Completed work keeps that boundary; use **Analyze latest snapshot** to include later-arriving logs.
+The [background analysis API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#background-analysis) defines job state/version, source snapshot time and full/compact responses. The source boundary is captured after the job acquires its computation slot, not at queue admission. Completed work keeps that boundary; use **Analyze latest snapshot** to include later-arriving logs.
 
-The server retains completed analysis JSON. The browser generates PNGs, CSVs and comparison ZIPs while the view is open. The **Download results** source ZIP, **Download analysis JSON**, and **Download all PNG + CSV (ZIP)** are different artifacts. See [analysis and image retention](https://github.com/k-p2p-lab/v3/wiki/Results#analysis-and-image-retention) for contents and persistence.
+The server retains completed analysis JSON. The browser generates PNGs, CSVs and comparison ZIPs while the view is open. The **Download results** source ZIP, **Download analysis JSON**, and **Download all PNG + CSV (ZIP)** are different artifacts. See [analysis and image retention](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#analysis-and-image-retention) for contents and persistence.
 
-[Experiment metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics) · [v2 coverage](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage) · [Bandwidth](https://github.com/k-p2p-lab/v3/wiki/Bandwidth)
+[Experiment metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics) · [v2 coverage](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage) · [Bandwidth](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth)
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO).

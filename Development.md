@@ -1,10 +1,10 @@
 # Development Guide
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-The canonical Go module path is `github.com/k-p2p-lab/v3`, and [`go.mod`](https://github.com/k-p2p-lab/v3/blob/master/go.mod) requires Go 1.25 or later. This guide covers the v3 development workflow; [project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview) and [concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) describe the project goals and design.
+The canonical Go module path is `github.com/k-p2p-lab/kpl-v3`, and [`go.mod`](https://github.com/k-p2p-lab/kpl-v3/blob/master/go.mod) requires Go 1.25 or later. This guide covers the v3 development workflow; [project overview](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview) and [concepts](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) describe the project goals and design.
 
 ## Build and Validate on Linux
 
@@ -36,7 +36,7 @@ Validate a scenario without running it:
 
 ## Run development experiments on Swarm
 
-Build and publish the updated image, then deploy it with the [Swarm workflow](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment). A single Linux node can host a development Swarm: use `KPL_MIN_AGENTS=1` and `deploy --all`. Agents require an active Swarm node and an explicitly configured image and attachable Peer overlay. Run the distributed smoke scenario on at least two Agent nodes when checking cross-host placement and connectivity.
+Build and publish the updated image, then deploy it with the [Swarm workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment). A single Linux node can host a development Swarm: use `KPL_MIN_AGENTS=1` and `deploy --all`. Agents require an active Swarm node and an explicitly configured image and attachable Peer overlay. Run the distributed smoke scenario on at least two Agent nodes when checking cross-host placement and connectivity.
 
 ## Container and Browser Regression Checks
 
@@ -48,7 +48,7 @@ make test-linux
 docker build --target test -t kpl-v3:test .
 ```
 
-The [`Dockerfile`](https://github.com/k-p2p-lab/v3/blob/master/Dockerfile) test target runs four Swarm shell regression scripts and the Go package tests. Its shell tests simulate Docker responses. The two-container network impairment test is opt-in and skips in an ordinary test build; this target does not establish actual Swarm placement, cross-host connectivity, or kernel shaping behavior.
+The [`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile) test target runs four Swarm shell regression scripts and the Go package tests. Its shell tests simulate Docker responses. The two-container network impairment test is opt-in and skips in an ordinary test build; this target does not establish actual Swarm placement, cross-host connectivity, or kernel shaping behavior.
 
 The browser logic also has Node.js regression tests, which are separate from the Docker test target. With Node.js installed, run:
 
@@ -60,13 +60,13 @@ node --test internal/webui/*_test.cjs
 
 Use Windows for editing and static inspection. Do not run native Windows `go test`, `go test -c`, generated test executables, or helpers such as `make test` that invoke them. Do not launch commands that require an interactive firewall, security, or elevation dialog. Use the Linux Docker test target above or an existing non-interactive Linux host for executable validation. If neither is available, report static inspection separately from runtime validation.
 
-The runtime image uses `CGO_ENABLED=0`. Shell scripts, Dockerfiles, and Makefiles retain LF endings through [`.gitattributes`](https://github.com/k-p2p-lab/v3/blob/master/.gitattributes). The runtime image contains the built application and runtime utilities, not Go or Node.js development tools.
+The runtime image uses `CGO_ENABLED=0`. Shell scripts, Dockerfiles, and Makefiles retain LF endings through [`.gitattributes`](https://github.com/k-p2p-lab/kpl-v3/blob/master/.gitattributes). The runtime image contains the built application and runtime utilities, not Go or Node.js development tools.
 
 ## Documentation
 
-The wiki owns project and implementation documentation. The v3 source repository keeps executable code, examples, and validation inputs. English is the default; update the matching `-KO` page together and keep actual English UI labels in Korean guidance.
+The wiki owns project and implementation documentation. The `kpl-v3` source repository keeps executable code, examples, and validation inputs. English is the default; update the matching `-KO` page together and keep actual English UI labels in Korean guidance.
 
-Follow the [shared documentation policy](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide) for wiki scope, splitting, and language pairing. Keep the [documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) current. In v3, `experiments` owns execution/recovery, `results` owns retained artifacts, `monitoring` owns operational telemetry/logs, and `api` owns HTTP/SSE contracts. `experiment-metrics` and `bandwidth` own formulas; `visualization` owns chart operation. Link to the owner instead of copying definitions.
+Follow the [shared documentation policy](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide) for wiki scope, splitting, and language pairing. Keep the [documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) current. In v3, `experiments` owns execution/recovery, `results` owns retained artifacts, `monitoring` owns operational telemetry/logs, and `api` owns HTTP/SSE contracts. `experiment-metrics` and `bandwidth` own formulas; `visualization` owns chart operation. Link to the owner instead of copying definitions.
 
 With the supplied v2 sources in the sibling directory, verify the analysis inventory with:
 
@@ -78,4 +78,4 @@ This detects changed v2 analysis fields/source hashes; it does not prove numeric
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Development-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Development-KO).

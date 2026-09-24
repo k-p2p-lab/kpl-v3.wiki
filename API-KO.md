@@ -1,12 +1,12 @@
 # REST API
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/API)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/API)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
 Controller의 대시보드와 운영 API는 로그인 세션으로 보호합니다. 아래 [인증](#인증)에서 공개 모니터링 경로와 내부 서비스 인증을 구분합니다.
 
-Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `auth.jsonl`에 보존합니다. 비밀번호·쿠키·인증 헤더·쿼리는 기록하지 않습니다. 필드·회전·조회 방법은 [웹 접근·인증 로그](https://github.com/k-p2p-lab/v3/wiki/Monitoring-KO#웹-접근인증-로그)를 참고하십시오.
+Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `auth.jsonl`에 보존합니다. 비밀번호·쿠키·인증 헤더·쿼리는 기록하지 않습니다. 필드·회전·조회 방법은 [웹 접근·인증 로그](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#웹-접근인증-로그)를 참고하십시오.
 
 ## Controller endpoint
 
@@ -50,7 +50,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 
 `/api/v1/bootstrap`의 `runId` query parameter는 필수입니다. registry는 해당 run에서 준비 상태이고 유효한 identity와 address 정보가 있는 `boot` 노드만 반환하므로 동시에 실행되는 실험끼리 bootstrap peer를 발견하지 않습니다. `/api/v1/discovery`에는 표시된 query 세 개가 모두 필요하며 요청자 자신을 제외하고 실제 전달·mesh 결과가 아닌 설정상 topic 참가자를 반환합니다. `/api/v1/prometheus/agent-targets`는 기본 Swarm Prometheus 설정이 사용하는 읽기 전용 운영 endpoint이며 offline Agent와 유효한 metrics URL이 없는 Agent는 제외합니다.
 
-Bootstrap 응답은 `{nodeId, peerId, addresses}` 항목 배열이며 비어 있으면 `null`입니다. Discovery와 달리 bootstrap은 Agent online 상태로 필터링하지 않습니다. Discovery는 후보가 없을 때 빈 배열을 반환하며 각 항목에는 `subscribed` flag도 포함합니다. 조건에 맞는 전체 후보를 반환하고, 요청하는 Peer가 [토폴로지](https://github.com/k-p2p-lab/v3/wiki/Topology-KO#bootstrap과-topic-discovery)에 설명한 rendezvous 순위, connection budget과 retry를 적용합니다.
+Bootstrap 응답은 `{nodeId, peerId, addresses}` 항목 배열이며 비어 있으면 `null`입니다. Discovery와 달리 bootstrap은 Agent online 상태로 필터링하지 않습니다. Discovery는 후보가 없을 때 빈 배열을 반환하며 각 항목에는 `subscribed` flag도 포함합니다. 조건에 맞는 전체 후보를 반환하고, 요청하는 Peer가 [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO#bootstrap과-topic-discovery)에 설명한 rendezvous 순위, connection budget과 retry를 적용합니다.
 
 `/api/v1/prometheus/controller-targets`는 Controller의 `--metrics-url` (`KPL_CONTROLLER_METRICS_URL`)을 광고하며 미설정 시 `[]`를 반환합니다. 인증 없이 조회하는 읽기 전용 endpoint입니다. URL은 HTTP(S)의 `/metrics` 경로여야 하며 인증정보·query·fragment·loopback/unspecified 주소를 허용하지 않습니다. Swarm helper가 control 노드 주소와 `KPL_HTTP_PORT`로 자동 설정합니다.
 
@@ -92,7 +92,7 @@ Agent의 로컬 용량 제한 때문에 create-node 요청을 거절하면 Peer�
 
 조회·검증·변경 모두 로그인 세션이 필요합니다. 변경 요청의 `X-KPL-Request: dashboard` 헤더는 UI가 자동으로 전달합니다. 해석한 YAML이 1 MiB를 넘는 경우를 포함하여 유효하지 않은 입력은 `400`입니다. JSON 요청 본문은 escape된 문자를 고려해 `6 * 1 MiB + 64 KiB`까지 허용하며 이 한도를 넘으면 `413`입니다. 알 수 없는 JSON 필드와 후행 JSON 값은 거부합니다. 없거나 유효하지 않은 ID는 `404`, 저장소 오류는 `500`입니다. ID는 소문자 16진수 32자로 구성됩니다.
 
-`control-node:8080`은 `access`가 표시한 Controller 주소로 바꾸고, 먼저 [API 인증](https://github.com/k-p2p-lab/v3/wiki/API-KO#인증)으로 `KPL_COOKIE_JAR`를 생성하십시오.
+`control-node:8080`은 `access`가 표시한 Controller 주소로 바꾸고, 먼저 [API 인증](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#인증)으로 `KPL_COOKIE_JAR`를 생성하십시오.
 
 ```sh
 curl --fail -b "${KPL_COOKIE_JAR:?Log in first}" http://control-node:8080/api/v1/scenarios
@@ -122,7 +122,7 @@ JSON
 
 두 이어하기 모드는 접수한 HTTP 요청과 독립적으로 Controller에서 실행합니다. 새 회차 실행 전에 이전 Peer를 fence·제거하고 Agent 상태를 갱신합니다. 정리가 실패하거나 정리 중 사용자가 정지하면 대기 회차를 `canceled`로 기록하고 experiment 메타데이터에 이유를 남기며 새 회차는 시작하지 않습니다. Agent·정리 오류를 해결한 뒤 다시 이어하기를 실행할 수 있습니다. 실행·최종 정리·다운로드·개별 및 배치 분석이 진행 중이면 접수를 거절하며, 완료된 회차 기록은 덮어쓰지 않습니다.
 
-`GET /api/v1/experiments`, Dashboard snapshot/SSE와 최초 제출 응답의 실시간 experiment 객체에는 `timing`이 포함될 수 있습니다. 필드는 `estimatedFinishAt`(UTC), 음수가 아닌 `remainingSeconds`, `basis`(`scenario` 또는 `observed-runs`), `observedRuns`, `overdue`입니다. 진행 중인 반복 Run에는 `batchEstimatedFinishAt`, `batchRemainingSeconds`, `batchOverdue`도 포함됩니다(0·false인 선택 필드는 생략 가능). 대기 Run의 종료 시각에는 같은 배치의 선행 Run 시간이 포함됩니다. 완료·실패·취소된 Run이나 시간 정보가 부족한 경우 `timing`을 생략하며 결과 manifest에 저장하지 않습니다. 계산 방식과 불확실성은 [예상 종료 시각](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO#예상-종료-시각)을 참고하십시오.
+`GET /api/v1/experiments`, Dashboard snapshot/SSE와 최초 제출 응답의 실시간 experiment 객체에는 `timing`이 포함될 수 있습니다. 필드는 `estimatedFinishAt`(UTC), 음수가 아닌 `remainingSeconds`, `basis`(`scenario` 또는 `observed-runs`), `observedRuns`, `overdue`입니다. 진행 중인 반복 Run에는 `batchEstimatedFinishAt`, `batchRemainingSeconds`, `batchOverdue`도 포함됩니다(0·false인 선택 필드는 생략 가능). 대기 Run의 종료 시각에는 같은 배치의 선행 Run 시간이 포함됩니다. 완료·실패·취소된 Run이나 시간 정보가 부족한 경우 `timing`을 생략하며 결과 manifest에 저장하지 않습니다. 계산 방식과 불확실성은 [예상 종료 시각](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO#예상-종료-시각)을 참고하십시오.
 
 중지 endpoint는 cleanup 완료 전, 취소 요청을 접수하면 `202`와 JSON `{"runId":"run-id","status":"stopping"}`을 반환합니다. Dashboard는 snapshot에서 실행·대기 중인 구성원이 없음을 확인할 때까지 해당 실행 또는 배치의 버튼을 **Stopping…**으로 비활성화하며, 접수 응답만으로 버튼을 다시 활성화하지 않습니다. `/api/v1/experiments` 또는 snapshot에서 최종 상태를 확인하십시오. 취소 handle이 더 이상 없는 run은 `404`입니다. 경량·기존 스트림 계약은 [Dashboard SSE](#dashboard-sse)를 참고하십시오. `/api/v1/events`는 현재 Controller 상태에서 가장 최근 event 최대 300개를 포함합니다.
 
@@ -135,7 +135,7 @@ curl -X POST http://control-node:8080/api/v1/experiments \
   --data-binary @examples/smoke.yaml
 ```
 
-시나리오 라이브러리 endpoint는 재사용할 편집기 입력을 실험 결과와 별도로 저장합니다. 목록에서는 YAML을 제외하고, 개별 GET·POST·PUT 응답에는 포함합니다. UI 사용 순서와 저장 위치는 [시나리오 라이브러리 안내](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library-KO), payload와 검증 제한은 [라이브러리 API](#시나리오-라이브러리)를 참고하십시오.
+시나리오 라이브러리 endpoint는 재사용할 편집기 입력을 실험 결과와 별도로 저장합니다. 목록에서는 YAML을 제외하고, 개별 GET·POST·PUT 응답에는 포함합니다. UI 사용 순서와 저장 위치는 [시나리오 라이브러리 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO), payload와 검증 제한은 [라이브러리 API](#시나리오-라이브러리)를 참고하십시오.
 
 ## 저장 결과와 다운로드
 
@@ -143,7 +143,7 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 
 typed 대역폭 표본을 포함한 원시 이벤트는 `<data-dir>/runs/<run-id>/events.jsonl`, 실행 입력은 같은 디렉터리의 `scenario.yaml`, 실험 메타데이터는 `experiment.json`, 수집한 그래프 표본·토폴로지·점수 요약은 선택적 `observations.jsonl`에 저장됩니다. 로컬 Controller의 기본 data 디렉터리는 `data`입니다. Swarm에서는 영구 `controller-data` 볼륨을 `/var/lib/kpl/data`에 마운트하며, 실험별 파일은 그 아래 `runs/<run-id>`에 저장됩니다.
 
-대시보드의 **Download results**로 실험 결과를 ZIP으로 받을 수 있습니다. **Saved results**에는 이전 Controller 실행에서 보존된 결과도 표시되며, **Refresh**로 목록을 다시 읽습니다. 실행 중 실험의 **Download snapshot**은 다운로드 시작 시점까지 저장된 기록을 담습니다. 최근 300개 이벤트 버퍼와 별개로 저장된 전체 이벤트 로그를 내보냅니다. 파일 구성과 수집 한계는 [실험 결과 다운로드](https://github.com/k-p2p-lab/v3/wiki/Results-KO#실험-결과-다운로드)를 참고하십시오.
+대시보드의 **Download results**로 실험 결과를 ZIP으로 받을 수 있습니다. **Saved results**에는 이전 Controller 실행에서 보존된 결과도 표시되며, **Refresh**로 목록을 다시 읽습니다. 실행 중 실험의 **Download snapshot**은 다운로드 시작 시점까지 저장된 기록을 담습니다. 최근 300개 이벤트 버퍼와 별개로 저장된 전체 이벤트 로그를 내보냅니다. 파일 구성과 수집 한계는 [실험 결과 다운로드](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#실험-결과-다운로드)를 참고하십시오.
 
 `GET /api/v1/results`는 저장 기록을 반환합니다. 결과 목록의 `sourceBytes`는 `scenario.yaml`, `experiment.json`, `events.jsonl`, `observations.jsonl` 중 현재 존재하는 일반 파일의 크기를 합산한 바이트 수입니다. 로그 본문을 읽거나 분석·압축하지 않고 파일 통계만 조회하므로 큰 결과도 용량을 빠르게 표시합니다. 생성된 분석 캐시·이미지, 다운로드 시 생성하는 `metrics.json`·`export.json`, 파일시스템 할당 오버헤드는 제외합니다. 메타데이터가 손상되어도 원본 파일 크기를 조회할 수 있으면 용량을 표시합니다. 원본 파일 자체의 통계를 읽을 수 없으면 `sourceBytes`를 생략하고 화면에는 **Source · —**로 표시합니다.
 
@@ -182,9 +182,9 @@ ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 
 
 완료 후 `GET` 또는 `HEAD` `/api/v1/analysis-jobs/{id}/result?jobId={jobId}`는 전체 JSON, `/summary?jobId={jobId}`는 비교용 자료를 반환합니다. `jobId`를 지정하면 다른 분석 시도를 내려받지 않도록 확인하며 생략하면 현재 완료 시도를 선택합니다. 미완료·시도 불일치는 `409`, 실행 부재는 `404`, 잘못되거나 읽을 수 없는 저장 자료는 보통 `422`입니다. 경량 응답은 `observations`, `timeline`, `bandwidthTimeline`, `research.messages`를 빈 배열로 두고 `messageCount`·지표·집계·분포·적합 결과를 유지합니다. 개별 메시지 경로나 원본 시계열 용도로 사용할 수 없습니다. 두 응답 모두 `analysisId`, `analysisVersion`, 원본 경계 `asOf`를 포함합니다.
 
-`research.receiverGroups`는 수신 피어 그룹(`group`; 빈 문자열은 정보 누락·충돌), 수신 대상 수, 메시지 수, 요약 통계, 경량 `overview`, 전파·중복·홉·eager/lazy 곡선과 기본 `latencyCDF`/`latencyHistogram`을 제공합니다. 지연 분포는 기본 지표 정의를, 나머지 그룹 곡선은 연구 지표 정의를 유지합니다. 그룹 자료는 배치 경량화 후에도 보존됩니다. 새 TraceEvent에는 선택 필드 `group`이 포함되며, 과거 분석은 화면용 다운샘플링 전에 전체 저장 그래프에서 그룹을 복원합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#수신-그룹별-집계)을 참고하십시오.
+`research.receiverGroups`는 수신 피어 그룹(`group`; 빈 문자열은 정보 누락·충돌), 수신 대상 수, 메시지 수, 요약 통계, 경량 `overview`, 전파·중복·홉·eager/lazy 곡선과 기본 `latencyCDF`/`latencyHistogram`을 제공합니다. 지연 분포는 기본 지표 정의를, 나머지 그룹 곡선은 연구 지표 정의를 유지합니다. 그룹 자료는 배치 경량화 후에도 보존됩니다. 새 TraceEvent에는 선택 필드 `group`이 포함되며, 과거 분석은 화면용 다운샘플링 전에 전체 저장 그래프에서 그룹을 복원합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#수신-그룹별-집계)을 참고하십시오.
 
-`GET /api/v1/experiments/{id}/analysis`는 2분 요청 제한의 동기 호환 경로입니다. 보존되는 백그라운드 작업을 만들지 않고 응답을 계산합니다. 긴 분석과 나중 다운로드에는 job API를 사용하십시오. 연구 정의는 [지표 가이드](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#저장-결과-연구-지표), 보존 파일은 [모니터링](https://github.com/k-p2p-lab/v3/wiki/Results-KO#분석-파일과-이미지-보존), 브라우저 조작은 [시각화](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO)에서 관리합니다.
+`GET /api/v1/experiments/{id}/analysis`는 2분 요청 제한의 동기 호환 경로입니다. 보존되는 백그라운드 작업을 만들지 않고 응답을 계산합니다. 긴 분석과 나중 다운로드에는 job API를 사용하십시오. 연구 정의는 [지표 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#저장-결과-연구-지표), 보존 파일은 [모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#분석-파일과-이미지-보존), 브라우저 조작은 [시각화](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO)에서 관리합니다.
 
 ## 반복 실험 통합 분석
 
@@ -192,7 +192,7 @@ ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 
 
 상태의 배치 식별자는 `batchId`이며 `runId`는 비어 있습니다. 선택한 `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, 구성원 서명 `membership`도 제공합니다. `progress`는 run별 동일 가중 진행률이고 바이트 필드는 현재 처리 중인 run에 해당합니다. `snapshotAt`은 가장 최근에 캡처한 run의 경계이며 결과의 각 `runs[].asOf`로 개별 경계를 확인합니다. 구성원·완료 상태 변경 시 상태 조회는 기존 완료 캐시를 `idle`로 표시하고 새 POST가 재계산합니다. 로그 내용만 변경되면 `?refresh=1`을 사용합니다. 계산·저장 중 배치 구성원이 바뀌면 이전 구성으로 완료 결과를 게시하지 않고 작업을 실패 처리합니다. 현재 구성원으로 다시 분석하려면 재시도하십시오.
 
-결과는 `version: 1`, `analysisVersion: 4`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)을 참고하십시오.
+결과는 `version: 1`, `analysisVersion: 4`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)을 참고하십시오.
 
 완료 파일은 `<data-dir>/batch-analyses/{batchId}/job.json`, `result.json`에 저장됩니다. 창 종료와 서버 재시작 후 재사용할 수 있습니다. 명시적인 `jobId` 다운로드는 해당 완료 스냅샷에 고정되며 다른 시도로 교체됐으면 `409`입니다. 개별 원본 삭제는 기존 통합 스냅샷 파일을 지우지 않습니다. 변경된 구성으로 다시 분석하면 현재 파일을 교체하므로 이전 결과가 필요하면 먼저 다운로드하십시오.
 
@@ -230,7 +230,7 @@ Agent는 Controller가 cleanup에 사용하는 다음 endpoint도 제공합니�
 |---|---|---|
 | `DELETE` | `/api/v1/runs/{runId}/nodes?generation=N` | unsigned `generation`이 필수이며, run fence를 N까지 원자적으로 높이고 이후 generation N 이하의 create를 거부하며 해당 generation의 기존 노드를 종료한 뒤 `202 Accepted`를 반환합니다. |
 
-내부 endpoint는 운영자 API와 별개로 변경될 수 있습니다. 요청과 snapshot의 필드 정의는 [`internal/model/model.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/model/model.go), 대역폭 타입은 [`internal/model/bandwidth.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/model/bandwidth.go), handler는 [`internal/controller/api.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/api.go)와 [`internal/agent/api.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/api.go)에 있습니다.
+내부 endpoint는 운영자 API와 별개로 변경될 수 있습니다. 요청과 snapshot의 필드 정의는 [`internal/model/model.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/model.go), 대역폭 타입은 [`internal/model/bandwidth.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/bandwidth.go), handler는 [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go)와 [`internal/agent/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/api.go)에 있습니다.
 
 ## 상세 Peer 로그
 
@@ -250,7 +250,7 @@ Agent는 Controller가 cleanup에 사용하는 다음 endpoint도 제공합니�
 | `timestampSource`, `sourceTimestamp` | trace 시각의 출처와 보정 전 원본 시각. upstream 시각이 없으면 `peer-clock`으로 표시하고 원본 시각을 만들지 않음 |
 | `clockBasis`, `clockOffsetMs`, `clockUncertaintyMs` | 유효한 Controller 동기화 근거가 있을 때 추가하는 시각 보정 정보 |
 
-ID 상세는 종류별 최대 8,192개 및 hex 합계 512KiB, 구독 목록은 최대 8,192개입니다. 상세 목록이 잘려도 해당 이벤트의 RPC·entry·ID 집계는 전체 개수를 유지합니다. 이벤트 유실은 기존 `telemetry_drop`과 소스 sequence로 추적합니다. 원본 payload, IWANT 발신 원인, wire에 없는 RPC 전역 ID는 만들지 않습니다. Eager/Lazy는 [지표 문서](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#eager-push와-lazy-pull-추정)의 메타정보 추정 규칙을 적용합니다.
+ID 상세는 종류별 최대 8,192개 및 hex 합계 512KiB, 구독 목록은 최대 8,192개입니다. 상세 목록이 잘려도 해당 이벤트의 RPC·entry·ID 집계는 전체 개수를 유지합니다. 이벤트 유실은 기존 `telemetry_drop`과 소스 sequence로 추적합니다. 원본 payload, IWANT 발신 원인, wire에 없는 RPC 전역 ID는 만들지 않습니다. Eager/Lazy는 [지표 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#eager-push와-lazy-pull-추정)의 메타정보 추정 규칙을 적용합니다.
 
 ## 인증
 
@@ -287,6 +287,6 @@ HTTP 자체는 자격 증명과 쿠키를 암호화하지 않습니다. HTTPS �
 
 시나리오의 같은 네 가지 job counter가 `/api/v1/snapshot`과 SSE snapshot에도 포함됩니다. 대시보드는 각 run에 이를 표시하므로 Controller 로그를 열지 않아도 실행 중, 성공, 실패, 취소된 background 작업 수를 확인할 수 있습니다.
 
-[시각화 가이드](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO)에서 분석 응답, 그래프와 내보내기 형식을 확인하십시오.
+[시각화 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO)에서 분석 응답, 그래프와 내보내기 형식을 확인하십시오.
 
-[Bandwidth 측정](https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO) · [v2 전체 분석 대조](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage-KO)
+[Bandwidth 측정](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth-KO) · [v2 전체 분석 대조](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage-KO)

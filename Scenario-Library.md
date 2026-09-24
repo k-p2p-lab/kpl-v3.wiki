@@ -1,8 +1,8 @@
 # Scenario Library
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
 The Dashboard stores reusable, validated YAML scenarios on the Controller. Library records are independent of experiment results: saving a scenario does not run it, running edited YAML does not save it automatically, and deleting either record does not delete the other.
 
@@ -21,7 +21,7 @@ On desktop, the library and editor appear side by side. On mobile, switch betwee
 
 Names are trimmed, required, limited to 128 Unicode characters, and cannot contain control characters. YAML is required, limited to 1 MiB, and must pass normal scenario validation before it is stored. Names do not have to be unique; each record receives its own generated ID. The list is ordered by most recent update.
 
-The library name and YAML's top-level `name` are independent: the former labels the saved editor input, while the latter names experiment runs. Saving validates the [scenario schema](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference); it does not reserve Agent capacity or test Docker, kernel support, or connectivity.
+The library name and YAML's top-level `name` are independent: the former labels the saved editor input, while the latter names experiment runs. Saving validates the [scenario schema](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference); it does not reserve Agent capacity or test Docker, kernel support, or connectivity.
 
 ## Validate editor contents
 
@@ -31,11 +31,11 @@ Validation reuses the login session, requires no saved scenario name, and does n
 
 ## Estimated finish times
 
-See [execution time estimates](https://github.com/k-p2p-lab/v3/wiki/Experiments#estimated-finish-times) for live progress forecasts and their uncertainty.
+See [execution time estimates](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments#estimated-finish-times) for live progress forecasts and their uncertainty.
 
 ## REST API
 
-Request bodies, responses, limits, and curl examples are in the [scenario library API](https://github.com/k-p2p-lab/v3/wiki/API#scenario-library).
+Request bodies, responses, limits, and curl examples are in the [scenario library API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#scenario-library).
 
 ## Storage and backup
 
@@ -43,8 +43,8 @@ Records are stored as individual JSON files under `<data-dir>/scenarios`. Swarm 
 
 The Controller writes each record through a temporary file and atomic filesystem operation. It rejects malformed or unexpected record content when listing or loading the library rather than returning a partially trusted scenario.
 
-Storage, payload limits, and validation are implemented in [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/scenarios.go); the editor workflow is in [`internal/webui/static/app.js`](https://github.com/k-p2p-lab/v3/blob/master/internal/webui/static/app.js).
+Storage, payload limits, and validation are implemented in [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/scenarios.go); the editor workflow is in [`internal/webui/static/app.js`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/webui/static/app.js).
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO).

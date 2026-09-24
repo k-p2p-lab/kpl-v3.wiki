@@ -1,8 +1,8 @@
 # 출판물과 인용
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Publications)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications)
 
-[프로젝트 소개](https://github.com/k-p2p-lab/v3/wiki/Project-Overview-KO) · [개념](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO) · [연구](https://github.com/k-p2p-lab/v3/wiki/Research-KO) · [출판·인용](https://github.com/k-p2p-lab/v3/wiki/Publications-KO) · [문서 기준](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO)
+[프로젝트 소개](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview-KO) · [개념](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO) · [연구](https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO) · [출판·인용](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO) · [문서 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide-KO)
 
 ## 논문
 
@@ -42,7 +42,7 @@ Sungwook Lee, Hyungyeop Kim, Seungmin Kim, and Hongtaek Ju.<br>
 
 **v3**로 실험했다면 [공개 구현 저장소][v3-repo]를 참조하고 버전 또는 커밋을 기록하십시오. v1과 v2 논문은 이전 구현과 프로젝트 설계의 발전 과정을 설명하지만, v3 구현의 정확한 문서로 사용해서는 안 됩니다.
 
-[v3-repo]: https://github.com/k-p2p-lab/v3
+[v3-repo]: https://github.com/k-p2p-lab/kpl-v3
 [v1-paper]: https://doi.org/10.22670/knom.2024.27.2.40
 [v2-paper]: https://doi.org/10.23919/APNOMS67058.2025.11181317
 [ntcm-paper]: https://doi.org/10.1109/ICBC67748.2026.11575499

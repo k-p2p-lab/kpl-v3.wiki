@@ -1,8 +1,8 @@
 # 공통 개념과 아키텍처
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Concepts)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts)
 
-[프로젝트 소개](https://github.com/k-p2p-lab/v3/wiki/Project-Overview-KO) · [개념](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO) · [연구](https://github.com/k-p2p-lab/v3/wiki/Research-KO) · [출판·인용](https://github.com/k-p2p-lab/v3/wiki/Publications-KO) · [문서 기준](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO)
+[프로젝트 소개](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview-KO) · [개념](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO) · [연구](https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO) · [출판·인용](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO) · [문서 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide-KO)
 
 버전이 바뀌어도 유지하는 설계 의도와 책임을 설명합니다. 실제 서비스·네트워크·장애 경계는 [v3 구현 아키텍처][v3-architecture]에서 확인하십시오.
 
@@ -96,5 +96,5 @@ flowchart TB
 
 v3의 기본값·Agent별 예외, 비례 배치 예제, 적용 시점과 기존 Peer 처리 규칙은 [Agent 용량과 배치][v3-capacity]에서 정의합니다.
 
-[v3-capacity]: https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO
-[v3-architecture]: https://github.com/k-p2p-lab/v3/wiki/Architecture-KO
+[v3-capacity]: https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity-KO
+[v3-architecture]: https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture-KO

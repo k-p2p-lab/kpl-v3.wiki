@@ -1,8 +1,8 @@
 # P2P bandwidth measurement
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
 v3 measures **libp2p stream usage**, not physical link capacity or available capacity. Rebuild and apply Controller, Agent and Peer together, then start a new experiment. Old Agents reject the new typed event field. Historical payload sizes cannot reconstruct this traffic.
 
@@ -37,11 +37,11 @@ Original events and `metrics.json` are included in result ZIPs. Saved-result ana
 
 ## Dashboard and API
 
-The **P2P B/W · Send / Receive** cards are part of the Dashboard's single **Metrics** row. Their main values show the current run's send/receive rates; expand each card for cumulative transfer and its explanation. See [Metrics controls](https://github.com/k-p2p-lab/v3/wiki/Dashboard#built-in-dashboard-visualization) for mouse, keyboard and touch navigation. Rates sum each Peer's latest source interval average, with adaptive bit/s, kbit/s, Mbit/s and higher units; totals use B, KiB, MiB and higher units. They follow the run named by **Run metrics**, independently of topology topic/layer filters.
+The **P2P B/W · Send / Receive** cards are part of the Dashboard's single **Metrics** row. Their main values show the current run's send/receive rates; expand each card for cumulative transfer and its explanation. See [Metrics controls](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard#built-in-dashboard-visualization) for mouse, keyboard and touch navigation. Rates sum each Peer's latest source interval average, with adaptive bit/s, kbit/s, Mbit/s and higher units; totals use B, KiB, MiB and higher units. They follow the run named by **Run metrics**, independently of topology topic/layer filters.
 
-**B/W measurement** shows collection quality in the same row; expand it for fresh active sessions, finalized sessions, the last sample time and rejected samples. It displays `Partial` when only some active sessions are fresh, `Rate unavailable` when their rate is unknown, and `N/A` without valid samples. Measured zero remains zero. The 15-second freshness rule and zero rate after normal finalization match Grafana, while cumulative totals remain available. The [Dashboard stream](https://github.com/k-p2p-lab/v3/wiki/API#dashboard-sse) refreshes time-dependent values even without trace events, so expired rates update. Live snapshots include this aggregate as `metrics.bandwidth.currentRates`; saved-result aggregates do not acquire wall-clock-dependent current rates.
+**B/W measurement** shows collection quality in the same row; expand it for fresh active sessions, finalized sessions, the last sample time and rejected samples. It displays `Partial` when only some active sessions are fresh, `Rate unavailable` when their rate is unknown, and `N/A` without valid samples. Measured zero remains zero. The 15-second freshness rule and zero rate after normal finalization match Grafana, while cumulative totals remain available. The [Dashboard stream](https://github.com/k-p2p-lab/kpl-v3/wiki/API#dashboard-sse) refreshes time-dependent values even without trace events, so expired rates update. Live snapshots include this aggregate as `metrics.bandwidth.currentRates`; saved-result aggregates do not acquire wall-clock-dependent current rates.
 
-**Saved results → Images** provides total and per-protocol send/receive throughput (kbit/s) and cumulative transfer (KiB) as PNG/CSV, with a ZIP of all charts. Original cumulative counters also remain in the result API/ZIP and Grafana. See [visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) for controls and comparisons.
+**Saved results → Images** provides total and per-protocol send/receive throughput (kbit/s) and cumulative transfer (KiB) as PNG/CSV, with a ZIP of all charts. Original cumulative counters also remain in the result API/ZIP and Grafana. See [visualization](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) for controls and comparisons.
 
 The analysis API adds `bandwidthTimeline` and `bandwidthBinSeconds`. Bins contain `at`, fractional send/receive byte allocations, per-protocol allocations, and `peerSeconds` (sum of allocated source observation durations, not unique nodes or completeness). Five-second bins adaptively merge to at most 360. An interval's bytes are distributed uniformly across overlapping bins; dividing by the full bin width gives the displayed average, including partial edge bins. Integrating the chart preserves bytes to floating-point precision. Missing intervals remain gaps. Missing Peer reports make the aggregate partial; peaks inside a reporting interval cannot be recovered.
 
@@ -62,8 +62,8 @@ Grafana's **P2P stream bandwidth** panels apply Run/Agent filters, not Topic: on
 
 Live gauges/counters reflect sessions seen during the current Controller lifetime. Historical logs are not automatically loaded into Prometheus memory on restart; use saved-result analysis/ZIP for reconstruction, and the Prometheus server's retained history for earlier scrapes. A new cumulative sample recovers that session's previous bytes. A short experiment may finish between scrapes: final counters remain observable, while the stored analysis preserves its sampled throughput.
 
-[Visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) · [Complete v2 coverage audit](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage)
+[Visualization](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) · [Complete v2 coverage audit](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage)
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth-KO).

@@ -1,10 +1,10 @@
 # 프로토콜 설정 레퍼런스
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-이 문서는 고정 의존성 `go-libp2p-pubsub v0.13.1`, `go-libp2p-kad-dht v0.31.0`에 대한 선언형 노드 설정을 설명합니다. 각 블록은 시나리오 profile 또는 join phase의 `node`에 작성합니다. [시나리오 설정](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference-KO)과 [프로토콜 예제](https://github.com/k-p2p-lab/v3/blob/master/examples/protocol-options.yaml)를 참고하십시오. 실험은 [Swarm](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO)에서 실행하며 배포 전에 `kpl validate --scenario FILE`로 YAML을 검증합니다.
+이 문서는 고정 의존성 `go-libp2p-pubsub v0.13.1`, `go-libp2p-kad-dht v0.31.0`에 대한 선언형 노드 설정을 설명합니다. 각 블록은 시나리오 profile 또는 join phase의 `node`에 작성합니다. [시나리오 설정](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO)과 [프로토콜 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml)를 참고하십시오. 실험은 [Swarm](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO)에서 실행하며 배포 전에 `kpl validate --scenario FILE`로 YAML을 검증합니다.
 
 Duration에는 `250ms`, `1s`, `5m` 같은 Go 문자열을 사용합니다. 포인터로 표현하는 숫자·boolean 설정은 유효한 범위에서 명시적인 `0`·`false`를 보존합니다. List와 map은 상속된 list·map 전체를 교체합니다. `score`, `peerGater`, `discovery` 같은 선택적 객체 블록도 상속된 객체 전체를 교체하므로 유지하려는 설정을 다시 작성해야 합니다. `enabled: true`가 없는 `score` 블록은 활성 profile score를 교체한 경우에도 비활성입니다.
 
@@ -77,7 +77,7 @@ GossipSub mesh parameter, 활성 scoring, flood 발행, peer exchange, direct pe
 
 Degree에는 `dLow <= d <= dHigh`, `0 <= dScore <= d`, `dOut < dLow`, `dOut <= d/2` 제약이 있습니다. History는 `0 <= historyGossip <= historyLength`이며 `d`, `dHigh`, `historyLength`는 양수입니다. Heartbeat interval과 두 tick counter도 양수이고 나머지 count와 duration은 0 이상입니다. Gossip factor는 유한한 `[0,1]`, slow-heartbeat warning은 유한한 0 이상 값입니다. 0은 동작을 억제할 수 있으며 자동으로 기본값으로 바꾸지 않습니다.
 
-`boot`에서 PubSub를 켜면 preset의 `dScore: 3`을 사용합니다. Worker preset은 v2의 `dLow: 5`, `dScore: 3`, `maxIHaveLength: 5500`, `heartbeatInitialDelay: 1s`를 상속합니다. 실제 값은 [타입 schema](https://github.com/k-p2p-lab/v3/blob/master/internal/model/gossipsub_config.go)와 [기본값 처리](https://github.com/k-p2p-lab/v3/blob/master/internal/model/config.go)에서 확인할 수 있습니다.
+`boot`에서 PubSub를 켜면 preset의 `dScore: 3`을 사용합니다. Worker preset은 v2의 `dLow: 5`, `dScore: 3`, `maxIHaveLength: 5500`, `heartbeatInitialDelay: 1s`를 상속합니다. 실제 값은 [타입 schema](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/gossipsub_config.go)와 [기본값 처리](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/config.go)에서 확인할 수 있습니다.
 
 ## Peer scoring: 기본 비활성
 
@@ -286,7 +286,7 @@ DHT bootstrap source를 생략하면 라이브러리 option 기본값을 유지�
 
 ## 구현 경계
 
-Schema는 [공통 노드 설정](https://github.com/k-p2p-lab/v3/blob/master/internal/model/config.go), [GossipSub parameter](https://github.com/k-p2p-lab/v3/blob/master/internal/model/gossipsub_config.go), [PubSub 정책](https://github.com/k-p2p-lab/v3/blob/master/internal/model/gossipsub_policies.go), [scoring](https://github.com/k-p2p-lab/v3/blob/master/internal/model/score_config.go), [Kademlia 정책](https://github.com/k-p2p-lab/v3/blob/master/internal/model/kademlia_config.go)으로 나뉩니다. Runtime adapter는 대응하는 `internal/peer` 파일에 있습니다.
+Schema는 [공통 노드 설정](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/config.go), [GossipSub parameter](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/gossipsub_config.go), [PubSub 정책](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/gossipsub_policies.go), [scoring](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/score_config.go), [Kademlia 정책](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/kademlia_config.go)으로 나뉩니다. Runtime adapter는 대응하는 `internal/peer` 파일에 있습니다.
 
 
 Scalar struct 필드는 typed schema로 제공합니다. Go 함수나 interface를 받는 라이브러리 옵션에는 이 문서의 이름 있는 정책을 사용합니다. 임의 score 함수·validator·store·discovery provider·feature test·tracer·request hook 및 Kademlia `WithCustomMessageSender` 구현에는 코드 확장이 필요하며 YAML은 Go 코드를 실행하거나 임의 구현을 로드하지 않습니다. KPL telemetry tracer와 Peer 네트워크 격리는 유지하여 실험 시스템 안에서 protocol 동작을 관측합니다.

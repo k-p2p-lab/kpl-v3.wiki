@@ -1,8 +1,8 @@
 # 실험 결과 이미지
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Visualization)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
 **Saved results → Images**에서 백그라운드 분석을 시작합니다. 서버가 로그 읽기·그래프 지표·전파 경로·분포 적합·저장 단계를 처리하고, 완료 데이터를 브라우저가 흰 배경의 가로 1,600px PNG로 만듭니다. **Graph images**는 기본으로 접힌 차트 제목 목록이며, 제목을 펼치면 이미지와 **PNG ↓ / CSV ↓** 링크를 표시합니다. **Download analysis JSON**은 서버에 저장된 전체 분석입니다.
 
@@ -10,7 +10,7 @@
 
 선택한 분류 안에서 **Search Metrics**로 이름·키워드·지표 ID를 대소문자 구분 없이 검색합니다. **Metric Type**은 Nodes & Peers, Topology, Delivery & Propagation, Control Traffic, Peer Scores, Bandwidth 등의 종류별 그룹을 필터링합니다. **Sort Within Groups**는 기본 순서, A–Z, Z–A를 지원하며 현재 조건에 맞는 지표 수를 표시합니다. **Clear Filters**는 검색과 종류 조건을 초기화합니다. 검색·정렬·분류를 바꿨다가 돌아와도 펼친 차트를 유지하며 준비된 이미지를 재사용합니다. 지표 제목은 단어 첫 글자의 대문자 표기를 통일하고 GossipSub·PageRank·FRT·ms 등 고유 표기와 단위를 유지합니다.
 
-Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/도달률/DRC·eager/lazy 추정을 All Peers와 수신 피어 그룹별로 함께 봅니다. 배치 평균과 PNG·CSV에도 같은 그룹 구분을 유지하며 과거 그룹 정보가 없으면 Unknown Group으로 표시합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#수신-그룹별-집계)을 참고하십시오.
+Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/도달률/DRC·eager/lazy 추정을 All Peers와 수신 피어 그룹별로 함께 봅니다. 배치 평균과 PNG·CSV에도 같은 그룹 구분을 유지하며 과거 그룹 정보가 없으면 Unknown Group으로 표시합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#수신-그룹별-집계)을 참고하십시오.
 
 **Download all PNG + CSV (ZIP)**에는 검색·종류 필터·펼침 상태와 관계없이 모든 분류를 포함합니다. 개별 결과와 배치 결과에 같은 구성을 적용합니다. 배치 요약 표도 Common과 GossipSub를 구분하며, 저장된 `research.node_count` 통계는 기존 GossipSub 모집단을 유지하므로 **GossipSub Node Count**로 명시합니다.
 
@@ -64,16 +64,16 @@ Import에서 v2 `metrics.jsonl`, 전파 tree JSON/JSONL, 중복 시간 map, `x_c
 
 ## 지표와 수집 근거 확인
 
-같은 이름의 메인 Metrics와 추가 `research` 값은 모집단·기간·집계가 다릅니다. 특히 연구 reachability는 수신 관측 시각에 조건부이고, raw 메시지도 시각 근거가 있으면 연구용 로그 지연 추정이 나올 수 있습니다. [저장 결과 연구 지표](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#저장-결과-연구-지표)에서 정의·단위·표본·그래프 정규화를 확인하십시오. 서로 다른 정의의 결과를 동일 Series/Case 반복으로 묶지 마십시오. 가져온 v2 값은 원래 정의를 유지하며 자동 변환되지 않습니다.
+같은 이름의 메인 Metrics와 추가 `research` 값은 모집단·기간·집계가 다릅니다. 특히 연구 reachability는 수신 관측 시각에 조건부이고, raw 메시지도 시각 근거가 있으면 연구용 로그 지연 추정이 나올 수 있습니다. [저장 결과 연구 지표](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#저장-결과-연구-지표)에서 정의·단위·표본·그래프 정규화를 확인하십시오. 서로 다른 정의의 결과를 동일 Series/Case 반복으로 묶지 마십시오. 가져온 v2 값은 원래 정의를 유지하며 자동 변환되지 않습니다.
 
-Eager Push/Lazy Pull 색상과 기여 값은 메타정보 추정입니다. 분류된 eager/lazy가 0이어도 unknown 수신이 남을 수 있으므로 미분류 수를 함께 확인하십시오. [추정 규칙](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#eager-push와-lazy-pull-추정)은 메시지 ID·GRAFT·IHAVE·IWANT의 사용과 근거 충돌을 설명합니다. [상세 Peer 로그](https://github.com/k-p2p-lab/v3/wiki/API-KO#상세-peer-로그)는 실제 수집 필드와 생략 한도를 정의합니다.
+Eager Push/Lazy Pull 색상과 기여 값은 메타정보 추정입니다. 분류된 eager/lazy가 0이어도 unknown 수신이 남을 수 있으므로 미분류 수를 함께 확인하십시오. [추정 규칙](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#eager-push와-lazy-pull-추정)은 메시지 ID·GRAFT·IHAVE·IWANT의 사용과 근거 충돌을 설명합니다. [상세 Peer 로그](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#상세-peer-로그)는 실제 수집 필드와 생략 한도를 정의합니다.
 
-과거 기록에 없는 메시지 ID·그래프 간선·세션 증거는 재분석으로 복원되지 않습니다. 현재 이미지를 Controller·Agent에 배포하고 새 Peer로 실험하면 해당 버전의 로그를 수집합니다. [Swarm 업데이트](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO#장애업데이트종료)를 따르십시오. 현재 구현은 upstream libp2p의 관측값을 사용하며 별도 Python 실행 환경이나 이미지 생성 서비스는 필요하지 않습니다.
+과거 기록에 없는 메시지 ID·그래프 간선·세션 증거는 재분석으로 복원되지 않습니다. 현재 이미지를 Controller·Agent에 배포하고 새 Peer로 실험하면 해당 버전의 로그를 수집합니다. [Swarm 업데이트](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO#장애업데이트종료)를 따르십시오. 현재 구현은 upstream libp2p의 관측값을 사용하며 별도 Python 실행 환경이나 이미지 생성 서비스는 필요하지 않습니다.
 
 ## 분석 결과 보존과 API
 
-[백그라운드 분석 API](https://github.com/k-p2p-lab/v3/wiki/API-KO#백그라운드-분석)는 작업 상태·버전·원본 snapshot 시점과 전체/경량 응답을 정의합니다. 원본 경계는 대기열 접수 시점이 아니라 해당 작업이 계산 슬롯을 얻은 뒤 잡힙니다. 완료 작업은 이 경계를 유지하므로 나중에 도착한 로그를 포함하려면 **Analyze latest snapshot**을 사용하십시오.
+[백그라운드 분석 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#백그라운드-분석)는 작업 상태·버전·원본 snapshot 시점과 전체/경량 응답을 정의합니다. 원본 경계는 대기열 접수 시점이 아니라 해당 작업이 계산 슬롯을 얻은 뒤 잡힙니다. 완료 작업은 이 경계를 유지하므로 나중에 도착한 로그를 포함하려면 **Analyze latest snapshot**을 사용하십시오.
 
-서버는 완료 분석 JSON을 보존하고, PNG·CSV·비교 ZIP은 창을 열었을 때 브라우저에서 생성합니다. **Download results**의 원본 ZIP과 이 화면의 **Download analysis JSON**, **Download all PNG + CSV (ZIP)**은 서로 다른 파일입니다. 파일별 구성·보존 범위는 [분석 파일과 이미지 보존](https://github.com/k-p2p-lab/v3/wiki/Results-KO#분석-파일과-이미지-보존)을 참고하십시오.
+서버는 완료 분석 JSON을 보존하고, PNG·CSV·비교 ZIP은 창을 열었을 때 브라우저에서 생성합니다. **Download results**의 원본 ZIP과 이 화면의 **Download analysis JSON**, **Download all PNG + CSV (ZIP)**은 서로 다른 파일입니다. 파일별 구성·보존 범위는 [분석 파일과 이미지 보존](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#분석-파일과-이미지-보존)을 참고하십시오.
 
-[실험 지표](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO) · [v2 기능 대조](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage-KO) · [Bandwidth](https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO)
+[실험 지표](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO) · [v2 기능 대조](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage-KO) · [Bandwidth](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth-KO)

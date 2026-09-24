@@ -1,10 +1,10 @@
 # Saved Results, Exports, and Retention
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This guide owns saved source files, downloads, deletion, and backup boundaries. Use [execution and recovery](https://github.com/k-p2p-lab/v3/wiki/Experiments) for continuation/retry, [visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) for figures and comparisons, and [metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics) for formulas.
+This guide owns saved source files, downloads, deletion, and backup boundaries. Use [execution and recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments) for continuation/retry, [visualization](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) for figures and comparisons, and [metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics) for formulas.
 
 ## Find saved results
 
@@ -16,7 +16,7 @@ Within a repeated-run group in **Saved results**, rows are ordered by numeric **
 
 ## Download experiment results
 
-In the Dashboard, choose **Download results** on an experiment or in **Saved results**. For repeated runs, expand the [series header](https://github.com/k-p2p-lab/v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) to access each run's download, analysis and deletion controls. The saved list reads the Controller's data directory, so results remain accessible after a Controller restart. Use **Refresh** after restoring files from a backup. Running experiments offer **Download snapshot**. Sizes immediately show **Source**, the sum of uncompressed original files at the last list refresh. Running and queued results show **Live source**; refresh the list to update it. This value can differ from the downloaded ZIP size.
+In the Dashboard, choose **Download results** on an experiment or in **Saved results**. For repeated runs, expand the [series header](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) to access each run's download, analysis and deletion controls. The saved list reads the Controller's data directory, so results remain accessible after a Controller restart. Use **Refresh** after restoring files from a backup. Running experiments offer **Download snapshot**. Sizes immediately show **Source**, the sum of uncompressed original files at the last list refresh. Running and queued results show **Live source**; refresh the list to update it. This value can differ from the downloaded ZIP size.
 
 Each ZIP contains:
 
@@ -31,9 +31,9 @@ Each ZIP contains:
 
 The export captures file sizes under the Controller's persistence lock and streams the ZIP after releasing that lock. Events appended later are excluded, so a slow download does not hold up telemetry writes. A completed run can still receive delayed telemetry: download again after collection has settled if you need those later records. `partial: false` indicates a terminal recorded run state, not a guarantee that no telemetry was lost. The archive does not contain message payloads, PCAP files, or the Prometheus/Grafana databases.
 
-**Source / Live source** excludes analysis caches, generated images, export-time derived files, and filesystem overhead. The Dashboard does not measure ZIP size automatically. [Download API details](https://github.com/k-p2p-lab/v3/wiki/API#saved-results-and-downloads) define `sourceBytes`, explicit HEAD requests, and cache headers.
+**Source / Live source** excludes analysis caches, generated images, export-time derived files, and filesystem overhead. The Dashboard does not measure ZIP size automatically. [Download API details](https://github.com/k-p2p-lab/kpl-v3/wiki/API#saved-results-and-downloads) define `sourceBytes`, explicit HEAD requests, and cache headers.
 
-Saved-result lists and downloads require login. After [API login](https://github.com/k-p2p-lab/v3/wiki/API#authentication), reuse the cookie jar:
+Saved-result lists and downloads require login. After [API login](https://github.com/k-p2p-lab/kpl-v3/wiki/API#authentication), reuse the cookie jar:
 
 ```bash
 curl --fail -b "${KPL_COOKIE_JAR:?Log in first}" http://control-node:8080/api/v1/results
@@ -47,7 +47,7 @@ Exports contain collected telemetry, including subscription-session start/checkp
 
 ## Delete saved results
 
-**Saved results → Delete** permanently deletes the selected run's scenario, metadata, events, and live metric index after confirmation. Running/queued experiments, members of an active batch, and results being downloaded are protected. The deletion API is `DELETE /api/v1/results/{id}` with the login session. It does not stop Peers; previously scraped Prometheus/Grafana history remains. Deletion markers prevent late telemetry from recreating a deleted result; preserve them with Controller data in backups and migrations. See the [REST API guide](https://github.com/k-p2p-lab/v3/wiki/API) for status codes and download headers.
+**Saved results → Delete** permanently deletes the selected run's scenario, metadata, events, and live metric index after confirmation. Running/queued experiments, members of an active batch, and results being downloaded are protected. The deletion API is `DELETE /api/v1/results/{id}` with the login session. It does not stop Peers; previously scraped Prometheus/Grafana history remains. Deletion markers prevent late telemetry from recreating a deleted result; preserve them with Controller data in backups and migrations. See the [REST API guide](https://github.com/k-p2p-lab/kpl-v3/wiki/API) for status codes and download headers.
 
 Explicit ZIP size requests (`HEAD`) and list inspections do not block deletion. Actual ZIP downloads (`GET`) protect their captured result until the request finishes. The delete request has a 30-second browser timeout; on timeout the Controller may still finish, so refresh or retry the same result. A slow follow-up list refresh does not keep the dialog controls disabled.
 
@@ -67,9 +67,9 @@ A run's raw export and its computed analysis have different boundaries. **Downlo
 
 The three server analysis files are not included in **Download results** ZIPs. Use the analysis download endpoints to retain computed JSON, and save chart downloads separately. A comparison ZIP records the generated charts, not the full source archives or imported files needed to rerun the analysis. Keep those sources and the selected Series/Case/parameters with the software revision.
 
-Completed analysis survives Controller restart in the data volume. A new attempt replaces the current cache; download it first if an older analysis boundary must be retained. Accepted server calculations continue after closing the browser; image conversion and comparison calculations run when the view is reopened/recreated. A browser download is not a server-rendered image archive. Failed/interrupted/canceled jobs can be retried, as defined in the [background API](https://github.com/k-p2p-lab/v3/wiki/API#background-analysis). Deleting an eligible saved run removes these analysis files with its source records.
+Completed analysis survives Controller restart in the data volume. A new attempt replaces the current cache; download it first if an older analysis boundary must be retained. Accepted server calculations continue after closing the browser; image conversion and comparison calculations run when the view is reopened/recreated. A browser download is not a server-rendered image archive. Failed/interrupted/canceled jobs can be retried, as defined in the [background API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#background-analysis). Deleting an eligible saved run removes these analysis files with its source records.
 
-Repetition **Analyze batch mean** jobs are stored separately in `<data-dir>/batch-analyses/{batchId}/job.json` and `result.json`. Their artifacts contain equal-run means, sample SDs, valid counts and compact inputs for reproducing overview charts. Individual-source deletion leaves an existing batch snapshot on disk; reanalysis after membership changes replaces the current batch files. Download analysis JSON or the mean PNG/CSV ZIP, and include both `runs` and `batch-analyses` in server backups. See [batch means](https://github.com/k-p2p-lab/v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) for eligibility, exclusions and sample-count semantics.
+Repetition **Analyze batch mean** jobs are stored separately in `<data-dir>/batch-analyses/{batchId}/job.json` and `result.json`. Their artifacts contain equal-run means, sample SDs, valid counts and compact inputs for reproducing overview charts. Individual-source deletion leaves an existing batch snapshot on disk; reanalysis after membership changes replaces the current batch files. Download analysis JSON or the mean PNG/CSV ZIP, and include both `runs` and `batch-analyses` in server backups. See [batch means](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) for eligibility, exclusions and sample-count semantics.
 
 ## Storage and backups
 
@@ -86,8 +86,8 @@ Preserve the entire Controller data directory, including hidden entries:
 | `.deleted-results/` | Deletion markers that prevent late telemetry recreating removed runs |
 | `logs/` | Rotating access and authentication history |
 
-A run ZIP preserves one experiment, not the entire Controller. Back up Prometheus and Grafana volumes separately for their history/settings; see [monitoring retention](https://github.com/k-p2p-lab/v3/wiki/Monitoring#retention-and-operation). Restoring run files makes results available; it does not restore sessions, live counters, or execute unfinished runs automatically. Use [recovery](https://github.com/k-p2p-lab/v3/wiki/Experiments) deliberately. See [deployment storage and restart](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment#data-storage-and-restart) for volume location, write durability, and shutdown conditions.
+A run ZIP preserves one experiment, not the entire Controller. Back up Prometheus and Grafana volumes separately for their history/settings; see [monitoring retention](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#retention-and-operation). Restoring run files makes results available; it does not restore sessions, live counters, or execute unfinished runs automatically. Use [recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments) deliberately. See [deployment storage and restart](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#data-storage-and-restart) for volume location, write durability, and shutdown conditions.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Results-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO).

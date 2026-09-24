@@ -1,10 +1,10 @@
 # Protocol configuration reference
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This reference covers the declarative node configuration for the pinned `go-libp2p-pubsub v0.13.1` and `go-libp2p-kad-dht v0.31.0` dependencies. Use these blocks under a scenario profile or a join phase's `node`; see [scenario configuration](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference) and the [protocol example](https://github.com/k-p2p-lab/v3/blob/master/examples/protocol-options.yaml). Experiments run on [Swarm](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment). Validate YAML before deployment with `kpl validate --scenario FILE`.
+This reference covers the declarative node configuration for the pinned `go-libp2p-pubsub v0.13.1` and `go-libp2p-kad-dht v0.31.0` dependencies. Use these blocks under a scenario profile or a join phase's `node`; see [scenario configuration](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference) and the [protocol example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml). Experiments run on [Swarm](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment). Validate YAML before deployment with `kpl validate --scenario FILE`.
 
 Duration fields use Go strings such as `250ms`, `1s`, and `5m`. Numeric tuning pointers preserve explicit `0`, and boolean pointers preserve explicit `false`, wherever those values are valid. Lists and maps replace inherited lists and maps. Optional object blocks such as `score`, `peerGater`, and `discovery` replace the inherited object as a whole: repeat the settings you want to retain. A `score` block without `enabled: true` remains disabled, including after replacing an enabled profile score.
 
@@ -77,7 +77,7 @@ These fields live under `gossipsub.params`. Defaults below are KPL's base defaul
 
 Degree constraints include `dLow <= d <= dHigh`, `0 <= dScore <= d`, `dOut < dLow`, and `dOut <= d/2`. History requires `0 <= historyGossip <= historyLength`; `d`, `dHigh`, and `historyLength` are positive. Heartbeat interval and both tick counters are positive; other counts and durations are nonnegative. Gossip factor is finite and in `[0,1]`; slow-heartbeat warning is finite and nonnegative. Zero values can suppress activity and are not automatically replaced by defaults.
 
-When PubSub is enabled on `boot`, its preset sets `dScore: 3`. Worker presets inherit `dLow: 5`, `dScore: 3`, `maxIHaveLength: 5500`, and `heartbeatInitialDelay: 1s` from v2. The [typed schema](https://github.com/k-p2p-lab/v3/blob/master/internal/model/gossipsub_config.go) and [default resolver](https://github.com/k-p2p-lab/v3/blob/master/internal/model/config.go) define the effective values.
+When PubSub is enabled on `boot`, its preset sets `dScore: 3`. Worker presets inherit `dLow: 5`, `dScore: 3`, `maxIHaveLength: 5500`, and `heartbeatInitialDelay: 1s` from v2. The [typed schema](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/gossipsub_config.go) and [default resolver](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/config.go) define the effective values.
 
 ## Peer scoring: explicitly disabled by default
 
@@ -286,11 +286,11 @@ The standard `/ipfs` namespace, including exact `protocolId: /ipfs/kad/1.0.0`, k
 
 ## Source boundaries
 
-The schema is split across [common node configuration](https://github.com/k-p2p-lab/v3/blob/master/internal/model/config.go), [GossipSub parameters](https://github.com/k-p2p-lab/v3/blob/master/internal/model/gossipsub_config.go), [PubSub policies](https://github.com/k-p2p-lab/v3/blob/master/internal/model/gossipsub_policies.go), [scoring](https://github.com/k-p2p-lab/v3/blob/master/internal/model/score_config.go), and [Kademlia policies](https://github.com/k-p2p-lab/v3/blob/master/internal/model/kademlia_config.go). Runtime adapters live in matching `internal/peer` files.
+The schema is split across [common node configuration](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/config.go), [GossipSub parameters](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/gossipsub_config.go), [PubSub policies](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/gossipsub_policies.go), [scoring](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/score_config.go), and [Kademlia policies](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/kademlia_config.go). Runtime adapters live in matching `internal/peer` files.
 
 
 Scalar struct fields are covered by the typed schema. Library options that accept Go functions or interfaces use the named policies described here. Arbitrary score functions, validators, stores, discovery providers, feature tests, tracer implementations, request hooks, and Kademlia `WithCustomMessageSender` implementations require a code extension; YAML does not execute Go or load arbitrary implementations. KPL retains its telemetry tracers and Peer network isolation so protocol options remain observable within the experiment system.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO).

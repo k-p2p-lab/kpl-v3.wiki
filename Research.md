@@ -1,8 +1,8 @@
 # Research Design and Reporting
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview) · [Concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) · [Research](https://github.com/k-p2p-lab/v3/wiki/Research) · [Publications](https://github.com/k-p2p-lab/v3/wiki/Publications) · [Documentation policy](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide)
+[Project overview](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview) · [Concepts](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) · [Research](https://github.com/k-p2p-lab/kpl-v3/wiki/Research) · [Publications](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications) · [Documentation policy](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide)
 
 ## Research Focus
 
@@ -84,34 +84,34 @@ These works provide measurement context; they are not K-P2PLab publications or c
 
 ## Publications
 
-See [platform publications and studies using K-P2PLab](https://github.com/k-p2p-lab/v3/wiki/Publications#publications).
+See [platform publications and studies using K-P2PLab](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications#publications).
 
 
 ### Platform Publications
 
-See [platform publications](https://github.com/k-p2p-lab/v3/wiki/Publications#platform-publications).
+See [platform publications](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications#platform-publications).
 
 ### Research Using K-P2PLab
 
-See [studies using K-P2PLab](https://github.com/k-p2p-lab/v3/wiki/Publications#research-using-k-p2plab).
+See [studies using K-P2PLab](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications#research-using-k-p2plab).
 
 ## Citing K-P2PLab
 
-Follow the [version-specific citation guidance](https://github.com/k-p2p-lab/v3/wiki/Publications#citing-k-p2plab) and record the implementation commit used.
+Follow the [version-specific citation guidance](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications#citing-k-p2plab) and record the implementation commit used.
 
-[v3-capacity]: https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity
-[v3-architecture]: https://github.com/k-p2p-lab/v3/wiki/Architecture
-[v3-scenarios]: https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference
-[v3-metrics]: https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics
-[v3-api]: https://github.com/k-p2p-lab/v3/wiki/API
-[v3-visualization]: https://github.com/k-p2p-lab/v3/wiki/Visualization
-[v3-bandwidth]: https://github.com/k-p2p-lab/v3/wiki/Bandwidth
+[v3-capacity]: https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity
+[v3-architecture]: https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture
+[v3-scenarios]: https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference
+[v3-metrics]: https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics
+[v3-api]: https://github.com/k-p2p-lab/kpl-v3/wiki/API
+[v3-visualization]: https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization
+[v3-bandwidth]: https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth
 [hyparview]: https://www.dpss.inesc-id.pt/~ler/reports/dsn07-leitao.pdf
 [icac-reliability]: https://www.usenix.org/system/files/conference/icac13/icac13_pongthawornkamol.pdf
 
-[v3-results]: https://github.com/k-p2p-lab/v3/wiki/Results
-[v3-recovery]: https://github.com/k-p2p-lab/v3/wiki/Experiments
+[v3-results]: https://github.com/k-p2p-lab/kpl-v3/wiki/Results
+[v3-recovery]: https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Research-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO).

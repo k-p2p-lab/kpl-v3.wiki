@@ -1,10 +1,10 @@
 # 실험 지표 정의
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-이 가이드는 v3가 구현한 계산을 정의합니다. 메인 Metrics·저장 연구 그림·대역폭은 아래에서 구분한 정의를 사용합니다. 프로젝트 공통 연구 배경은 [연구 가이드](https://github.com/k-p2p-lab/v3/wiki/Research-KO)를 참고하십시오. Grafana는 [모니터링](https://github.com/k-p2p-lab/v3/wiki/Monitoring-KO), 내보내기·보존·삭제는 [저장 결과](https://github.com/k-p2p-lab/v3/wiki/Results-KO)에서 설명합니다.
+이 가이드는 v3가 구현한 계산을 정의합니다. 메인 Metrics·저장 연구 그림·대역폭은 아래에서 구분한 정의를 사용합니다. 프로젝트 공통 연구 배경은 [연구 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO)를 참고하십시오. Grafana는 [모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO), 내보내기·보존·삭제는 [저장 결과](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO)에서 설명합니다.
 
 ## Churn 도달률: session-window-v1
 
@@ -109,7 +109,7 @@ UI와 `metrics.json`은 산술평균, nearest-rank P95, `latencySamples`를 제�
 
 평균은 안정 대상의 기한 내 성공 쌍에서 같은 수신 기간 안에 관측한 추가 복사본 수를 성공 쌍 수로 나눕니다. 복사본이 없는 성공 쌍은 0으로 포함하고 성공 쌍이 없으면 N/A입니다. 로컬·이탈·늦은 join 수신자 및 기간 밖의 복사본은 전체 이벤트 수에는 남지만 평균에서 제외합니다. 성공 쌍의 추가 복사본이 0, 1, 5개이면 평균은 `6 / 3 = 2`입니다. 중복 telemetry 누락은 이 관측 평균도 낮출 수 있습니다.
 
-envelope 이벤트는 애플리케이션 메시지 ID로 연결합니다. raw는 `pubsub-<hex native message ID>`를 사용하고 `fields.pubsubMessageId`에는 해당 native ID의 16진수 인코딩을 담습니다. ID는 설정된 전역 또는 topic별 [메시지 ID 정책](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options-KO#pubsub-활성화와-공통-설정)을 따릅니다. 기본 발신자+sequence 정책은 같은 바이트의 별도 발행을 구분하지만 `sha256`·`topic-sha256`은 같은 내용을 동일 PubSub 메시지로 합칠 수 있습니다. Telemetry 상관관계 처리는 raw 메시지에 바이트를 추가하지 않으며 원본 sequence는 별도 카운터입니다. 이벤트 ID는 재시도에도 유지하여 Controller가 한 번만 저장·집계합니다.
+envelope 이벤트는 애플리케이션 메시지 ID로 연결합니다. raw는 `pubsub-<hex native message ID>`를 사용하고 `fields.pubsubMessageId`에는 해당 native ID의 16진수 인코딩을 담습니다. ID는 설정된 전역 또는 topic별 [메시지 ID 정책](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#pubsub-활성화와-공통-설정)을 따릅니다. 기본 발신자+sequence 정책은 같은 바이트의 별도 발행을 구분하지만 `sha256`·`topic-sha256`은 같은 내용을 동일 PubSub 메시지로 합칠 수 있습니다. Telemetry 상관관계 처리는 raw 메시지에 바이트를 추가하지 않으며 원본 sequence는 별도 카운터입니다. 이벤트 ID는 재시도에도 유지하여 Controller가 한 번만 저장·집계합니다.
 
 ## GossipSub 제어 트래픽
 
@@ -125,13 +125,13 @@ PRUNE peer-exchange record는 별도로 집계합니다. IHAVE, GRAFT, PRUNE에�
 
 `send`는 로컬 outbound queue가 RPC를 수락했다는 뜻이며 stream write나 원격 수신을 증명하지 않습니다. `recv`는 이후 router admission과 flood limit 판단 전의 inbound 관측입니다. 두 방향을 더하면 같은 전송의 양 끝 관측을 중복해 셀 수 있으므로 고유 wire RPC 총수로 해석하면 안 됩니다. `drop`은 queue 포화나 oversized RPC 같은 로컬 송신 전 폐기이며 `netem` 패킷 손실이 아닙니다. 기존의 단순 `graft`와 `prune` 이벤트는 로컬 mesh 전이를 뜻하므로 wire `send_graft`/`recv_graft`, `send_prune`/`recv_prune`와 분리합니다.
 
-[v2 재현 가이드](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction-KO)에서 제어 trace의 호환성 차이를 설명합니다. IDONTWANT 발생에는 GossipSub v1.2 지원과 메시지 크기도 영향을 줍니다. 고정된 기본값에서는 보통 data가 1,024바이트 이상일 때 생성되므로 이를 시험하려면 payload를 키우거나 `gossipsub.params.iDontWantMessageThreshold`를 낮추십시오.
+[v2 재현 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction-KO)에서 제어 trace의 호환성 차이를 설명합니다. IDONTWANT 발생에는 GossipSub v1.2 지원과 메시지 크기도 영향을 줍니다. 고정된 기본값에서는 보통 data가 1,024바이트 이상일 때 생성되므로 이를 시험하려면 payload를 키우거나 `gossipsub.params.iDontWantMessageThreshold`를 낮추십시오.
 
 ## P2P 스트림 대역폭
 
 대역폭 표본은 프로세스 세션마다 실제 libp2p 스트림 바이트를 셉니다. 전송률은 누적 바이트 차이를 소스의 단조 경과시간 차이로 나누며, 위 구독 대상 집합이나 수신 마감과 독립적으로 집계합니다. 전달·중복 복사와 프로토콜 제어 트래픽을 포함하고 HTTP 관리 트래픽·transport 오버헤드·물리 회선 용량은 측정 범위에서 제외합니다.
 
-`metrics.bandwidth`, 저장 분석 차트, `kpl_p2p_*` 지표는 전송량·구간 전송률·종료 표본 품질을 제공합니다. 설정 제한인 `network.rateMbps`나 publish/deliver 이벤트의 PubSub data 크기를 더하는 `kpl_message_bytes_total`과는 다른 값입니다. 단위·프로토콜 귀속·표본 누락·재시작 동작은 [Bandwidth 측정](https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO)을 참고하십시오.
+`metrics.bandwidth`, 저장 분석 차트, `kpl_p2p_*` 지표는 전송량·구간 전송률·종료 표본 품질을 제공합니다. 설정 제한인 `network.rateMbps`나 publish/deliver 이벤트의 PubSub data 크기를 더하는 `kpl_message_bytes_total`과는 다른 값입니다. 단위·프로토콜 귀속·표본 누락·재시작 동작은 [Bandwidth 측정](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth-KO)을 참고하십시오.
 
 ## 저장 결과 연구 지표
 
@@ -161,7 +161,7 @@ Delivery & Propagation 차트는 **All Peers**와 **Group: 이름**을 함께 �
 
 ### 연구 그래프 관측
 
-Controller는 신선한 보고에서 얻을 수 있는 transport·Kademlia·GossipSub 관계를 `observations.jsonl`에 기록합니다. 그래프는 조건을 만족하는 isolate를 포함하고 무방향 고유 간선을 사용합니다. 저장된 프로토콜별 그래프에서는 같은 GossipSub Peer 쌍의 여러 토픽을 하나의 쌍으로 합칩니다. 실시간 API는 토픽별 간선을 유지합니다. 보고된 관계이며 패킷 전송이나 클러스터 전체의 원자적 snapshot 증거가 아닙니다. [토폴로지](https://github.com/k-p2p-lab/v3/wiki/Topology-KO#api와-보존-데이터)를 참고하십시오.
+Controller는 신선한 보고에서 얻을 수 있는 transport·Kademlia·GossipSub 관계를 `observations.jsonl`에 기록합니다. 그래프는 조건을 만족하는 isolate를 포함하고 무방향 고유 간선을 사용합니다. 저장된 프로토콜별 그래프에서는 같은 GossipSub Peer 쌍의 여러 토픽을 하나의 쌍으로 합칩니다. 실시간 API는 토픽별 간선을 유지합니다. 보고된 관계이며 패킷 전송이나 클러스터 전체의 원자적 snapshot 증거가 아닙니다. [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO#api와-보존-데이터)를 참고하십시오.
 
 분석은 관측 표본을 최대 1,440개로 줄이되 마지막 표본을 보존합니다. 그래프 평균과 snapshot별 차수 확률 평균은 분석에 남긴 표본에 동일 가중치를 주며, 시간 길이나 노드 수로 가중하지 않습니다. 원본 관측 파일은 결과 ZIP에 남습니다. `research.summary`의 일반 그래프 키와 `degreeDistribution`, `degreeFit`은 전체 그룹의 GossipSub 레이어를 사용합니다. 프로토콜·그룹별 시계열은 `observations[].groups[].layers[]`에 있습니다.
 
@@ -176,7 +176,7 @@ Controller는 신선한 보고에서 얻을 수 있는 transport·Kademlia·Goss
 
 그룹 중심성은 전체 그래프 경로를 기준으로 해당 그룹 노드를 평균하며 그룹 유도 그래프에서 다시 계산하지 않습니다. 그룹 차수·clustering 요약도 제공하지만 전체 그래프의 직경·assortativity·modularity를 그룹마다 계산하지는 않습니다. 과거 차수 요약만으로 누락된 간선과 간선 기반 지표를 복원할 수 없습니다.
 
-Student-t는 전체 그룹 GossipSub의 차수 확률에 직접 가중 최대우도 적합하며 서로 다른 차수가 3개 이상이어야 합니다. 수렴과 파라미터 경계 상태를 보고합니다. 연속 적합 밀도와 정수 차수의 확률 질량은 서로 다른 양입니다. 이차 파라미터 예측과 중복 회귀는 선택한 case 평균에 적합하고 rank·학습 자료 R²를 표시하며, 식별되지 않는 모델의 계수는 만들지 않습니다. 입력·파라미터 선택은 [비교 도구](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO#반복-실험과-비교)를 참고하십시오.
+Student-t는 전체 그룹 GossipSub의 차수 확률에 직접 가중 최대우도 적합하며 서로 다른 차수가 3개 이상이어야 합니다. 수렴과 파라미터 경계 상태를 보고합니다. 연속 적합 밀도와 정수 차수의 확률 질량은 서로 다른 양입니다. 이차 파라미터 예측과 중복 회귀는 선택한 case 평균에 적합하고 rank·학습 자료 R²를 표시하며, 식별되지 않는 모델의 계수는 만들지 않습니다. 입력·파라미터 선택은 [비교 도구](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#반복-실험과-비교)를 참고하십시오.
 
 ### Eager Push와 Lazy Pull 추정
 
@@ -187,7 +187,7 @@ Student-t는 전체 그룹 GossipSub의 차수 확률에 직접 가중 최대우
 - 상세 ID 목록은 전달된 `pubsubMessageId`와 일치해야 하며, 옛 개수 전용 기록은 시각 연관을 사용합니다. 동일 메시지의 데이터 RPC는 보조 근거입니다. 로컬 전송 전 drop은 성공한 control 연관에서 제외합니다.
 - Push/pull 충돌, Peer 누락, 사용할 수 없는 ID·시각과 미복원 경로는 unknown입니다. 잘린 ID 목록은 요청이 없었다는 증거가 아닙니다. 완전히 복원한 경로의 모든 간선이 eager 추정이면 eager, lazy 추정 간선이 있으면 lazy입니다. 미복원·순환 경로는 간선 근거만 남기고 전체 경로를 분류하지 않습니다.
 
-`eager_count`, `lazy_count`는 분류된 수신만 세므로 둘 다 0이어도 `unknown_count`가 양수일 수 있습니다. 실제 전파 방식이 없었다는 뜻이 아닙니다. 조건부 FRT·reachability와 lazy-on/off 기여 그림도 이 분류 범위의 영향을 받습니다. 기준 실험과의 차이는 관측 추정이며 인과 효과의 증명이 아닙니다. 수집 필드와 생략 한도는 [상세 Peer 로그](https://github.com/k-p2p-lab/v3/wiki/API-KO#상세-peer-로그)를 참고하십시오.
+`eager_count`, `lazy_count`는 분류된 수신만 세므로 둘 다 0이어도 `unknown_count`가 양수일 수 있습니다. 실제 전파 방식이 없었다는 뜻이 아닙니다. 조건부 FRT·reachability와 lazy-on/off 기여 그림도 이 분류 범위의 영향을 받습니다. 기준 실험과의 차이는 관측 추정이며 인과 효과의 증명이 아닙니다. 수집 필드와 생략 한도는 [상세 Peer 로그](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#상세-peer-로그)를 참고하십시오.
 
 ## 집계 범위, 내보내기, 모니터링
 
@@ -206,24 +206,24 @@ Student-t는 전체 그룹 GossipSub의 차수 확률에 직접 가중 최대우
 
 ## 구현과 관련 가이드
 
-지속 구독 기간, 증거 규칙, 쌍 가중, unknown 범위와 성공당 중복 계산은 v3의 명시적 설계 선택입니다. 관련 문헌과 개념 비교는 [연구 가이드](https://github.com/k-p2p-lab/v3/wiki/Research-KO)에서 관리합니다. 이 수식은 현재 구현을 설명하며 v2 호환성과는 독립적입니다.
+지속 구독 기간, 증거 규칙, 쌍 가중, unknown 범위와 성공당 중복 계산은 v3의 명시적 설계 선택입니다. 관련 문헌과 개념 비교는 [연구 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO)에서 관리합니다. 이 수식은 현재 구현을 설명하며 v2 호환성과는 독립적입니다.
 
 | 구현 | 담당 내용 |
 |---|---|
-| [Peer 발행과 연결](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/publish.go) | Envelope/raw ID, payload 준비, 수신 지연과 중복 연결 |
-| [Peer telemetry](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/telemetry.go)와 [시계 표본](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/clock.go) | 세션 생명주기, 원본 sequence, 재시도와 시계 metadata |
-| [세션 기간 집계](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/run_metrics_window.go) | 대상 집합, 수신 범위, coverage, 지연과 중복 요약 |
-| [기간 지표 회귀 사례](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/run_metrics_window_test.go) | 마감 경계, 증거 누락, churn과 순서가 뒤바뀐 telemetry 사례 |
-| [Prometheus collector](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/run_metrics_prometheus.go) | Run gauge와 재구성한 지연 histogram |
-| [연구 집계](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_research.go), [그래프](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_graph.go), [출처 추정](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_origin.go) | 저장 결과의 별도 연구 정의·표본 그래프·메타정보 추정 |
-| [결과 내보내기](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/results.go) | 다운로드의 이벤트 로그 경계와 지표 재계산 |
+| [Peer 발행과 연결](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/publish.go) | Envelope/raw ID, payload 준비, 수신 지연과 중복 연결 |
+| [Peer telemetry](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/telemetry.go)와 [시계 표본](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/clock.go) | 세션 생명주기, 원본 sequence, 재시도와 시계 metadata |
+| [세션 기간 집계](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/run_metrics_window.go) | 대상 집합, 수신 범위, coverage, 지연과 중복 요약 |
+| [기간 지표 회귀 사례](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/run_metrics_window_test.go) | 마감 경계, 증거 누락, churn과 순서가 뒤바뀐 telemetry 사례 |
+| [Prometheus collector](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/run_metrics_prometheus.go) | Run gauge와 재구성한 지연 histogram |
+| [연구 집계](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/analysis_research.go), [그래프](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/analysis_graph.go), [출처 추정](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/analysis_origin.go) | 저장 결과의 별도 연구 정의·표본 그래프·메타정보 추정 |
+| [결과 내보내기](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/results.go) | 다운로드의 이벤트 로그 경계와 지표 재계산 |
 
-그래프 레이어, Agent 번호와 화면 조작은 [토폴로지 가이드](https://github.com/k-p2p-lab/v3/wiki/Topology-KO)에서 관리합니다. 화면 변경은 측정 대상 집합을 바꾸지 않습니다. [저장 결과](https://github.com/k-p2p-lab/v3/wiki/Results-KO)에서 저장 파일의 보존·삭제를 관리하며, 결과 삭제는 해당 지표 인덱스를 해제하지만 Peer를 종료하거나 Prometheus 이력을 삭제하지 않습니다. 다운로드·삭제 endpoint는 [REST API 가이드](https://github.com/k-p2p-lab/v3/wiki/API-KO)에서 정의합니다.
+그래프 레이어, Agent 번호와 화면 조작은 [토폴로지 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO)에서 관리합니다. 화면 변경은 측정 대상 집합을 바꾸지 않습니다. [저장 결과](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO)에서 저장 파일의 보존·삭제를 관리하며, 결과 삭제는 해당 지표 인덱스를 해제하지만 Peer를 종료하거나 Prometheus 이력을 삭제하지 않습니다. 다운로드·삭제 endpoint는 [REST API 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO)에서 정의합니다.
 
 ## 같은 시나리오 여러 번 실행
 
-절차는 [실행과 반복](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO#같은-시나리오-여러-번-실행)으로 옮겼습니다.
+절차는 [실행과 반복](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO#같은-시나리오-여러-번-실행)으로 옮겼습니다.
 
 ### 실패 후 남은 회차 이어서 실행
 
-미시작 회차 이어하기와 미완료 회차 재시도는 [복구 방식](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO#저장된-실험-복구)을 참고하십시오.
+미시작 회차 이어하기와 미완료 회차 재시도는 [복구 방식](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO#저장된-실험-복구)을 참고하십시오.

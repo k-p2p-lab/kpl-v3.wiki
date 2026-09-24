@@ -1,8 +1,8 @@
 # 연구 설계와 결과 보고
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Research)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Research)
 
-[프로젝트 소개](https://github.com/k-p2p-lab/v3/wiki/Project-Overview-KO) · [개념](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO) · [연구](https://github.com/k-p2p-lab/v3/wiki/Research-KO) · [출판·인용](https://github.com/k-p2p-lab/v3/wiki/Publications-KO) · [문서 기준](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO)
+[프로젝트 소개](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview-KO) · [개념](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO) · [연구](https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO) · [출판·인용](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO) · [문서 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide-KO)
 
 ## 연구 주제
 
@@ -84,30 +84,30 @@ v3의 적용 기준과 복구 조건은 [용량과 배치][v3-capacity], [결과
 
 ## 논문
 
-[플랫폼 논문과 활용 연구](https://github.com/k-p2p-lab/v3/wiki/Publications-KO#논문)에서 출판 목록을 확인하십시오.
+[플랫폼 논문과 활용 연구](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO#논문)에서 출판 목록을 확인하십시오.
 
 
 ### 플랫폼 논문
 
-[플랫폼 논문](https://github.com/k-p2p-lab/v3/wiki/Publications-KO#플랫폼-논문)으로 이동했습니다.
+[플랫폼 논문](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO#플랫폼-논문)으로 이동했습니다.
 
 ### K-P2PLab을 사용한 연구
 
-[K-P2PLab을 사용한 연구](https://github.com/k-p2p-lab/v3/wiki/Publications-KO#k-p2plab을-사용한-연구)로 이동했습니다.
+[K-P2PLab을 사용한 연구](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO#k-p2plab을-사용한-연구)로 이동했습니다.
 
 ## K-P2PLab 인용
 
-[버전별 인용 지침](https://github.com/k-p2p-lab/v3/wiki/Publications-KO#k-p2plab-인용)을 따르고 사용한 구현체의 commit을 기록하십시오.
+[버전별 인용 지침](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO#k-p2plab-인용)을 따르고 사용한 구현체의 commit을 기록하십시오.
 
-[v3-capacity]: https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO
-[v3-architecture]: https://github.com/k-p2p-lab/v3/wiki/Architecture-KO
-[v3-scenarios]: https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference-KO
-[v3-metrics]: https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO
-[v3-api]: https://github.com/k-p2p-lab/v3/wiki/API-KO
-[v3-visualization]: https://github.com/k-p2p-lab/v3/wiki/Visualization-KO
-[v3-bandwidth]: https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO
+[v3-capacity]: https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity-KO
+[v3-architecture]: https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture-KO
+[v3-scenarios]: https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO
+[v3-metrics]: https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO
+[v3-api]: https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO
+[v3-visualization]: https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO
+[v3-bandwidth]: https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth-KO
 [hyparview]: https://www.dpss.inesc-id.pt/~ler/reports/dsn07-leitao.pdf
 [icac-reliability]: https://www.usenix.org/system/files/conference/icac13/icac13_pongthawornkamol.pdf
 
-[v3-results]: https://github.com/k-p2p-lab/v3/wiki/Results-KO
-[v3-recovery]: https://github.com/k-p2p-lab/v3/wiki/Experiments-KO
+[v3-results]: https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO
+[v3-recovery]: https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO

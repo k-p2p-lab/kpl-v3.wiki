@@ -1,16 +1,16 @@
 # 실험 실행·정지·복구
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Experiments)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-[Swarm 배포](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO)와 [Agent 용량 설정](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO) 이후의 절차입니다. 저장 시나리오는 재사용할 입력, run은 한 번의 실행, batch는 반복 회차의 묶음, retry는 미완료 회차의 새 시도입니다.
+[Swarm 배포](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO)와 [Agent 용량 설정](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity-KO) 이후의 절차입니다. 저장 시나리오는 재사용할 입력, run은 한 번의 실행, batch는 반복 회차의 묶음, retry는 미완료 회차의 새 시도입니다.
 
 ## 준비와 시작
 
-1. [대시보드](https://github.com/k-p2p-lab/v3/wiki/Dashboard-KO)의 **Run experiment**를 엽니다. [저장 시나리오](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library-KO)를 불러오거나 YAML을 입력합니다. 필드는 [시나리오 참조](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference-KO)가 정의합니다.
-2. **Validate**를 누르고 Agent 가용 상태를 확인합니다. 검증은 입력을 검사하며 실행 용량·연결까지 확인하지 않습니다. 작은 첫 실험은 [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/monitoring.yaml)을 사용할 수 있습니다.
-3. **Runs**를 지정하고 **Run**을 누릅니다. **Experiment progress**에서 진행을 확인하고 기록은 [Saved results](https://github.com/k-p2p-lab/v3/wiki/Results-KO)에서 확인합니다.
+1. [대시보드](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard-KO)의 **Run experiment**를 엽니다. [저장 시나리오](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO)를 불러오거나 YAML을 입력합니다. 필드는 [시나리오 참조](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO)가 정의합니다.
+2. **Validate**를 누르고 Agent 가용 상태를 확인합니다. 검증은 입력을 검사하며 실행 용량·연결까지 확인하지 않습니다. 작은 첫 실험은 [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml)을 사용할 수 있습니다.
+3. **Runs**를 지정하고 **Run**을 누릅니다. **Experiment progress**에서 진행을 확인하고 기록은 [Saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO)에서 확인합니다.
 
 ## 같은 시나리오 여러 번 실행
 
@@ -20,11 +20,11 @@
 
 모든 회차의 YAML은 동일합니다. 명시한 0이 아닌 `seed`는 재사용하고, 0이거나 생략되면 회차별로 새 seed를 생성해 기록합니다. 동일 seed는 표본 추출 입력을 반복하지만 Docker 타이밍, 후보 집합, 네트워크 실행 결과까지 동일하게 만들지는 않습니다. Controller 재시작 시 대기열을 자동으로 재개하지 않으며 남은 `queued`·`running` 기록은 `interrupted`로 표시합니다.
 
-자동화는 [실험 제출 API](https://github.com/k-p2p-lab/v3/wiki/API-KO#실행-제출-중지와-관측)를 참고하십시오.
+자동화는 [실험 제출 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#실행-제출-중지와-관측)를 참고하십시오.
 
 ## 실행 또는 배치 정지
 
-진행 중 실험의 정지 버튼이나 반복 그룹의 **Stop batch**를 사용합니다. 취소가 접수되면 작업과 Peer를 정리하는 동안 **Stopping…**를 표시합니다. 반복해서 누를 필요 없이 상태가 확정될 때까지 기다립니다. 활성 배치를 정지하면 실행·대기 회차를 취소합니다. Controller 종료·비정상 종료의 정리 범위는 [장애와 종료](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO#장애업데이트종료)를 참고하십시오.
+진행 중 실험의 정지 버튼이나 반복 그룹의 **Stop batch**를 사용합니다. 취소가 접수되면 작업과 Peer를 정리하는 동안 **Stopping…**를 표시합니다. 반복해서 누를 필요 없이 상태가 확정될 때까지 기다립니다. 활성 배치를 정지하면 실행·대기 회차를 취소합니다. Controller 종료·비정상 종료의 정리 범위는 [장애와 종료](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO#장애업데이트종료)를 참고하십시오.
 
 ## 저장된 실험 복구
 
@@ -49,11 +49,11 @@ Controller 재시작 후에도 저장 결과에서 재개할 수 있습니다. �
 
 **Saved results → Retry from run N (수량)**으로 실패·중단된 회차를 포함한 미완료 회차부터 다시 실행할 수 있습니다. 완료된 회차의 결과는 유지합니다. 단일 실험 실패에는 **Retry experiment**를 사용합니다. Controller가 먼저 이전 Peer를 정리한 뒤 원래 시나리오·회차 번호·seed로 각 회차의 첫 phase부터 실행합니다. 정리가 실패하면 새 회차는 취소 상태로 남으며 원인을 해결한 뒤 다시 이어하기를 누를 수 있습니다. 이전 로그는 **Previous attempts**에 보존하고 배치 진행률·평균에서 제외합니다. 기존 **Continue remaining**은 시도했던 회차를 건너뛰고 미시작 잔여 회차만 실행합니다.
 
-두 방식 모두 이전 Peer를 정리한 뒤 새 실행을 시작합니다. Agent 연결·정리 오류를 해결한 뒤 재시도하십시오. 활성 실행·종료 처리·다운로드·진행 중 run/batch 분석이 있으면 복구 접수가 거절될 수 있습니다. 접수 조건은 [복구 API](https://github.com/k-p2p-lab/v3/wiki/API-KO#실행-제출-중지와-관측), 비교에 포함할 시도 이력 보고는 [연구 원칙](https://github.com/k-p2p-lab/v3/wiki/Research-KO)을 참고하십시오.
+두 방식 모두 이전 Peer를 정리한 뒤 새 실행을 시작합니다. Agent 연결·정리 오류를 해결한 뒤 재시도하십시오. 활성 실행·종료 처리·다운로드·진행 중 run/batch 분석이 있으면 복구 접수가 거절될 수 있습니다. 접수 조건은 [복구 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#실행-제출-중지와-관측), 비교에 포함할 시도 이력 보고는 [연구 원칙](https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO)을 참고하십시오.
 
 ## 진행과 결과의 정렬
 
-**Experiment progress**는 진행 중 → 대기 → 종료 순서로 표시합니다. **Saved results**의 배치 내부는 **Run n of M**의 회차 숫자 순서를 유지하며 이전 시도는 별도로 표시합니다. 검색·내보내기·삭제는 [결과 관리](https://github.com/k-p2p-lab/v3/wiki/Results-KO)를 참고하십시오.
+**Experiment progress**는 진행 중 → 대기 → 종료 순서로 표시합니다. **Saved results**의 배치 내부는 **Run n of M**의 회차 숫자 순서를 유지하며 이전 시도는 별도로 표시합니다. 검색·내보내기·삭제는 [결과 관리](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO)를 참고하십시오.
 
 ## 예상 종료 시각
 

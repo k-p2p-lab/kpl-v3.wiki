@@ -1,10 +1,10 @@
 # 모니터링·접근 로그·연결 진단
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Monitoring)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-[Swarm 배포 가이드](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO)에 따라 stack을 배포하십시오. Controller, 선택한 노드마다 Agent 하나, Prometheus와 Grafana를 실행하며 데이터 소스와 **KP2PLab Experiment Analysis** 대시보드는 자동 등록됩니다. `sh scripts/swarm.sh access`로 control 노드의 게시 주소를 확인하십시오. 아래 예제의 `control-node`는 해당 호스트 주소로 바꿉니다.
+[Swarm 배포 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO)에 따라 stack을 배포하십시오. Controller, 선택한 노드마다 Agent 하나, Prometheus와 Grafana를 실행하며 데이터 소스와 **KP2PLab Experiment Analysis** 대시보드는 자동 등록됩니다. `sh scripts/swarm.sh access`로 control 노드의 게시 주소를 확인하십시오. 아래 예제의 `control-node`는 해당 호스트 주소로 바꿉니다.
 
 대시보드는 영어로 작성되어 있으며, Swarm stack은 `GF_USERS_DEFAULT_LANGUAGE=en-US`로 Grafana UI 기본 언어를 영어로 설정합니다. 사용자나 조직의 언어 설정이 있으면 해당 UI 기본값보다 우선합니다. [Grafana 언어 설정 문서](https://grafana.com/docs/grafana/latest/administration/organization-preferences/#change-grafana-language)
 
@@ -25,12 +25,12 @@ Swarm은 Prometheus/Grafana 포트를 control 노드에 게시합니다. 각 Age
 
 대시보드 상단 메뉴는 Prometheus와 Grafana를 새 탭으로 엽니다. 현재 Dashboard의 scheme과 호스트를 유지하고 설정된 게시 포트로 바꿉니다. 브라우저가 사용하는 포트가 설정값과 같으면 직접 접속과 SSH 터널에서 동작합니다. Proxy가 scheme/path를 바꾸거나 로컬 forwarding에 다른 포트를 쓰면 실제 모니터링 주소를 별도로 여십시오.
 
-화면 조작은 [대시보드](https://github.com/k-p2p-lab/v3/wiki/Dashboard-KO), 실행 복구는 [실험](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO), 원본 내보내기와 백업은 [저장 결과](https://github.com/k-p2p-lab/v3/wiki/Results-KO)를 참고하십시오.
+화면 조작은 [대시보드](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard-KO), 실행 복구는 [실험](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO), 원본 내보내기와 백업은 [저장 결과](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO)를 참고하십시오.
 
 ## 실행과 분석
 
-1. 대시보드의 **Run experiment**에서 [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/monitoring.yaml)을 실행합니다. envelope 발행과 raw 발행을 함께 확인하는 작은 실험입니다.
-   **Run** 옆 **Runs**를 1~100으로 지정하면 순차 반복합니다. 회차마다 별도 결과를 남기며 실패 또는 **Stop batch**는 나머지를 취소합니다. [실행과 반복](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO)를 참고하십시오.
+1. 대시보드의 **Run experiment**에서 [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml)을 실행합니다. envelope 발행과 raw 발행을 함께 확인하는 작은 실험입니다.
+   **Run** 옆 **Runs**를 1~100으로 지정하면 순차 반복합니다. 회차마다 별도 결과를 남기며 실패 또는 **Stop batch**는 나머지를 취소합니다. [실행과 반복](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO)를 참고하십시오.
 2. Grafana에서 **Run**(run_id), **Agent**, **Topic**을 선택합니다. 여러 run을 고르면 선택한 실험의 트래픽·지연을 합산하며, 네트워크 설정·대역폭 시계열은 범례에서 run별로 구분합니다. 세션 도달률 패널은 Run만, 대역폭·control 패널은 Topic 없이 Run과 Agent를 적용합니다.
 3. 실험이 끝난 뒤에도 시간 범위를 해당 실행 구간으로 지정하면 시계열을 볼 수 있습니다. 기본 새로고침은 5초입니다.
 
@@ -44,7 +44,7 @@ Prometheus는 Controller와 Agent의 `/metrics`를 5초마다 수집합니다. C
 | `kpl_message_bytes_total` | 발행/수신 이벤트의 `fields.wireBytes` 합계. Envelope 사용 시 JSON/base64를 포함한 PubSub data이며 libp2p framing 및 TCP/IP 헤더 제외 |
 | `kpl_p2p_stream_bytes_total`, `kpl_p2p_protocol_stream_bytes_total` | Run·Agent·방향별 실제 libp2p 스트림 누적 바이트. 전체 및 negotiated protocol별 값 |
 | `kpl_p2p_stream_bits_per_second`, `kpl_p2p_protocol_stream_bits_per_second` | 소스 수집 구간의 평균 bit/s gauge. `rate()` 없이 직접 조회 |
-| `kpl_p2p_bandwidth_sample_timestamp_seconds`, `kpl_p2p_bandwidth_sessions` | 최근 소스 표본 시각과 정상 host 종료 후 표본 수신·미수신 세션 수. [대역폭 품질과 한계](https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO) 참고 |
+| `kpl_p2p_bandwidth_sample_timestamp_seconds`, `kpl_p2p_bandwidth_sessions` | 최근 소스 표본 시각과 정상 host 종료 후 표본 수신·미수신 세션 수. [대역폭 품질과 한계](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth-KO) 참고 |
 | `kpl_gossipsub_control_rpcs_total` | 각 GossipSub 제어 타입을 포함한 RPC envelope 수. `send`, `recv`, 로컬 송신 전 `drop`으로 구분 |
 | `kpl_gossipsub_control_entries_total` | 해당 RPC에 담긴 repeated protobuf control entry 수 |
 | `kpl_gossipsub_control_message_ids_total` | IHAVE, IWANT, IDONTWANT entry 안의 중복 제거하지 않은 메시지 ID 참조 출현 횟수 |
@@ -72,13 +72,13 @@ Prometheus는 Controller와 Agent의 `/metrics`를 5초마다 수집합니다. C
 
 `kpl_network_configured_loss_ratio`는 설정한 패킷 손실률이며 실제 관측 손실률이 아닙니다. 설정 delay도 실제 RTT와 구분합니다. graft/prune/remove_peer 이벤트는 PubSub mesh 변화를 분석하는 자료이며 TCP 연결 그래프나 완전한 mesh snapshot을 뜻하지 않습니다.
 
-제어 counter는 `run_id`, `agent_id`, `direction`, `control_type` label만 사용합니다. IWANT와 IDONTWANT에는 topic이 없고 하나의 RPC가 여러 topic을 담을 수 있으므로 Topic filter는 적용하지 않습니다. `send`는 원격 수신이 아닌 outbound queue 수락, `recv`는 이후 router 정책 검사 전 관측, `drop`은 `netem` 손실이 아닌 로컬 queue/크기 거부입니다. RPC, entry, 메시지 ID 참조, PRUNE peer-exchange 수를 서로 다른 단위로 읽으십시오. RPC별 정확한 topic 수와 `metrics.json`의 Agent별 누적치는 결과 ZIP에 남습니다. [실험 지표 정의](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#gossipsub-제어-트래픽)를 참고하십시오.
+제어 counter는 `run_id`, `agent_id`, `direction`, `control_type` label만 사용합니다. IWANT와 IDONTWANT에는 topic이 없고 하나의 RPC가 여러 topic을 담을 수 있으므로 Topic filter는 적용하지 않습니다. `send`는 원격 수신이 아닌 outbound queue 수락, `recv`는 이후 router 정책 검사 전 관측, `drop`은 `netem` 손실이 아닌 로컬 queue/크기 거부입니다. RPC, entry, 메시지 ID 참조, PRUNE peer-exchange 수를 서로 다른 단위로 읽으십시오. RPC별 정확한 topic 수와 `metrics.json`의 Agent별 누적치는 결과 ZIP에 남습니다. [실험 지표 정의](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#gossipsub-제어-트래픽)를 참고하십시오.
 
-현재 관계는 Dashboard의 [대화형 토폴로지](https://github.com/k-p2p-lab/v3/wiki/Topology-KO)가 Peer 상태 snapshot으로 transport·Kademlia 라우팅 테이블·GossipSub mesh를 각각 표시합니다. Controller는 `observations.jsonl`에도 표본 프로토콜 그래프를 저장하며, 이 그래프는 프로토콜 안에서 토픽 간선을 합치고 중간 전이 전부나 개별 점수 쌍을 보존하지 않습니다. Prometheus에는 이에 대응하는 전체 그래프 이력이 없습니다.
+현재 관계는 Dashboard의 [대화형 토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO)가 Peer 상태 snapshot으로 transport·Kademlia 라우팅 테이블·GossipSub mesh를 각각 표시합니다. Controller는 `observations.jsonl`에도 표본 프로토콜 그래프를 저장하며, 이 그래프는 프로토콜 안에서 토픽 간선을 합치고 중간 전이 전부나 개별 점수 쌍을 보존하지 않습니다. Prometheus에는 이에 대응하는 전체 그래프 이력이 없습니다.
 
 Grafana 세션 패널에는 Run 필터만 적용하고 백분율 평균이 아닌 수신 쌍 합계로 집계합니다. 범위는 관측된 집단에 대한 값이며 보이지 않는 모집단을 증명하지 않습니다. 발행 시점 가용성 경고나 `measurementIncomplete`가 있어도 확인된 발행 시점 도달률과 안정 coverage를 표시하며, 선택한 run 전체에 확인된 발행 시점 쌍이 하나도 없을 때만 N/A입니다. 각 집계에서 확인된 발행 시점 대상 = 안정 + 이탈 + 지속 여부 불명이 성립합니다. 과거 발행 패널은 새 결과에서 제외한 과거 데이터를 표시합니다. 새 패널은 `kpl_window_*`만 사용하고 이전 `kpl_delivery_*`·`kpl_propagation_latency_seconds`는 과거 의미를 유지하므로 섞지 마십시오.
 
-전체 `deliver`에는 로컬 수신도 포함되므로 발행 수로 나누어 도달률을 구하지 않습니다. TCP 재전송은 패킷 손실을 지연으로 바꿀 수 있습니다. [지표 정의와 수식](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO)을 확인하십시오. 늦은 배치가 기간 gauge와 histogram 버킷을 정정할 수 있어 `rate`/`increase` 대신 직접 조회합니다. Grafana 지연은 실험 전체 누적 분위수이며 선택 시간 범위만의 분위수가 아닙니다.
+전체 `deliver`에는 로컬 수신도 포함되므로 발행 수로 나누어 도달률을 구하지 않습니다. TCP 재전송은 패킷 손실을 지연으로 바꿀 수 있습니다. [지표 정의와 수식](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO)을 확인하십시오. 늦은 배치가 기간 gauge와 histogram 버킷을 정정할 수 있어 `rate`/`increase` 대신 직접 조회합니다. Grafana 지연은 실험 전체 누적 분위수이며 선택 시간 범위만의 분위수가 아닙니다.
 
 누적 카운터는 최근 300개 웹 이벤트 버퍼와 독립적입니다. Controller 프로세스가 재시작되면 카운터가 초기화되며 과거 `events.jsonl`을 자동 재생하지 않습니다. Prometheus에 이미 저장된 시계열은 유지되고 `rate`/`increase`는 관측된 카운터 재설정을 처리합니다. 단, scrape 전에 사라진 이벤트나 telemetry 전송 실패를 복구하는 기능은 아닙니다. `increase`는 scrape 표본으로 추정한 구간 증가량이므로 누적 정수 이벤트 수와 항상 정확히 일치하지는 않습니다.
 
@@ -127,15 +127,15 @@ sh scripts/swarm.sh logs auth --context kpl-control --tail 500
 
 ## 대시보드 스트림 전송량
 
-대시보드가 보이는 동안 `/api/v1/stream?view=dashboard`를 사용하며 첫 `snapshot` 이후 `snapshot_delta` 또는 유휴 `heartbeat`를 받습니다. 페이지를 숨기면 연결을 끊고 다시 보이면 동기화합니다. 오래 유지한 연결의 누적 바이트는 정적 페이지 크기가 아닙니다. 본문 형식, 연결 제한시간, 재시도와 기존 클라이언트 규칙은 [Dashboard SSE](https://github.com/k-p2p-lab/v3/wiki/API-KO#dashboard-sse)가 정의합니다.
+대시보드가 보이는 동안 `/api/v1/stream?view=dashboard`를 사용하며 첫 `snapshot` 이후 `snapshot_delta` 또는 유휴 `heartbeat`를 받습니다. 페이지를 숨기면 연결을 끊고 다시 보이면 동기화합니다. 오래 유지한 연결의 누적 바이트는 정적 페이지 크기가 아닙니다. 본문 형식, 연결 제한시간, 재시도와 기존 클라이언트 규칙은 [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#dashboard-sse)가 정의합니다.
 
 전송량이 크거나 **Reconnecting**이 지속되면 다음을 확인하십시오.
 
 1. 이미지 갱신 후 페이지를 새로고침하고 브라우저 Network에서 위의 dashboard view를 사용하는지 확인합니다.
 2. 접근 로그의 `sse_close.bytes`와 `durationMs`를 비교하고 `sse_open`·`sse_close`, `/api/v1/auth/session` 응답 상태·시간을 함께 확인합니다.
-3. Controller·서비스의 부하와 연결을 확인합니다. 로그인 거절과 느린 세션 조회는 다르며 브라우저 연결 해제만으로 실험 실패를 판단하지 않습니다. 저장된 실행 상태를 확인한 뒤 [복구](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO)를 선택합니다.
+3. Controller·서비스의 부하와 연결을 확인합니다. 로그인 거절과 느린 세션 조회는 다르며 브라우저 연결 해제만으로 실험 실패를 판단하지 않습니다. 저장된 실행 상태를 확인한 뒤 [복구](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO)를 선택합니다.
 
-기존 대용량 trace 측정과 churn 벤치마크는 검증 범위와 함께 [성능 근거](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance-KO)에 보존합니다.
+기존 대용량 trace 측정과 churn 벤치마크는 검증 범위와 함께 [성능 근거](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance-KO)에 보존합니다.
 
 ## 보존과 운영
 
@@ -164,7 +164,7 @@ Swarm stack은 `GET /api/v1/prometheus/agent-targets`에서 등록된 target을 
 
 Linux에서 새 실행을 검증하고 ZIP, 코드 revision 또는 image digest, Prometheus 시간 범위를 보존하십시오. 저장소에는 이전 모니터링 실행 예시의 원본 ZIP이 포함되어 있지 않으므로 해당 과거 수치를 현재 세션 기간 구현의 감사 가능한 기준으로 사용할 수 없습니다.
 
-[`examples/monitoring.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/monitoring.yaml)에서는 다음을 확인하십시오.
+[`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml)에서는 다음을 확인하십시오.
 
 | 확인 항목 | 소스에 따른 기대값 |
 |---|---|
@@ -177,24 +177,24 @@ Linux에서 새 실행을 검증하고 ZIP, 코드 revision 또는 image digest,
 
 `metrics.json`을 정확히 같은 `events.jsonl` 경계와 `export.json.exportedAt`에 맞춰 비교하십시오. Counter 비교에도 같은 Controller 생명주기와 수집 경계가 필요합니다. Heartbeat가 `add_peer`/`remove_peer`의 0 기준값을 초기화하지만 첫 scrape 전 이벤트는 `increase` 추정에서 누락될 수 있습니다. 수신·중복·mesh 이벤트·지연 합계는 실행과 관측에 따라 달라지므로 고정된 합격 기준값이 아닙니다.
 
-지표 구현과 회귀 사례는 [실험 지표](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#구현과-관련-가이드)에 연결되어 있습니다. Linux 검증 명령은 [개발 가이드](https://github.com/k-p2p-lab/v3/wiki/Development-KO)를 사용하십시오.
+지표 구현과 회귀 사례는 [실험 지표](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#구현과-관련-가이드)에 연결되어 있습니다. Linux 검증 명령은 [개발 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Development-KO)를 사용하십시오.
 
 ## Dashboard 내장 시각화
 
-이 내용은 [대시보드](https://github.com/k-p2p-lab/v3/wiki/Dashboard-KO)로 옮겼습니다.
+이 내용은 [대시보드](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard-KO)로 옮겼습니다.
 
 ### 저장 결과 찾기
 
-[저장 결과 검색](https://github.com/k-p2p-lab/v3/wiki/Results-KO#저장-결과-찾기)으로 이동했습니다.
+[저장 결과 검색](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#저장-결과-찾기)으로 이동했습니다.
 
 ### 패널 접기와 펼치기
 
-[대시보드 패널](https://github.com/k-p2p-lab/v3/wiki/Dashboard-KO#패널-접기와-펼치기)로 이동했습니다.
+[대시보드 패널](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard-KO#패널-접기와-펼치기)로 이동했습니다.
 
 ## 실험 결과 다운로드
 
-이 내용은 [저장 결과](https://github.com/k-p2p-lab/v3/wiki/Results-KO#실험-결과-다운로드)로 옮겼습니다.
+이 내용은 [저장 결과](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#실험-결과-다운로드)로 옮겼습니다.
 
 ## 분석 파일과 이미지 보존
 
-이 내용은 [저장 결과](https://github.com/k-p2p-lab/v3/wiki/Results-KO#분석-파일과-이미지-보존)로 옮겼습니다.
+이 내용은 [저장 결과](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#분석-파일과-이미지-보존)로 옮겼습니다.

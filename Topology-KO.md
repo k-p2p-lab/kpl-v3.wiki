@@ -1,8 +1,8 @@
 # Transport, Kademlia, GossipSub 토폴로지 확인
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Topology)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
 ## 화면 사용법
 
@@ -26,7 +26,7 @@ Peer에 마우스를 올리면 현재 표시 중인 이웃 연결을 강조하�
 
 **Pause motion**을 누르면 기존 Peer의 위치를 유지하면서 필터, 선택, 확대·축소와 화면 이동을 계속 사용할 수 있습니다. 새 Peer와 Agent 영역 변경은 즉시 반영합니다. **Resume motion**으로 배치 조정을 재개합니다.
 
-**Network Overview** 탭에 토폴로지와 조작 도구를 표시합니다. 다른 탭에서는 배치 애니메이션을 멈추고 실시간 상태 갱신은 계속합니다. 돌아오면 최신 토폴로지를 표시하며 기존 동작 설정을 유지합니다. 탐색과 키보드 조작은 [작업 화면 탭](https://github.com/k-p2p-lab/v3/wiki/Dashboard-KO#작업-화면-탭)을 참고하십시오.
+**Network Overview** 탭에 토폴로지와 조작 도구를 표시합니다. 다른 탭에서는 배치 애니메이션을 멈추고 실시간 상태 갱신은 계속합니다. 돌아오면 최신 토폴로지를 표시하며 기존 동작 설정을 유지합니다. 탐색과 키보드 조작은 [작업 화면 탭](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard-KO#작업-화면-탭)을 참고하십시오.
 
 운영체제나 브라우저의 동작 줄이기 설정을 사용하면 기본적으로 안정화 애니메이션을 끕니다. 최초 배치와 관계 변경에는 제한된 정착 계산을 적용하고 중간 이동 과정 없이 결과를 표시합니다. **Resume motion**을 직접 선택하면 애니메이션을 켤 수 있습니다.
 
@@ -56,7 +56,7 @@ Peer는 약 2초마다 상태를 보고하고 Agent가 현재 snapshot을 전달
 
 컨테이너 정리가 정상 완료되면 Agent는 Peer 식별자, 종료 상태, 수명 시각, 토픽 레이블을 축약 기록으로 보존하고 과거 연결·routing/mesh·스코어와 큰 설정 메타데이터는 메모리에서 해제합니다. Agent 전체 상태와 노드 조회에는 이 축약 종료 기록이 계속 포함되며, 실행 중인 Peer와 실패한 프로세스는 상세 정보를 유지합니다.
 
-정기 heartbeat는 실행 중이거나 실패한 Peer와 Controller가 아직 수신 확인하지 않은 정상 종료 기록을 전송하며, 큰 보고는 제한된 크기의 JSON batch로 나눕니다. 정상 종료 기록은 수신 확인 뒤 정기 보고에서 생략하지만 전체 인벤토리에는 남습니다. 재등록은 이 수신 확인을 초기화하므로 Controller 재시작 후 보존 이력을 다시 전송합니다. Controller는 부분 heartbeat에서 빠진 노드를 종료로 해석하지 않습니다. [Heartbeat 계약](https://github.com/k-p2p-lab/v3/wiki/API-KO#내부-cluster-endpoint)을 참고하십시오.
+정기 heartbeat는 실행 중이거나 실패한 Peer와 Controller가 아직 수신 확인하지 않은 정상 종료 기록을 전송하며, 큰 보고는 제한된 크기의 JSON batch로 나눕니다. 정상 종료 기록은 수신 확인 뒤 정기 보고에서 생략하지만 전체 인벤토리에는 남습니다. 재등록은 이 수신 확인을 초기화하므로 Controller 재시작 후 보존 이력을 다시 전송합니다. Controller는 부분 heartbeat에서 빠진 노드를 종료로 해석하지 않습니다. [Heartbeat 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#내부-cluster-endpoint)을 참고하십시오.
 
 Dashboard가 연결되지 않아도 Controller snapshot에 종료 상태가 반영됩니다. 늦은 heartbeat나 생성 응답은 stopped 또는 failed Peer를 다시 활성 상태로 되돌리지 못합니다. failed Peer의 정리 진행과 stopped 전환은 계속 반영하며, Dashboard를 다시 열면 현재 snapshot으로 그래프를 구성합니다.
 
@@ -78,8 +78,8 @@ overlay 보고가 없는 이전 Peer는 Transport 선만 제공합니다. 화면
 
 Controller는 실행 중 약 5초마다 `observations.jsonl`에 그룹 상태·차수·clustering·점수 요약과 프로토콜별 그래프 표본을 저장합니다. `graphs`의 각 항목은 `protocol`, 정렬된 Node ID 배열 `nodes`, 같은 인덱스의 `groups`, 노드 인덱스 쌍 `edges`입니다. 고유 무방향 간선을 저장하며 GossipSub는 여러 토픽의 같은 Peer 쌍을 합칩니다. 실시간 간선의 `topic`과 `reportedBy`는 이 저장 형식에 포함되지 않습니다. 표본 사이 변화 전부나 평가자별 개별 점수는 보존하지 않습니다.
 
-`events.jsonl`에는 수집한 GRAFT/PRUNE 등의 전이와 [상세 RPC 메타정보](https://github.com/k-p2p-lab/v3/wiki/API-KO#상세-peer-로그)가 남지만 telemetry 유실의 영향을 받습니다. 간선이 없는 과거 요약은 새 그래프 지표를 복원할 수 없습니다. 원본은 [결과 ZIP](https://github.com/k-p2p-lab/v3/wiki/Results-KO#실험-결과-다운로드), 표본 축소·그래프 계산은 [연구 지표](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#연구-그래프-관측)를 참고하십시오. 레이어 표시와 배치는 메인 도달 지표의 정의를 바꾸지 않습니다.
+`events.jsonl`에는 수집한 GRAFT/PRUNE 등의 전이와 [상세 RPC 메타정보](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#상세-peer-로그)가 남지만 telemetry 유실의 영향을 받습니다. 간선이 없는 과거 요약은 새 그래프 지표를 복원할 수 없습니다. 원본은 [결과 ZIP](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#실험-결과-다운로드), 표본 축소·그래프 계산은 [연구 지표](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#연구-그래프-관측)를 참고하십시오. 레이어 표시와 배치는 메인 도달 지표의 정의를 바꾸지 않습니다.
 
 ## 개발 검증
 
-이미 사용 가능한 Linux Docker engine에서 `make test-linux` 또는 `docker build --target test -t kpl-v3:test .`로 Peer mesh·DHT snapshot, Agent 순서·복사, Controller edge·신선도, 내장 HTML을 검사합니다. 네이티브 `go test ./...`는 Linux에서만 실행하며 Windows에서는 Go 테스트나 테스트 binary를 실행하지 마십시오. 최신 Node.js 환경에서 `node --test internal/webui/topology_test.cjs internal/webui/topology-layout_test.cjs`로 레이어·topic 필터, 부채꼴 배치와 안정화, churn, 카메라와 DOM 조작 회귀를 검사합니다. JavaScript 테스트는 Node.js 내장 모듈만 사용하며 npm 패키지 설치가 필요 없습니다. 이 검사는 브라우저 화면 검토나 실제 다중 서버 실험을 대신하지 않습니다. 전체 검증 범위는 [개발 가이드](https://github.com/k-p2p-lab/v3/wiki/Development-KO)를 참고하십시오.
+이미 사용 가능한 Linux Docker engine에서 `make test-linux` 또는 `docker build --target test -t kpl-v3:test .`로 Peer mesh·DHT snapshot, Agent 순서·복사, Controller edge·신선도, 내장 HTML을 검사합니다. 네이티브 `go test ./...`는 Linux에서만 실행하며 Windows에서는 Go 테스트나 테스트 binary를 실행하지 마십시오. 최신 Node.js 환경에서 `node --test internal/webui/topology_test.cjs internal/webui/topology-layout_test.cjs`로 레이어·topic 필터, 부채꼴 배치와 안정화, churn, 카메라와 DOM 조작 회귀를 검사합니다. JavaScript 테스트는 Node.js 내장 모듈만 사용하며 npm 패키지 설치가 필요 없습니다. 이 검사는 브라우저 화면 검토나 실제 다중 서버 실험을 대신하지 않습니다. 전체 검증 범위는 [개발 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Development-KO)를 참고하십시오.

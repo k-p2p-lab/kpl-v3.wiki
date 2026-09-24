@@ -1,3 +1,3 @@
-[Home](https://github.com/k-p2p-lab/v3/wiki/Home) · [Documentation guide](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide) · [v3 source](https://github.com/k-p2p-lab/v3)
+[Home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) · [Documentation guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide) · [kpl-v3 source](https://github.com/k-p2p-lab/kpl-v3)
 
-Commands run from the v3 source checkout.
+Commands run from the `kpl-v3` source checkout.

@@ -1,10 +1,10 @@
 # Three delay cohorts with Prysm beacon-block scoring
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/swarm-churn-prysm-block.yaml) extends the supplied 10-boot, 5-minute warm-up, 4-KiB experiment with three concurrent churn jobs. All workers share `kpl/prysm/beacon_block`; publisher cohorts rotate while all three cohorts receive messages.
+[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-churn-prysm-block.yaml) extends the supplied 10-boot, 5-minute warm-up, 4-KiB experiment with three concurrent churn jobs. All workers share `kpl/prysm/beacon_block`; publisher cohorts rotate while all three cohorts receive messages.
 
 ## Cohorts and scheduling
 
@@ -27,7 +27,7 @@ Pareto lifetime `xm: 120s`, `alpha: 2.5` has mean **200s**. The three sequential
 5. Preserve 4,096-byte envelope payloads, `1s` delivery windows, exponential mean `1s` intra-round gaps, and 29 explicit `10s` inter-round waits. Empty cohorts still get the explicit wait.
 6. Collect for another 30 seconds, then `stop-all` cancels remaining jobs and removes this run's peers. Churn continues while its finite join budgets last.
 
-With ten publishers every round, nominal waiting time is `300 + 30×9 + 29×10 + 30 = 890s`, **14m50s**, plus bootstrap, requests, and cleanup. Slow requests can extend the run and exhaust join budgets earlier. Publisher rotation replaces the supplied pooled random selection with equal per-cohort round budgets. See [scheduling and measurement details](https://github.com/k-p2p-lab/v3/wiki/Churn-Publish-Example).
+With ten publishers every round, nominal waiting time is `300 + 30×9 + 29×10 + 30 = 890s`, **14m50s**, plus bootstrap, requests, and cleanup. Slow requests can extend the run and exhaust join budgets earlier. Publisher rotation replaces the supplied pooled random selection with equal per-cohort round budgets. See [scheduling and measurement details](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Publish-Example).
 
 ## Prysm baseline
 
@@ -54,7 +54,7 @@ Lower delay may improve P2 first-delivery rewards; P1 also depends on mesh age. 
 
 ## Run and collect
 
-Complete [Swarm deployment](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment), validate, then paste the printed YAML into the Dashboard and log in with the configured dashboard account and start the run:
+Complete [Swarm deployment](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment), validate, then paste the printed YAML into the Dashboard and log in with the configured dashboard account and start the run:
 
 ```sh
 go run ./cmd/kpl validate --scenario examples/swarm-churn-prysm-block.yaml
@@ -63,7 +63,7 @@ sh scripts/swarm.sh scenario examples/swarm-churn-prysm-block.yaml
 
 A topology node's score count/mean describes its observations: `peerScores[remotePeerId]` is **the observer's opinion of the remote peer**, not the observer's own reputation. Compare observer-group × evaluated-group scores, mesh membership, age, and ready populations.
 
-The Controller automatically saves group score and topology summaries about every five seconds in `observations.jsonl`, included in the result ZIP and shown by [Saved results → Images](https://github.com/k-p2p-lab/v3/wiki/Visualization). These are observer-group summaries; they do not retain individual score pairs, evaluated-group breakdowns or full mesh history, and Prometheus does not expose score time series. For observer-group × evaluated-group analysis, run this Bash collector from the repository during warm-up and stop it with Ctrl-C after the final collection window. Replace the Controller URL and actual run ID. It requires `curl` and `jq` and uses the public read-only snapshot API. Each interval includes request/processing time plus 5 seconds.
+The Controller automatically saves group score and topology summaries about every five seconds in `observations.jsonl`, included in the result ZIP and shown by [Saved results → Images](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization). These are observer-group summaries; they do not retain individual score pairs, evaluated-group breakdowns or full mesh history, and Prometheus does not expose score time series. For observer-group × evaluated-group analysis, run this Bash collector from the repository during warm-up and stop it with Ctrl-C after the final collection window. Replace the Controller URL and actual run ID. It requires `curl` and `jq` and uses the public read-only snapshot API. Each interval includes request/processing time plus 5 seconds.
 
 ```bash
 KPL_CONTROLLER_URL=http://control-node:8080
@@ -78,7 +78,7 @@ do
 done
 ```
 
-[`score-cohorts.jq`](https://github.com/k-p2p-lab/v3/blob/master/scripts/score-cohorts.jq) keeps ready peers on online Agents and transport-connected scored pairs in that run, excluding retained scores of disconnected peers. It emits directed group means/min/max, negative-pair counts, mesh-pair counts, and starting/ready populations. Unlike the automatic summaries, which include all scores from fresh reporting observers, this collector restricts scores to currently transport-connected pairs. Its means can therefore differ. Pair counts are observations, not unique evaluated peers; missing rows mean no qualifying scores, not zero. Means weight directed pairs equally. Status can be stale or repeated; `generatedAt` is API generation time, not the exact score-inspection time. Inspect node `lastSeen` and Agent health when diagnosing stale data. For raw per-peer data, save a snapshot too:
+[`score-cohorts.jq`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/score-cohorts.jq) keeps ready peers on online Agents and transport-connected scored pairs in that run, excluding retained scores of disconnected peers. It emits directed group means/min/max, negative-pair counts, mesh-pair counts, and starting/ready populations. Unlike the automatic summaries, which include all scores from fresh reporting observers, this collector restricts scores to currently transport-connected pairs. Its means can therefore differ. Pair counts are observations, not unique evaluated peers; missing rows mean no qualifying scores, not zero. Means weight directed pairs equally. Status can be stale or repeated; `generatedAt` is API generation time, not the exact score-inspection time. Inspect node `lastSeen` and Agent health when diagnosing stale data. For raw per-peer data, save a snapshot too:
 
 ```sh
 curl --fail --output "$KPL_RUN_ID-snapshot.json" \
@@ -89,8 +89,8 @@ jq --arg run "$KPL_RUN_ID" -f scripts/score-cohorts.jq \
 
 Grafana **KP2PLab Experiment Analysis** provides run-level delivery/coverage, latency, and graft/prune traffic. `kpl_nodes` and `kpl_network_configured_*` have group labels; existing delivery/latency metrics do not. Balanced placement means Agent filters cannot substitute for cohorts. A `1s` delivery deadline can miss multi-hop or TCP-retransmitted messages without invalid-message penalties. Check unknown pairs, pending publications, and telemetry drops. Export the result ZIP separately for complete collected events and session-window metrics; the score JSONL remains a separate artifact.
 
-For a scoring-off control, copy the YAML, change its `name`, and set the shared `score.enabled` to `false`; all three profiles inherit it. Keep delays, churn, mesh, publishing, and seed fixed and run it separately. Compare repeated runs with actual populations and publication counts: a seed does not reproduce container timing or protocol outcomes. See [metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics) and [protocol options](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options).
+For a scoring-off control, copy the YAML, change its `name`, and set the shared `score.enabled` to `false`; all three profiles inherit it. Keep delays, churn, mesh, publishing, and seed fixed and run it separately. Compare repeated runs with actual populations and publication counts: a seed does not reproduce container timing or protocol outcomes. See [metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics) and [protocol options](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options).
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Prysm-Scoring-Example-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Prysm-Scoring-Example-KO).

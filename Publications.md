@@ -1,8 +1,8 @@
 # Publications and Citation
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview) · [Concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) · [Research](https://github.com/k-p2p-lab/v3/wiki/Research) · [Publications](https://github.com/k-p2p-lab/v3/wiki/Publications) · [Documentation policy](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide)
+[Project overview](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview) · [Concepts](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) · [Research](https://github.com/k-p2p-lab/kpl-v3/wiki/Research) · [Publications](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications) · [Documentation policy](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide)
 
 ## Publications
 
@@ -42,7 +42,7 @@ Please cite the platform publication relevant to your work and identify the soft
 
 For experiments using **v3**, reference the [public implementation repository][v3-repo] and record the version or commit. The v1 and v2 papers document earlier implementations and may also be cited for the project's design history; they should not be treated as documentation of the exact v3 implementation.
 
-[v3-repo]: https://github.com/k-p2p-lab/v3
+[v3-repo]: https://github.com/k-p2p-lab/kpl-v3
 [v1-paper]: https://doi.org/10.22670/knom.2024.27.2.40
 [v2-paper]: https://doi.org/10.23919/APNOMS67058.2025.11181317
 [ntcm-paper]: https://doi.org/10.1109/ICBC67748.2026.11575499
@@ -50,4 +50,4 @@ For experiments using **v3**, reference the [public implementation repository][v
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Publications-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO).

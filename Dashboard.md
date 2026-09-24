@@ -1,10 +1,10 @@
 # Dashboard Guide
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-Open the Controller address from `sh scripts/swarm.sh access` and log in with the configured account. This guide covers live panels and controls. Use [experiment execution and recovery](https://github.com/k-p2p-lab/v3/wiki/Experiments) to run work, [saved results](https://github.com/k-p2p-lab/v3/wiki/Results) to preserve it, and [topology](https://github.com/k-p2p-lab/v3/wiki/Topology) to interpret nodes and edges.
+Open the Controller address from `sh scripts/swarm.sh access` and log in with the configured account. This guide covers live panels and controls. Use [experiment execution and recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments) to run work, [saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) to preserve it, and [topology](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology) to interpret nodes and edges.
 
 ## Built-in Dashboard visualization
 
@@ -20,9 +20,9 @@ Use the tabs beneath **Metrics** to switch between **Network Overview**, **Exp P
 
 When a run finishes, fails or is canceled, its carousel measurements reset to the initial N/A/zero values. All cards remain available; the next running run supplies new values. Cluster counts stay live, and final measurements remain in **Saved results**.
 
-**Available slots** totals the free Peer capacity reported by online Agents; offline Agents contribute no available slots. Capacity is an admission count, not a CPU or memory reservation. See [Peer placement and capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity) before increasing it.
+**Available slots** totals the free Peer capacity reported by online Agents; offline Agents contribute no available slots. Capacity is an admission count, not a CPU or memory reservation. See [Peer placement and capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity) before increasing it.
 
-**Saved results → Images** submits server background analysis and provides overview, message and repeated-run charts as PNG/CSV/ZIP. It uses saved records independently of Prometheus retention. See [result images](https://github.com/k-p2p-lab/v3/wiki/Visualization) for operation and [experiment metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#saved-result-research-metrics) for definitions.
+**Saved results → Images** submits server background analysis and provides overview, message and repeated-run charts as PNG/CSV/ZIP. It uses saved records independently of Prometheus retention. See [result images](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) for operation and [experiment metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#saved-result-research-metrics) for definitions.
 
 <a id="show-and-hide-panels"></a>
 
@@ -46,10 +46,10 @@ Experiments, background analysis, and live updates continue across tab changes. 
 
 A session expiry opens **Login required**; log in again to return to the Dashboard. Closing or hiding the page stops its live connection, while accepted experiments and analysis continue on the Controller. Returning to a visible page synchronizes the current state. **Reconnecting** describes the browser connection, not the experiment outcome.
 
-Use [stream diagnosis](https://github.com/k-p2p-lab/v3/wiki/Monitoring#dashboard-stream-traffic) for a connection that stays in recovery, [authentication](https://github.com/k-p2p-lab/v3/wiki/API#authentication) for session behavior, and [Dashboard SSE](https://github.com/k-p2p-lab/v3/wiki/API#dashboard-sse) for the wire format.
+Use [stream diagnosis](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#dashboard-stream-traffic) for a connection that stays in recovery, [authentication](https://github.com/k-p2p-lab/kpl-v3/wiki/API#authentication) for session behavior, and [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API#dashboard-sse) for the wire format.
 
 The Dashboard coalesces telemetry bursts into at most four renders per second and retains unchanged text, lists, and topology elements. Live metric updates preserve the open card and the horizontal scroll position while refreshing its values.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Dashboard-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard-KO).

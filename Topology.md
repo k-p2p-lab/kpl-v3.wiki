@@ -1,8 +1,8 @@
 # Inspect Transport, Kademlia, and GossipSub Topology
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
 ## Read the graph
 
@@ -26,7 +26,7 @@ Hover over a Peer to emphasize its visible neighbors and dim unrelated lines. Se
 
 **Pause motion** keeps existing Peer positions while leaving filters, selection, zoom, and pan available. New Peers and changes to Agent sectors still appear immediately. **Resume motion** lets the layout settle again.
 
-The **Network Overview** tab contains the topology and its controls. Switching to another tab stops layout animation while live state continues to update. Returning shows the latest topology and preserves the chosen motion setting. See [workspace tabs](https://github.com/k-p2p-lab/v3/wiki/Dashboard#workspace-tabs) for navigation and keyboard controls.
+The **Network Overview** tab contains the topology and its controls. Switching to another tab stops layout animation while live state continues to update. Returning shows the latest topology and preserves the chosen motion setting. See [workspace tabs](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard#workspace-tabs) for navigation and keyboard controls.
 
 With the operating system or browser's reduced-motion preference enabled, animated settling is off by default. The initial layout and relationship changes use a bounded settling calculation and display the result without intermediate animation. You can explicitly choose **Resume motion** to enable animation.
 
@@ -56,7 +56,7 @@ Peers send status about every two seconds; Agents forward their current snapshot
 
 After successful container cleanup, the Agent keeps a compact record with the Peer identity, terminal state, lifecycle timestamps, and topic labels. It releases old connections, routing/mesh memberships, scores, and bulky configuration metadata from memory. Full Agent status and node inspection still include the compact terminal record; active Peers and failed processes retain full diagnostics.
 
-Periodic heartbeats send active/failed Peers and successful exits that the Controller has not yet acknowledged, splitting large reports into bounded JSON batches. After acknowledgement, a successful exit is omitted from subsequent periodic reports but remains in the full inventory. Re-registration resets these acknowledgements so retained history is reported again after a Controller restart. The Controller does not treat omission from a partial heartbeat as an exit; see the [heartbeat contract](https://github.com/k-p2p-lab/v3/wiki/API#internal-cluster-endpoints).
+Periodic heartbeats send active/failed Peers and successful exits that the Controller has not yet acknowledged, splitting large reports into bounded JSON batches. After acknowledgement, a successful exit is omitted from subsequent periodic reports but remains in the full inventory. Re-registration resets these acknowledgements so retained history is reported again after a Controller restart. The Controller does not treat omission from a partial heartbeat as an exit; see the [heartbeat contract](https://github.com/k-p2p-lab/kpl-v3/wiki/API#internal-cluster-endpoints).
 
 Controller snapshots reflect these exits even when no Dashboard is connected. Late heartbeats and create responses cannot revive a stopped or failed Peer; failed Peers can still progress through cleanup to stopped, and reopening the Dashboard uses this current snapshot.
 
@@ -78,12 +78,12 @@ Older Peers lacking overlay snapshots provide only Transport lines. The graph re
 
 During a run, the Controller saves group state/degree/clustering/score summaries and protocol graph samples in `observations.jsonl` about every five seconds. Each `graphs` item has `protocol`, sorted Node IDs in `nodes`, aligned `groups`, and node-index pairs in `edges`. Edges are unique and undirected; GossipSub merges the same peer pair across topics. The live edge fields `topic` and `reportedBy` are not retained in this graph format. Changes between samples and individual observer-to-peer scores are not retained.
 
-`events.jsonl` preserves collected GRAFT/PRUNE transitions and [detailed RPC metadata](https://github.com/k-p2p-lab/v3/wiki/API#detailed-peer-logs), subject to telemetry loss. Historical summaries without edges cannot recover new graph metrics. Use the [result ZIP](https://github.com/k-p2p-lab/v3/wiki/Results#download-experiment-results) for source records and [research metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#research-graph-observations) for thinning and graph calculations. Layer visibility and layout do not change the main delivery definition.
+`events.jsonl` preserves collected GRAFT/PRUNE transitions and [detailed RPC metadata](https://github.com/k-p2p-lab/kpl-v3/wiki/API#detailed-peer-logs), subject to telemetry loss. Historical summaries without edges cannot recover new graph metrics. Use the [result ZIP](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#download-experiment-results) for source records and [research metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#research-graph-observations) for thinning and graph calculations. Layer visibility and layout do not change the main delivery definition.
 
 ## Development checks
 
-Use `make test-linux` or `docker build --target test -t kpl-v3:test .` with an already available Linux Docker engine for Peer mesh/DHT snapshots, Agent ordering/copying, Controller edges/freshness, and embedded HTML checks. Run native `go test ./...` only on Linux; do not execute Go tests or test binaries on Windows. Run `node --test internal/webui/topology_test.cjs internal/webui/topology-layout_test.cjs` with a modern Node.js runtime for layer/topic filters, sector layout and settling, churn, camera behavior, and DOM interaction regressions. The JavaScript tests use built-in Node.js modules and require no npm packages. These checks do not replace a browser visual review or a real multi-server experiment. See the [development guide](https://github.com/k-p2p-lab/v3/wiki/Development) for the full validation boundary.
+Use `make test-linux` or `docker build --target test -t kpl-v3:test .` with an already available Linux Docker engine for Peer mesh/DHT snapshots, Agent ordering/copying, Controller edges/freshness, and embedded HTML checks. Run native `go test ./...` only on Linux; do not execute Go tests or test binaries on Windows. Run `node --test internal/webui/topology_test.cjs internal/webui/topology-layout_test.cjs` with a modern Node.js runtime for layer/topic filters, sector layout and settling, churn, camera behavior, and DOM interaction regressions. The JavaScript tests use built-in Node.js modules and require no npm packages. These checks do not replace a browser visual review or a real multi-server experiment. See the [development guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Development) for the full validation boundary.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Topology-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO).

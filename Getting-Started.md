@@ -1,8 +1,8 @@
 # K-P2PLab v3
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-This wiki describes the runnable [v3 implementation](https://github.com/k-p2p-lab/v3), deployment, configuration, and version-specific behavior. For project-wide context, see [project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview).
+This wiki describes the runnable [v3 implementation](https://github.com/k-p2p-lab/kpl-v3), deployment, configuration, and version-specific behavior. For project-wide context, see [project overview](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview).
 
 K-P2PLab v3 runs configurable libp2p Kademlia and PubSub experiments on Docker Swarm across one or more Linux hosts. The Controller schedules scenarios and serves the web Dashboard; Agents create and manage Peer containers through the local Docker daemon. Docker Swarm starts one Agent per selected host, and each Peer has its own container and network namespace. Prometheus/Grafana expose collected telemetry, and the Controller retains downloadable run results.
 
@@ -27,13 +27,13 @@ English is the default language for code, the UI, and documentation. Korean wiki
 - Go 1.25 or later only for development outside Docker
 - An active Swarm manager and an image registry reachable and trusted by every selected node
 
-See the [Swarm deployment guide](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment) for host preparation, permissions, remote access, storage, and safe shutdown.
+See the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment) for host preparation, permissions, remote access, storage, and safe shutdown.
 
 A fixed scenario seed repeats distribution inputs, but does not make execution timing, generated payloads, Peer identities, or protocol outcomes deterministic.
 
 ## Swarm quick start
 
-Run these commands from the **v3 source repository root** on the active manager. Replace the image reference with a registry accessible to every node.
+Run these commands from the **`kpl-v3` source repository root** on the active manager. Replace the image reference with a registry accessible to every node.
 
 ```sh
 sh scripts/swarm.sh init KPL_IMAGE=registry.example.com/kpl-v3:v3 KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2
@@ -45,22 +45,22 @@ sh scripts/swarm.sh credentials
 sh scripts/swarm.sh scenario
 ```
 
-Use `--all` instead of `--workers` when the manager must also run an Agent. For a single-node Swarm, set `KPL_MIN_AGENTS=1` during `init` and deploy with `--all`. Open the Controller URL printed by `access`, log in with the `KPL_USER`/`KPL_PASSWORD` shown by `credentials`, then paste the scenario printed by `scenario`. `access` also lists the metrics URL on every selected Agent node. Allow TCP `KPL_AGENT_METRICS_PORT` (default `9091`) from the control node and, when operators open those links directly, from their trusted management network. The helper resolves and pins the current image digest during deployment, so tag updates do not require manual SHA edits. Read the [complete Swarm workflow](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment) before operating or removing a production cluster.
+Use `--all` instead of `--workers` when the manager must also run an Agent. For a single-node Swarm, set `KPL_MIN_AGENTS=1` during `init` and deploy with `--all`. Open the Controller URL printed by `access`, log in with the `KPL_USER`/`KPL_PASSWORD` shown by `credentials`, then paste the scenario printed by `scenario`. `access` also lists the metrics URL on every selected Agent node. Allow TCP `KPL_AGENT_METRICS_PORT` (default `9091`) from the control node and, when operators open those links directly, from their trusted management network. The helper resolves and pins the current image digest during deployment, so tag updates do not require manual SHA edits. Read the [complete Swarm workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment) before operating or removing a production cluster.
 
-For a monitoring example, run [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/monitoring.yaml). Follow [monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring) and [saved results](https://github.com/k-p2p-lab/v3/wiki/Results) to select the run in Grafana and download its event log and derived metrics. Saved run files remain downloadable after Controller restarts; live execution and counters are not restored from those files. Remove services with `sh scripts/swarm.sh remove`, including when tasks are unhealthy. This deletes services directly without verifying standalone Peer cleanup; finish/cancel runs and download results first for a planned shutdown.
+For a monitoring example, run [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml). Follow [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring) and [saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) to select the run in Grafana and download its event log and derived metrics. Saved run files remain downloadable after Controller restarts; live execution and counters are not restored from those files. Remove services with `sh scripts/swarm.sh remove`, including when tasks are unhealthy. This deletes services directly without verifying standalone Peer cleanup; finish/cancel runs and download results first for a planned shutdown.
 
 ## Documentation
 
-Use the **[complete documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index)** for task-based reading paths and every guide. Project concepts, research design, and publications are also in this wiki.
+Use the **[complete documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index)** for task-based reading paths and every guide. Project concepts, research design, and publications are also in this wiki.
 
 | Start here | Guides |
 | --- | --- |
-| Deploy and configure | [Swarm](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment), [Agent capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity) |
-| Run and recover | [Scenarios](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library), [execution, stop, and recovery](https://github.com/k-p2p-lab/v3/wiki/Experiments) |
-| Observe and retain | [Dashboard](https://github.com/k-p2p-lab/v3/wiki/Dashboard), [monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring), [results](https://github.com/k-p2p-lab/v3/wiki/Results) |
-| Analyze | [Metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics), [figures and comparison](https://github.com/k-p2p-lab/v3/wiki/Visualization) |
-| Integrate and develop | [API](https://github.com/k-p2p-lab/v3/wiki/API), [architecture](https://github.com/k-p2p-lab/v3/wiki/Architecture), [development](https://github.com/k-p2p-lab/v3/wiki/Development) |
+| Deploy and configure | [Swarm](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment), [Agent capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity) |
+| Run and recover | [Scenarios](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library), [execution, stop, and recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments) |
+| Observe and retain | [Dashboard](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard), [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring), [results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) |
+| Analyze | [Metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics), [figures and comparison](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) |
+| Integrate and develop | [API](https://github.com/k-p2p-lab/kpl-v3/wiki/API), [architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture), [development](https://github.com/k-p2p-lab/kpl-v3/wiki/Development) |
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Getting-Started-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Getting-Started-KO).

@@ -1,10 +1,10 @@
 # Monitoring, Access Logs, and Connection Diagnosis
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-Deploy the stack using the [Swarm deployment guide](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment). It runs the Controller, one Agent per selected node, Prometheus, and Grafana. The data source and **KP2PLab Experiment Analysis** dashboard are provisioned automatically. Use `sh scripts/swarm.sh access` to find the published control-node addresses; the examples below use `control-node` as a placeholder for that host.
+Deploy the stack using the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment). It runs the Controller, one Agent per selected node, Prometheus, and Grafana. The data source and **KP2PLab Experiment Analysis** dashboard are provisioned automatically. Use `sh scripts/swarm.sh access` to find the published control-node addresses; the examples below use `control-node` as a placeholder for that host.
 
 The dashboard is written in English, and the Swarm stack sets `GF_USERS_DEFAULT_LANGUAGE=en-US` for the Grafana UI; user or organization preferences can override that UI default. See [Grafana language preferences](https://grafana.com/docs/grafana/latest/administration/organization-preferences/#change-grafana-language).
 
@@ -25,12 +25,12 @@ Swarm publishes the Prometheus and Grafana ports on the control node. It also pu
 
 The Dashboard header links to Prometheus and Grafana in new tabs. It preserves the current Dashboard scheme and host and substitutes the configured published ports. Direct access and SSH tunnels work when those browser-facing ports match the configured values. If a proxy changes the scheme/path or local forwarding uses different ports, open the actual monitoring addresses separately.
 
-For Dashboard controls use [Dashboard](https://github.com/k-p2p-lab/v3/wiki/Dashboard); for run recovery use [experiments](https://github.com/k-p2p-lab/v3/wiki/Experiments); for source exports and backups use [saved results](https://github.com/k-p2p-lab/v3/wiki/Results).
+For Dashboard controls use [Dashboard](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard); for run recovery use [experiments](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments); for source exports and backups use [saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results).
 
 ## Run and analyze an experiment
 
-1. Use **Run experiment** in the Dashboard to run [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/monitoring.yaml). This small experiment includes both envelope and raw publications.
-   Set **Runs** beside **Run** to 1–100 for sequential iterations. Each gets a separate result; failure or **Stop batch** cancels the remainder. See [execution and repetition](https://github.com/k-p2p-lab/v3/wiki/Experiments).
+1. Use **Run experiment** in the Dashboard to run [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml). This small experiment includes both envelope and raw publications.
+   Set **Runs** beside **Run** to 1–100 for sequential iterations. Each gets a separate result; failure or **Stop batch** cancels the remainder. See [execution and repetition](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments).
 2. Select **Run** (`run_id`), **Agent**, and **Topic** in Grafana. Selecting multiple runs aggregates their traffic and latency samples; network configuration and bandwidth time series identify each run in their legends. Session delivery panels apply only Run, and bandwidth/control panels apply Run and Agent without Topic.
 3. After an experiment finishes, set the time range to its execution window to view the recorded series. The default refresh interval is 5 seconds.
 
@@ -44,7 +44,7 @@ Prometheus scrapes `/metrics` on the Controller and Agents every 5 seconds. The 
 | `kpl_message_bytes_total` | Sum of `fields.wireBytes` in publish/deliver events: PubSub data including envelope JSON/base64 when used, excluding libp2p framing and TCP/IP headers |
 | `kpl_p2p_stream_bytes_total`, `kpl_p2p_protocol_stream_bytes_total` | Measured cumulative libp2p stream bytes per run/Agent/direction, overall and by negotiated protocol |
 | `kpl_p2p_stream_bits_per_second`, `kpl_p2p_protocol_stream_bits_per_second` | Source interval-average bit/s gauges; query directly, without `rate()` |
-| `kpl_p2p_bandwidth_sample_timestamp_seconds`, `kpl_p2p_bandwidth_sessions` | Latest source sample time and counts of sessions with/without a normal post-close sample; see [bandwidth quality and limits](https://github.com/k-p2p-lab/v3/wiki/Bandwidth) |
+| `kpl_p2p_bandwidth_sample_timestamp_seconds`, `kpl_p2p_bandwidth_sessions` | Latest source sample time and counts of sessions with/without a normal post-close sample; see [bandwidth quality and limits](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth) |
 | `kpl_gossipsub_control_rpcs_total` | RPC envelopes containing each GossipSub control type, separated by `send`, `recv`, and local pre-send `drop` |
 | `kpl_gossipsub_control_entries_total` | Repeated protobuf control entries carried in those RPCs |
 | `kpl_gossipsub_control_message_ids_total` | Non-unique message-ID reference occurrences in IHAVE, IWANT, and IDONTWANT entries |
@@ -72,13 +72,13 @@ Prometheus scrapes `/metrics` on the Controller and Agents every 5 seconds. The 
 
 `kpl_network_configured_loss_ratio` is the configured packet loss ratio, not an observed loss rate. Configured delay is also distinct from measured RTT. The `graft`/`prune`/`remove_peer` events help analyze PubSub mesh changes; they are neither a TCP connection graph nor a complete mesh snapshot.
 
-Control counters use only `run_id`, `agent_id`, `direction`, and `control_type` labels. The Topic filter does not apply because IWANT and IDONTWANT contain no topic and one RPC may contain several topics. `send` records outbound queue admission rather than remote receipt, `recv` precedes later router policy checks, and `drop` is a local queue/size rejection rather than `netem` loss. Read RPC, entry, message-ID-reference, and PRUNE peer-exchange counts as separate units. Exact per-RPC topic counts and the per-Agent totals in `metrics.json` remain in the result ZIP. See [experiment metric definitions](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#gossipsub-control-traffic).
+Control counters use only `run_id`, `agent_id`, `direction`, and `control_type` labels. The Topic filter does not apply because IWANT and IDONTWANT contain no topic and one RPC may contain several topics. `send` records outbound queue admission rather than remote receipt, `recv` precedes later router policy checks, and `drop` is a local queue/size rejection rather than `netem` loss. Read RPC, entry, message-ID-reference, and PRUNE peer-exchange counts as separate units. Exact per-RPC topic counts and the per-Agent totals in `metrics.json` remain in the result ZIP. See [experiment metric definitions](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#gossipsub-control-traffic).
 
-For current relationships, the Dashboard's [interactive topology](https://github.com/k-p2p-lab/v3/wiki/Topology) uses Peer status snapshots to display transport, Kademlia routing-table, and GossipSub mesh layers independently. The Controller also saves sampled protocol graphs in `observations.jsonl`; these merge topic edges within each protocol and do not retain every intermediate transition or individual score pair. Prometheus has no corresponding complete graph history.
+For current relationships, the Dashboard's [interactive topology](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology) uses Peer status snapshots to display transport, Kademlia routing-table, and GossipSub mesh layers independently. The Controller also saves sampled protocol graphs in `observations.jsonl`; these merge topic edges within each protocol and do not retain every intermediate transition or individual score pair. Prometheus has no corresponding complete graph history.
 
 Grafana session panels use only the Run filter and aggregate receiver-pair counts, not averages of percentages. Bounds describe observed cohorts; they do not establish an unseen population. Starting-cohort delivery and stable coverage remain available despite publication-time availability warnings or `measurementIncomplete`; they are N/A only when the selected runs contain no known starting pair. For each aggregation, known starting = stable + departed + continuity-unknown. The legacy-publications panel identifies historical data excluded from these results. New panels use `kpl_window_*` only; historical `kpl_delivery_*` and `kpl_propagation_latency_seconds` keep their old meanings and must not be combined.
 
-Overall `deliver` counts include local delivery and cannot be divided by publication counts to obtain reachability. TCP retransmissions can turn packet loss into delay rather than message loss. See the [metric definitions and formulas](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics). Late batches can correct window gauges and histogram buckets; query them directly, not with `rate`/`increase`. Grafana latency shows cumulative whole-run quantiles, not quantiles restricted to the selected time range.
+Overall `deliver` counts include local delivery and cannot be divided by publication counts to obtain reachability. TCP retransmissions can turn packet loss into delay rather than message loss. See the [metric definitions and formulas](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics). Late batches can correct window gauges and histogram buckets; query them directly, not with `rate`/`increase`. Grafana latency shows cumulative whole-run quantiles, not quantiles restricted to the selected time range.
 
 Cumulative counters are independent of the web interface's 300-event recent buffer. They reset when the Controller process restarts, and historical `events.jsonl` files are not replayed automatically. Time series already stored in Prometheus remain available, and `rate`/`increase` handle observed counter resets. They cannot recover events that disappeared before a scrape or telemetry that failed to arrive. Because `increase` estimates interval growth from scrape samples, it does not always exactly match integer cumulative event counts.
 
@@ -127,15 +127,15 @@ Keep the caller's Docker context connected to a manager; `--context` on these tw
 
 ## Dashboard stream traffic
 
-A visible Dashboard uses `/api/v1/stream?view=dashboard`: an initial `snapshot`, then `snapshot_delta` updates or idle `heartbeat` events. Hidden pages disconnect and synchronize on return. The cumulative bytes of a long-lived stream are not a static page size. See [Dashboard SSE](https://github.com/k-p2p-lab/v3/wiki/API#dashboard-sse) for payloads, liveness timeouts, retry behavior, and legacy clients.
+A visible Dashboard uses `/api/v1/stream?view=dashboard`: an initial `snapshot`, then `snapshot_delta` updates or idle `heartbeat` events. Hidden pages disconnect and synchronize on return. The cumulative bytes of a long-lived stream are not a static page size. See [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API#dashboard-sse) for payloads, liveness timeouts, retry behavior, and legacy clients.
 
 For excessive traffic or prolonged **Reconnecting**:
 
 1. After an image update, reload the page and check that the browser Network panel uses the dashboard view above.
 2. Compare `sse_close.bytes` with `durationMs` in the access log; inspect `sse_open`/`sse_close` and `/api/v1/auth/session` response status and duration together.
-3. Check Controller/service load and reachability. A login error differs from a slow session probe; a browser disconnect does not establish an experiment failure. Consult saved run state before choosing [recovery](https://github.com/k-p2p-lab/v3/wiki/Experiments).
+3. Check Controller/service load and reachability. A login error differs from a slow session probe; a browser disconnect does not establish an experiment failure. Consult saved run state before choosing [recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments).
 
-The earlier trace-heavy fixture and churn benchmarks are retained in [performance evidence](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance), with their validation limits.
+The earlier trace-heavy fixture and churn benchmarks are retained in [performance evidence](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance), with their validation limits.
 
 ## Retention and operation
 
@@ -164,7 +164,7 @@ Image versions are pinned to Prometheus `v3.13.2` and Grafana `13.2.1`. When upg
 
 Validate a new run on Linux and retain its ZIP, code revision or image digest, and Prometheus time range. The repository does not include the original ZIPs behind earlier monitoring run examples, so those historical counts are not an auditable baseline for the current session-window implementation.
 
-For [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/monitoring.yaml), check:
+For [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml), check:
 
 | Check | Source-based expectation |
 |---|---|
@@ -177,28 +177,28 @@ For [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/v3/blob/master/exa
 
 Compare `metrics.json` with its exact `events.jsonl` prefix and `export.json.exportedAt`. Counter comparisons also require the same Controller lifetime and collection boundary. Heartbeats initialize zero baselines for `add_peer` and `remove_peer`, but an event before the first scrape can still be absent from an `increase` estimate. Delivery, duplicate, mesh-event, and latency totals depend on execution and observation; they are not fixed acceptance counts.
 
-The metric implementation and regression cases are linked from [experiment metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#implementation-and-related-guides). Use the [development guide](https://github.com/k-p2p-lab/v3/wiki/Development) for Linux validation commands.
+The metric implementation and regression cases are linked from [experiment metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#implementation-and-related-guides). Use the [development guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Development) for Linux validation commands.
 
 ## Built-in Dashboard visualization
 
-This section moved to [dashboard](https://github.com/k-p2p-lab/v3/wiki/Dashboard).
+This section moved to [dashboard](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard).
 
 ### Find saved results
 
-See [saved-result browsing](https://github.com/k-p2p-lab/v3/wiki/Results#find-saved-results).
+See [saved-result browsing](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#find-saved-results).
 
 ### Show and hide panels
 
-See [Dashboard panels](https://github.com/k-p2p-lab/v3/wiki/Dashboard#show-and-hide-panels).
+See [Dashboard panels](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard#show-and-hide-panels).
 
 ## Download experiment results
 
-This section moved to [results](https://github.com/k-p2p-lab/v3/wiki/Results#download-experiment-results).
+This section moved to [results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#download-experiment-results).
 
 ## Analysis and image retention
 
-This section moved to [results](https://github.com/k-p2p-lab/v3/wiki/Results#analysis-and-image-retention).
+This section moved to [results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#analysis-and-image-retention).
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Monitoring-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO).

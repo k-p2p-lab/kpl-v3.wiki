@@ -1,10 +1,10 @@
 # Agent Capacity and Peer Placement
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-Select Agent hosts using the [Swarm deployment guide](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment). This guide covers their Peer admission limits and placement; [API settings](https://github.com/k-p2p-lab/v3/wiki/API#agent-capacity-settings) define request/response and acknowledgment fields.
+Select Agent hosts using the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment). This guide covers their Peer admission limits and placement; [API settings](https://github.com/k-p2p-lab/kpl-v3/wiki/API#agent-capacity-settings) define request/response and acknowledgment fields.
 
 ## Set defaults and per-Agent overrides
 
@@ -37,10 +37,10 @@ This example starts with otherwise idle Agents. Equal Peer utilization does not 
 
 The Controller serializes reservations across concurrent experiments. An Agent holds a slot from accepting a creation request **until deletion is confirmed**, including time spent in Docker creation and startup; failed cleanup continues to occupy capacity. The Controller does not reuse a slot based only on a DELETE response. An Agent is excluded from new placement after more than 10 seconds without a report, such as during a network partition. Checks prevent reports from an earlier Agent process or out-of-order reports from overwriting current node and capacity data. A new Agent with the same ID can register after the previous process's online validity window expires.
 
-Docker creation admission receives a 45-second budget. After admission, configuration copying, startup, and address inspection share a fresh 45-second budget. A shorter original deadline limits both stages. Cancellation during admission is held until its bounded result is collected so cleanup can identify a late-created container; startup steps are immediately cancelable. See [`internal/agent/docker.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/docker.go). If a busy server repeatedly exceeds these limits, lower join `parallelism` and capacity and investigate disk and daemon load.
+Docker creation admission receives a 45-second budget. After admission, configuration copying, startup, and address inspection share a fresh 45-second budget. A shorter original deadline limits both stages. Cancellation during admission is held until its bounded result is collected so cleanup can identify a late-created container; startup steps are immediately cancelable. See [`internal/agent/docker.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/docker.go). If a busy server repeatedly exceeds these limits, lower join `parallelism` and capacity and investigate disk and daemon load.
 
-Check [overlay and deployment limits](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment#distribution-and-capacity) before increasing total capacity. Use [monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring) for observed readiness, cleanup queues, and process load, and the [performance investigation](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance) for a repeatable development benchmark.
+Check [overlay and deployment limits](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#distribution-and-capacity) before increasing total capacity. Use [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring) for observed readiness, cleanup queues, and process load, and the [performance investigation](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance) for a repeatable development benchmark.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity-KO).

@@ -1,10 +1,10 @@
 # Controller Performance Investigation and Benchmarks
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This is implementation evidence, not a capacity guarantee. For operating an existing deployment, start with [Agent capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity) and [monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring). The investigation below records earlier measurements; it has not been rerun merely by reorganizing this documentation.
+This is implementation evidence, not a capacity guarantee. For operating an existing deployment, start with [Agent capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity) and [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring). The investigation below records earlier measurements; it has not been rerun merely by reorganizing this documentation.
 
 The 2026-09-22 investigation observed 65,227 retained Peer records. Recent five-minute Prometheus averages showed about 7.17 CPU cores and approximately 526 MB/s of Controller memory allocation. Allocation rate is distinct from live memory size; it also includes the cost of creating and reclaiming short-lived objects.
 
@@ -47,8 +47,8 @@ kpl_local_telemetry_queue_events
 
 ## SSE payload evidence
 
-An earlier synthetic trace-heavy 20-second fixture (21 updates) reduced JSON payload from 85,767,024 to 170,144 bytes when using the compact Dashboard stream. This is a regression-fixture measurement, not a mobile-network measurement or a bandwidth guarantee for arbitrary cluster sizes. [Dashboard SSE](https://github.com/k-p2p-lab/v3/wiki/API#dashboard-sse) owns the current format; [connection diagnosis](https://github.com/k-p2p-lab/v3/wiki/Monitoring#dashboard-stream-traffic) describes operational checks.
+An earlier synthetic trace-heavy 20-second fixture (21 updates) reduced JSON payload from 85,767,024 to 170,144 bytes when using the compact Dashboard stream. This is a regression-fixture measurement, not a mobile-network measurement or a bandwidth guarantee for arbitrary cluster sizes. [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API#dashboard-sse) owns the current format; [connection diagnosis](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#dashboard-stream-traffic) describes operational checks.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance-KO).

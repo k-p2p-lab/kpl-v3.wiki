@@ -1,10 +1,10 @@
 # Controller 성능 조사와 벤치마크
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-구현에 대한 근거이며 용량 보장은 아닙니다. 운영 중인 배포는 [Agent 용량](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO)과 [모니터링](https://github.com/k-p2p-lab/v3/wiki/Monitoring-KO)부터 확인하십시오. 아래는 과거 조사 기록이며 이번 문서 재구성으로 측정을 다시 수행한 것은 아닙니다.
+구현에 대한 근거이며 용량 보장은 아닙니다. 운영 중인 배포는 [Agent 용량](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity-KO)과 [모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO)부터 확인하십시오. 아래는 과거 조사 기록이며 이번 문서 재구성으로 측정을 다시 수행한 것은 아닙니다.
 
 2026-09-22 조사에서 누적 Peer 기록은 65,227개였고, Prometheus의 최근 5분 평균에서 Controller는 약 7.17개 코어와 초당 약 526MB의 메모리 할당을 기록했습니다. 메모리 할당률은 사용 중인 메모리 크기와 별개이며, 짧게 쓰고 버리는 객체의 생성·회수 비용도 포함합니다.
 
@@ -49,4 +49,4 @@ kpl_local_telemetry_queue_events
 
 ## SSE 전송량 근거
 
-기존 대용량 trace 합성 회귀 테스트는 20초간 21회 갱신에서 경량 Dashboard 스트림의 JSON 전송량을 85,767,024바이트에서 170,144바이트로 줄였습니다. 이는 회귀 테스트 입력의 측정값이며 모바일 네트워크 실측이나 임의 규모의 전송량 보장은 아닙니다. 현재 형식은 [Dashboard SSE](https://github.com/k-p2p-lab/v3/wiki/API-KO#dashboard-sse), 운영 확인은 [연결 진단](https://github.com/k-p2p-lab/v3/wiki/Monitoring-KO#대시보드-스트림-전송량)을 참고하십시오.
+기존 대용량 trace 합성 회귀 테스트는 20초간 21회 갱신에서 경량 Dashboard 스트림의 JSON 전송량을 85,767,024바이트에서 170,144바이트로 줄였습니다. 이는 회귀 테스트 입력의 측정값이며 모바일 네트워크 실측이나 임의 규모의 전송량 보장은 아닙니다. 현재 형식은 [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#dashboard-sse), 운영 확인은 [연결 진단](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#대시보드-스트림-전송량)을 참고하십시오.

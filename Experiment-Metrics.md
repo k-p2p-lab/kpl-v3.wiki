@@ -1,10 +1,10 @@
 # Experiment Metric Definitions
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This guide defines the calculations implemented by v3. Main Metrics, saved research views and bandwidth use distinct definitions, specified below. For the project-wide research context, see the [Research guide](https://github.com/k-p2p-lab/v3/wiki/Research). Use [monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring) for Grafana and [saved results](https://github.com/k-p2p-lab/v3/wiki/Results) for export, retention, and deletion.
+This guide defines the calculations implemented by v3. Main Metrics, saved research views and bandwidth use distinct definitions, specified below. For the project-wide research context, see the [Research guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Research). Use [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring) for Grafana and [saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) for export, retention, and deletion.
 
 ## Delivery under churn: session-window-v1
 
@@ -109,7 +109,7 @@ An extra copy is a receiver's GossipSub `RawTracer.DuplicateMessage` observation
 
 The duplicate average divides observed extra copies within the same delivery window at stable, on-time successful receiver pairs by the number of those successful pairs. Zero-copy successful pairs contribute zero; no successful pairs means N/A. Local copies, copies at departed/late-joining sessions, and copies outside the window remain in overall event counts but not this mean. For successful pairs with 0, 1, and 5 extra copies, the mean is `6 / 3 = 2`. Missing duplicate telemetry can still lower this observed average.
 
-Envelope events share the application message ID. Raw events use `pubsub-<hex native message ID>`, and `fields.pubsubMessageId` contains the hexadecimal encoding of that native ID. It follows the configured global or topic-specific [message-ID policy](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options#pubsub-activation-and-common-controls). The default origin-plus-sequence policy distinguishes separate publications of identical bytes; `sha256` and `topic-sha256` can collapse identical content into the same PubSub message. Telemetry correlation adds no bytes to raw messages, and its source sequence is a separate counter. Event IDs survive retries so the Controller stores and counts each event once.
+Envelope events share the application message ID. Raw events use `pubsub-<hex native message ID>`, and `fields.pubsubMessageId` contains the hexadecimal encoding of that native ID. It follows the configured global or topic-specific [message-ID policy](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#pubsub-activation-and-common-controls). The default origin-plus-sequence policy distinguishes separate publications of identical bytes; `sha256` and `topic-sha256` can collapse identical content into the same PubSub message. Telemetry correlation adds no bytes to raw messages, and its source sequence is a separate counter. Event IDs survive retries so the Controller stores and counts each event once.
 
 ## GossipSub control traffic
 
@@ -125,13 +125,13 @@ PRUNE peer-exchange records are counted separately. IHAVE, GRAFT, and PRUNE carr
 
 `send` means the local outbound queue accepted the RPC; it does not prove a stream write or remote receipt. `recv` is an inbound observation before later router admission and flood-limit decisions. Adding both directions can count the two endpoint observations of one transfer and must not be treated as a unique wire-RPC total. `drop` is a local pre-send discard such as queue saturation or an oversized RPC, not a packet dropped by `netem`. The existing plain `graft` and `prune` events describe local mesh transitions and remain separate from wire `send_graft`/`recv_graft` and `send_prune`/`recv_prune` events.
 
-The [v2 reproduction guide](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction) describes the control-trace compatibility differences. IDONTWANT also depends on GossipSub v1.2 support and message size. With the pinned defaults it is normally produced only for data at least 1,024 bytes; use a larger payload or lower `gossipsub.params.iDontWantMessageThreshold` when an experiment is intended to exercise it.
+The [v2 reproduction guide](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction) describes the control-trace compatibility differences. IDONTWANT also depends on GossipSub v1.2 support and message size. With the pinned defaults it is normally produced only for data at least 1,024 bytes; use a larger payload or lower `gossipsub.params.iDontWantMessageThreshold` when an experiment is intended to exercise it.
 
 ## P2P stream bandwidth
 
 Bandwidth samples count actual libp2p stream bytes for each process session. Throughput uses cumulative byte differences divided by source monotonic elapsed time; it is independent of the subscriber cohorts and delivery deadlines above. Forwarding, duplicate copies and protocol control traffic are included. HTTP management, transport overhead and physical link capacity are outside this measurement.
 
-`metrics.bandwidth`, saved-analysis charts and `kpl_p2p_*` metrics expose transferred bytes, interval rates and final-sample quality. These values differ from the configured `network.rateMbps` limit and from `kpl_message_bytes_total`, which sums the recorded PubSub data sizes of publish/deliver events. See [bandwidth measurement](https://github.com/k-p2p-lab/v3/wiki/Bandwidth) for units, protocol attribution, missing samples and restart behavior.
+`metrics.bandwidth`, saved-analysis charts and `kpl_p2p_*` metrics expose transferred bytes, interval rates and final-sample quality. These values differ from the configured `network.rateMbps` limit and from `kpl_message_bytes_total`, which sums the recorded PubSub data sizes of publish/deliver events. See [bandwidth measurement](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth) for units, protocol attribution, missing samples and restart behavior.
 
 ## Saved-result research metrics
 
@@ -161,7 +161,7 @@ New Peer events retain the node's `group`. Historical results recover node/group
 
 ### Research graph observations
 
-The Controller records available fresh transport, Kademlia and GossipSub relationships in `observations.jsonl`. Graphs include qualifying isolated nodes, use undirected unique edges, and merge a peer pair's GossipSub topics into one pair for each saved protocol graph. The live API still has topic-specific edges. These are reported relationships, not proof of a packet transfer or an atomic cluster snapshot; see [topology](https://github.com/k-p2p-lab/v3/wiki/Topology#api-and-retained-data).
+The Controller records available fresh transport, Kademlia and GossipSub relationships in `observations.jsonl`. Graphs include qualifying isolated nodes, use undirected unique edges, and merge a peer pair's GossipSub topics into one pair for each saved protocol graph. The live API still has topic-specific edges. These are reported relationships, not proof of a packet transfer or an atomic cluster snapshot; see [topology](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology#api-and-retained-data).
 
 Analysis retains at most 1,440 observation samples, thinning longer records while preserving the latest sample. Graph averages and mean per-snapshot degree probabilities weight the retained samples equally, not by elapsed time or node population. The raw observation file remains available in the result ZIP. Generic graph keys in `research.summary`, `degreeDistribution` and `degreeFit` use the all-group GossipSub layer; protocol/group timelines remain in `observations[].groups[].layers[]`.
 
@@ -176,7 +176,7 @@ Analysis retains at most 1,440 observation samples, thinning longer records whil
 
 Group centralities average the group's nodes on full-graph paths; they are not recomputed on an induced subgroup graph. Degree and clustering group summaries remain available; whole-graph diameter, assortativity and modularity are not separate subgroup calculations. Historical degree-only summaries cannot recreate absent edges or edge-dependent metrics.
 
-The Student-t model fits the all-group GossipSub degree probabilities directly by weighted maximum likelihood, requiring at least three distinct degrees. It reports convergence and parameter-bound status. A continuous fitted density and an integer-degree probability mass are different quantities. Quadratic parameter predictions and duplicate regressions use selected case means, expose rank and in-sample R², and do not supply coefficients for an unidentified model. [Comparison controls](https://github.com/k-p2p-lab/v3/wiki/Visualization#comparing-runs) select the inputs and parameters.
+The Student-t model fits the all-group GossipSub degree probabilities directly by weighted maximum likelihood, requiring at least three distinct degrees. It reports convergence and parameter-bound status. A continuous fitted density and an integer-degree probability mass are different quantities. Quadratic parameter predictions and duplicate regressions use selected case means, expose rank and in-sample R², and do not supply coefficients for an unidentified model. [Comparison controls](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization#comparing-runs) select the inputs and parameters.
 
 ### Eager Push and Lazy Pull estimates
 
@@ -187,7 +187,7 @@ The Student-t model fits the all-group GossipSub degree probabilities directly b
 - Detailed ID lists must match the delivered `pubsubMessageId`; legacy count-only records use time association. A matching data RPC adds supporting evidence. Local pre-send drops are excluded from successful control associations.
 - Conflicting push/pull evidence, missing peers, unusable IDs/times and unresolved paths remain unknown. Truncated ID lists are not negative proof that no request occurred. A complete path is eager only if every inferred edge is eager, and lazy if it contains a lazy estimate; an unresolved or cyclic path retains link evidence without a whole-path classification.
 
-`eager_count` and `lazy_count` count classified receipts and may both be zero while `unknown_count` is positive. They do not establish the true absence of either propagation mechanism. Their conditional FRT/reachability and the lazy-on/off contribution charts inherit this classification coverage. Matched-baseline differences are observational estimates, not proof of a causal effect. See [detailed Peer logs](https://github.com/k-p2p-lab/v3/wiki/API#detailed-peer-logs) for the collected fields and omission limits.
+`eager_count` and `lazy_count` count classified receipts and may both be zero while `unknown_count` is positive. They do not establish the true absence of either propagation mechanism. Their conditional FRT/reachability and the lazy-on/off contribution charts inherit this classification coverage. Matched-baseline differences are observational estimates, not proof of a causal effect. See [detailed Peer logs](https://github.com/k-p2p-lab/kpl-v3/wiki/API#detailed-peer-logs) for the collected fields and omission limits.
 
 ## Scope, export, and monitoring
 
@@ -206,28 +206,28 @@ New summaries use `definition: "session-window-v1"`. A publication records `fiel
 
 ## Implementation and related guides
 
-The continuous-subscription window, evidence rules, pair weighting, unknown bounds, and duplicates-per-success calculation are explicit v3 design choices. The [Research guide](https://github.com/k-p2p-lab/v3/wiki/Research) owns the related literature and conceptual comparisons. These formulas describe this implementation and are independent of v2 compatibility.
+The continuous-subscription window, evidence rules, pair weighting, unknown bounds, and duplicates-per-success calculation are explicit v3 design choices. The [Research guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Research) owns the related literature and conceptual comparisons. These formulas describe this implementation and are independent of v2 compatibility.
 
 | Implementation | Responsibility |
 |---|---|
-| [Peer publication and correlation](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/publish.go) | Envelope/raw IDs, payload preparation, receipt latency, duplicate correlation |
-| [Peer telemetry](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/telemetry.go) and [clock sampling](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/clock.go) | Session lifecycle, source sequences, retries, and clock metadata |
-| [Session-window accumulator](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/run_metrics_window.go) | Cohorts, receipt bounds, coverage, latency, and duplicate summaries |
-| [Window regression cases](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/run_metrics_window_test.go) | Deadline boundaries, missing evidence, churn, and out-of-order telemetry cases |
-| [Prometheus collector](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/run_metrics_prometheus.go) | Run gauges and reconstructed latency histogram |
-| [Research aggregation](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_research.go), [graphs](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_graph.go), [origin inference](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_origin.go) | Separate saved research definitions, sampled graphs and metadata estimates |
-| [Result export](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/results.go) | Event-log boundary and metrics reconstruction for downloads |
+| [Peer publication and correlation](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/publish.go) | Envelope/raw IDs, payload preparation, receipt latency, duplicate correlation |
+| [Peer telemetry](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/telemetry.go) and [clock sampling](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/clock.go) | Session lifecycle, source sequences, retries, and clock metadata |
+| [Session-window accumulator](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/run_metrics_window.go) | Cohorts, receipt bounds, coverage, latency, and duplicate summaries |
+| [Window regression cases](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/run_metrics_window_test.go) | Deadline boundaries, missing evidence, churn, and out-of-order telemetry cases |
+| [Prometheus collector](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/run_metrics_prometheus.go) | Run gauges and reconstructed latency histogram |
+| [Research aggregation](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/analysis_research.go), [graphs](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/analysis_graph.go), [origin inference](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/analysis_origin.go) | Separate saved research definitions, sampled graphs and metadata estimates |
+| [Result export](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/results.go) | Event-log boundary and metrics reconstruction for downloads |
 
-The [topology guide](https://github.com/k-p2p-lab/v3/wiki/Topology) owns graph layers, Agent numbering, and display controls. Display changes do not alter measurement cohorts. [Saved results](https://github.com/k-p2p-lab/v3/wiki/Results) owns saved-file retention and deletion; deleting a result releases its metric index but does not stop Peers or delete Prometheus history. The [REST API guide](https://github.com/k-p2p-lab/v3/wiki/API) defines the download and deletion endpoints.
+The [topology guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology) owns graph layers, Agent numbering, and display controls. Display changes do not alter measurement cohorts. [Saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) owns saved-file retention and deletion; deleting a result releases its metric index but does not stop Peers or delete Prometheus history. The [REST API guide](https://github.com/k-p2p-lab/kpl-v3/wiki/API) defines the download and deletion endpoints.
 
 ## Run the same scenario several times
 
-The procedure moved to [execution and repetition](https://github.com/k-p2p-lab/v3/wiki/Experiments#run-the-same-scenario-several-times).
+The procedure moved to [execution and repetition](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments#run-the-same-scenario-several-times).
 
 ### Continue the remaining runs after a failure
 
-See [recovery choices](https://github.com/k-p2p-lab/v3/wiki/Experiments#recover-saved-work) for continuing the never-started remainder or retrying unfinished iterations.
+See [recovery choices](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments#recover-saved-work) for continuing the never-started remainder or retrying unfinished iterations.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO).

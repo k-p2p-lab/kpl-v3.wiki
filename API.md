@@ -1,12 +1,12 @@
 # REST API
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
 The dashboard and operational APIs require a login session. See [authentication](#authentication) for public monitoring exceptions and internal service authentication.
 
-The Controller persists web access and authentication attempts in `<data-dir>/logs/access.jsonl` and `auth.jsonl`. Passwords, cookies, authorization headers and query strings are excluded. See [web access and authentication logs](https://github.com/k-p2p-lab/v3/wiki/Monitoring#web-access-and-authentication-logs) for fields, rotation and retrieval.
+The Controller persists web access and authentication attempts in `<data-dir>/logs/access.jsonl` and `auth.jsonl`. Passwords, cookies, authorization headers and query strings are excluded. See [web access and authentication logs](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#web-access-and-authentication-logs) for fields, rotation and retrieval.
 
 ## Controller endpoints
 
@@ -50,7 +50,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 
 The `runId` query parameter on `/api/v1/bootstrap` is required. The registry returns only ready `boot` nodes with usable identity and address data from that run, so concurrent experiments cannot discover one another's bootstrap peers. `/api/v1/discovery` requires all three shown query parameters, excludes the requester, and returns configured topic participants rather than observed delivery or mesh outcomes. `/api/v1/prometheus/agent-targets` is a read-only operational endpoint used by the supplied Swarm Prometheus configuration; it omits offline Agents and Agents without a valid metrics URL.
 
-The bootstrap response is an array of `{nodeId, peerId, addresses}` records (or `null` when empty). Unlike discovery, bootstrap does not filter on Agent online status. Discovery returns an array, empty when no candidates match, with an additional `subscribed` flag. It returns the full eligible candidate set; the requesting Peer applies rendezvous ranking, connection budgets, and retries as described in [topology](https://github.com/k-p2p-lab/v3/wiki/Topology#bootstrap-and-topic-discovery).
+The bootstrap response is an array of `{nodeId, peerId, addresses}` records (or `null` when empty). Unlike discovery, bootstrap does not filter on Agent online status. Discovery returns an array, empty when no candidates match, with an additional `subscribed` flag. It returns the full eligible candidate set; the requesting Peer applies rendezvous ranking, connection budgets, and retries as described in [topology](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology#bootstrap-and-topic-discovery).
 
 `/api/v1/prometheus/controller-targets` advertises the Controller `--metrics-url` (`KPL_CONTROLLER_METRICS_URL`) and returns `[]` when it is unset. It is a public, read-only endpoint; the URL must be HTTP(S), end in `/metrics`, and have no credentials, query, fragment, or loopback/unspecified address. The Swarm helper supplies the control node address and `KPL_HTTP_PORT` automatically.
 
@@ -92,7 +92,7 @@ All request and response bodies use JSON. List responses omit YAML so opening a 
 
 Reads, validation, and mutations require a login session. Mutations also require `X-KPL-Request: dashboard`, which the UI supplies automatically. Invalid input, including decoded YAML over 1 MiB, returns `400`. The JSON request envelope allows `6 * 1 MiB + 64 KiB` to accommodate escaped characters; exceeding that envelope returns `413`. Unknown JSON fields and trailing JSON values are rejected. A missing or invalid ID returns `404`; storage errors return `500`. IDs contain 32 lowercase hexadecimal characters.
 
-Replace `control-node:8080` with the Controller address printed by `access`. First follow [API authentication](https://github.com/k-p2p-lab/v3/wiki/API#authentication) to create `KPL_COOKIE_JAR`.
+Replace `control-node:8080` with the Controller address printed by `access`. First follow [API authentication](https://github.com/k-p2p-lab/kpl-v3/wiki/API#authentication) to create `KPL_COOKIE_JAR`.
 
 ```sh
 curl --fail -b "${KPL_COOKIE_JAR:?Log in first}" http://control-node:8080/api/v1/scenarios
@@ -122,7 +122,7 @@ Repeated submissions reserve a separate run ID and result record for every itera
 
 Both continuation modes run on the Controller independently of the submitting HTTP request. They fence and remove prior Peers and refresh Agent state before executing a new iteration. If cleanup fails or the operator stops during cleanup, queued iterations become `canceled` with the reason in their experiment metadata, and no new iteration starts. Resolve the Agent/cleanup error and retry. Active execution, finalization, downloads and active run/batch analyses block admission; completed run records are never rewritten.
 
-Live experiment objects in `GET /api/v1/experiments`, dashboard snapshots/SSE, and the initial submission response may include `timing`: `estimatedFinishAt` (UTC), non-negative `remainingSeconds`, `basis` (`scenario` or `observed-runs`), `observedRuns`, and `overdue`. Active repeated runs also include `batchEstimatedFinishAt`, `batchRemainingSeconds`, and `batchOverdue` (optional zero/false fields). Queued finish times include earlier runs in the same batch. Completed/failed/canceled runs and estimates with insufficient timing information omit `timing`; it is not persisted in result manifests. See [estimated finish times](https://github.com/k-p2p-lab/v3/wiki/Experiments#estimated-finish-times) for calculation and uncertainty.
+Live experiment objects in `GET /api/v1/experiments`, dashboard snapshots/SSE, and the initial submission response may include `timing`: `estimatedFinishAt` (UTC), non-negative `remainingSeconds`, `basis` (`scenario` or `observed-runs`), `observedRuns`, and `overdue`. Active repeated runs also include `batchEstimatedFinishAt`, `batchRemainingSeconds`, and `batchOverdue` (optional zero/false fields). Queued finish times include earlier runs in the same batch. Completed/failed/canceled runs and estimates with insufficient timing information omit `timing`; it is not persisted in result manifests. See [estimated finish times](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments#estimated-finish-times) for calculation and uncertainty.
 
 The stop endpoint returns `202` with JSON `{"runId":"run-id","status":"stopping"}` once cancellation is requested, before cleanup completes. The Dashboard keeps the run or batch controls disabled as **Stopping…** until a snapshot confirms that no member is running or queued; acceptance does not re-enable the buttons. Observe `/api/v1/experiments` or the snapshot until the final state is recorded. A run with no remaining cancellation handle returns `404`. See [Dashboard SSE](#dashboard-sse) for compact and legacy stream contracts. `/api/v1/events` contains at most the 300 most recent events across live Controller state.
 
@@ -135,7 +135,7 @@ curl -X POST http://control-node:8080/api/v1/experiments \
   --data-binary @examples/smoke.yaml
 ```
 
-The scenario library endpoints store reusable editor inputs independently of experiment results. The list omits YAML, while individual GET, POST, and PUT responses include it. See the [scenario library guide](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library) for the UI workflow and storage location, and [scenario library API](#scenario-library) for payloads and validation limits.
+The scenario library endpoints store reusable editor inputs independently of experiment results. The list omits YAML, while individual GET, POST, and PUT responses include it. See the [scenario library guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library) for the UI workflow and storage location, and [scenario library API](#scenario-library) for payloads and validation limits.
 
 ## Saved results and downloads
 
@@ -143,7 +143,7 @@ The results API keeps newest-started-first ordering, with batch/iteration/ID tie
 
 Raw events, including typed bandwidth samples, are stored at `<data-dir>/runs/<run-id>/events.jsonl`; the exact input is stored as `scenario.yaml`, experiment metadata as `experiment.json`, and collected graph samples and topology/score summaries as optional `observations.jsonl` in the same directory. The local Controller data directory defaults to `data`. In Swarm, the persistent `controller-data` volume is mounted at `/var/lib/kpl/data`, and each run's files are under `/var/lib/kpl/data/runs/<run-id>`.
 
-Use **Download results** in the Dashboard to export a run as ZIP. **Saved results** also lists files retained from previous Controller sessions; **Refresh** reloads that list. Running experiments offer **Download snapshot**, which contains the records saved when the download starts. These exports include the full saved event log, independently of the 300-event recent buffer. See [result downloads](https://github.com/k-p2p-lab/v3/wiki/Results#download-experiment-results) for archive contents and collection limits.
+Use **Download results** in the Dashboard to export a run as ZIP. **Saved results** also lists files retained from previous Controller sessions; **Refresh** reloads that list. Running experiments offer **Download snapshot**, which contains the records saved when the download starts. These exports include the full saved event log, independently of the 300-event recent buffer. See [result downloads](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#download-experiment-results) for archive contents and collection limits.
 
 `GET /api/v1/results` exposes saved records. The list field `sourceBytes` sums the sizes of currently present regular source files: `scenario.yaml`, `experiment.json`, `events.jsonl`, and `observations.jsonl`. It uses file metadata without reading log contents, reconstructing metrics, or compressing data, so large results remain quick to size. Generated analysis caches/images, the export-time `metrics.json` and `export.json`, and filesystem allocation overhead are excluded. Unreadable experiment metadata can still have a source size. If the source files cannot be statted safely, the field is omitted and the UI shows **Source · —**.
 
@@ -182,9 +182,9 @@ Requests reuse an existing queued/running job even with `?refresh=1`. A current 
 
 After completion, `GET` or `HEAD` `/api/v1/analysis-jobs/{id}/result?jobId={jobId}` serves the full JSON; `/summary?jobId={jobId}` serves the comparison artifact. Supplying `jobId` guards against downloading a different attempt; omission selects the current completed attempt. An unfinished/mismatched attempt returns `409`, a missing run `404`, and malformed/unreadable stored data normally `422`. The compact artifact sets `observations`, `timeline`, `bandwidthTimeline` and `research.messages` to empty arrays while preserving `messageCount`, metrics, aggregates, distributions and fits. It cannot supply per-message paths or original timelines. Both responses carry `analysisId`, `analysisVersion`, and the source `asOf` boundary.
 
-`research.receiverGroups` preserves the receiving peer group (`group`; empty means unknown/conflicting metadata), eligible population, message count, summary statistics, compact `overview`, propagation/duplicate/hop/eager/lazy curves, and primary `latencyCDF`/`latencyHistogram`. Latency distributions retain the main metric definition; other group curves retain the research definition. The same group data survives batch compaction. New trace events carry optional `group`; legacy analysis recovers identities from all saved graph snapshots before display downsampling. See [receiver-group semantics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#receiver-group-breakdowns).
+`research.receiverGroups` preserves the receiving peer group (`group`; empty means unknown/conflicting metadata), eligible population, message count, summary statistics, compact `overview`, propagation/duplicate/hop/eager/lazy curves, and primary `latencyCDF`/`latencyHistogram`. Latency distributions retain the main metric definition; other group curves retain the research definition. The same group data survives batch compaction. New trace events carry optional `group`; legacy analysis recovers identities from all saved graph snapshots before display downsampling. See [receiver-group semantics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#receiver-group-breakdowns).
 
-`GET /api/v1/experiments/{id}/analysis` remains a synchronous compatibility route with a two-minute request timeout. It computes a response without creating a persisted background job. Use the job API for long analysis and later downloads. The [metric guide](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#saved-result-research-metrics) owns research definitions; [monitoring](https://github.com/k-p2p-lab/v3/wiki/Results#analysis-and-image-retention) owns saved files, and [visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) describes the browser workflow.
+`GET /api/v1/experiments/{id}/analysis` remains a synchronous compatibility route with a two-minute request timeout. It computes a response without creating a persisted background job. Use the job API for long analysis and later downloads. The [metric guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#saved-result-research-metrics) owns research definitions; [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#analysis-and-image-retention) owns saved files, and [visualization](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) describes the browser workflow.
 
 ## Repetition batch analysis
 
@@ -192,7 +192,7 @@ After completion, `GET` or `HEAD` `/api/v1/analysis-jobs/{id}/result?jobId={jobI
 
 Status identifies the batch with `batchId` (`runId` is empty) and adds selected `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, and a `membership` signature. `progress` weights each run equally; byte fields describe the current run. `snapshotAt` is the most recently captured run boundary; `runs[].asOf` records each source boundary in the artifact. Membership/state changes make status GET expose the previous completed cache as `idle`, and a new POST recomputes it. Log-only changes require `?refresh=1`. If batch membership changes during calculation or saving, the job fails instead of publishing a completed result with the old selection; retry to capture the current members.
 
-The artifact has `version: 1`, `analysisVersion: 4`, `aggregation: "equal-run-mean-v1"`, batch/attempt identities, `expectedRuns`, `missingRuns`, `excluded`, `runs`, and `summary`. Summary entries under `metrics.*`, `research.*`, `bandwidth.sentBytes` and `bandwidth.receivedBytes` contain `average`, `deviation` (between-run sample SD), `median`, and `count` (valid runs). An undefined mean or single-run SD is `null`. Compact `runs` preserve graph metrics, observations, bandwidth, distributions, and message time series/receiver curves/origin counts in `research.overview`; raw message/node paths are omitted. See [batch means](https://github.com/k-p2p-lab/v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) for chart alignment and distribution semantics.
+The artifact has `version: 1`, `analysisVersion: 4`, `aggregation: "equal-run-mean-v1"`, batch/attempt identities, `expectedRuns`, `missingRuns`, `excluded`, `runs`, and `summary`. Summary entries under `metrics.*`, `research.*`, `bandwidth.sentBytes` and `bandwidth.receivedBytes` contain `average`, `deviation` (between-run sample SD), `median`, and `count` (valid runs). An undefined mean or single-run SD is `null`. Compact `runs` preserve graph metrics, observations, bandwidth, distributions, and message time series/receiver curves/origin counts in `research.overview`; raw message/node paths are omitted. See [batch means](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) for chart alignment and distribution semantics.
 
 Files are persisted as `<data-dir>/batch-analyses/{batchId}/job.json` and `result.json`. Closing a view or restarting the server does not remove a completed result. Download with an explicit `jobId` selects that completed snapshot, returning `409` if replaced by another attempt. Deleting an individual source does not remove the existing batch snapshot files. Reanalysis replaces the current files with the changed selection; download an older result before refreshing if it must be retained.
 
@@ -230,7 +230,7 @@ The Agent additionally exposes this Controller-driven cleanup endpoint:
 |---|---|---|
 | `DELETE` | `/api/v1/runs/{runId}/nodes?generation=N` | Requires an unsigned `generation`; atomically raises the run fence through N, rejects later creates at generation N or below, stops existing nodes in those generations, and returns `202 Accepted` |
 
-Internal endpoints may change independently of the operator API. Request and snapshot field definitions are in [`internal/model/model.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/model/model.go), with bandwidth types in [`internal/model/bandwidth.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/model/bandwidth.go); handlers are in [`internal/controller/api.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/api.go) and [`internal/agent/api.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/api.go).
+Internal endpoints may change independently of the operator API. Request and snapshot field definitions are in [`internal/model/model.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/model.go), with bandwidth types in [`internal/model/bandwidth.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/bandwidth.go); handlers are in [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go) and [`internal/agent/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/api.go).
 
 ## Detailed Peer logs
 
@@ -250,7 +250,7 @@ Updated Peers add metadata actually exposed by upstream libp2p to `events.jsonl`
 | `timestampSource`, `sourceTimestamp` | Trace time provenance and original unadjusted time. Missing upstream time uses `peer-clock` without fabricating a source timestamp |
 | `clockBasis`, `clockOffsetMs`, `clockUncertaintyMs` | Added when a valid Controller clock synchronization estimate exists |
 
-Detailed IDs are limited to 8,192 entries and 512KiB of hex per category; subscription lists are capped at 8,192. RPC/entry/ID totals retain their full counts even when detailed lists are truncated. Existing `telemetry_drop` and source sequences expose event loss. Payload bodies, IWANT sender-queue causes and nonexistent global RPC IDs are not collected. Eager/Lazy follows the metadata estimation rules in [experiment metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#eager-push-and-lazy-pull-estimates).
+Detailed IDs are limited to 8,192 entries and 512KiB of hex per category; subscription lists are capped at 8,192. RPC/entry/ID totals retain their full counts even when detailed lists are truncated. Existing `telemetry_drop` and source sequences expose event loss. Payload bodies, IWANT sender-queue causes and nonexistent global RPC IDs are not collected. Eager/Lazy follows the metadata estimation rules in [experiment metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#eager-push-and-lazy-pull-estimates).
 
 ## Authentication
 
@@ -287,10 +287,10 @@ HTTP does not encrypt credentials or cookies. Use HTTPS or a trusted management 
 
 The same four scenario job counters are present in `/api/v1/snapshot` and SSE snapshots. The dashboard displays them on each run, so active, successful, failed, and canceled background work is visible without inspecting Controller logs.
 
-See [visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) for analysis responses, charts and export formats.
+See [visualization](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) for analysis responses, charts and export formats.
 
-[Bandwidth measurement](https://github.com/k-p2p-lab/v3/wiki/Bandwidth) · [v2 analysis coverage audit](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage)
+[Bandwidth measurement](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth) · [v2 analysis coverage audit](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage)
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/API-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO).

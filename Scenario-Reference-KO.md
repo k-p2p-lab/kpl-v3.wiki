@@ -1,10 +1,10 @@
 # 시나리오 설정 레퍼런스
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-이 문서는 버전 2 YAML 형식, 피어 프로파일, 프로토콜 설정, 네트워크 조건과 백그라운드 잡을 설명합니다. 대시보드에서 재사용할 YAML을 저장하는 방법은 [시나리오 라이브러리](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library-KO)를 참고하십시오.
+이 문서는 버전 2 YAML 형식, 피어 프로파일, 프로토콜 설정, 네트워크 조건과 백그라운드 잡을 설명합니다. 대시보드에서 재사용할 YAML을 저장하는 방법은 [시나리오 라이브러리](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO)를 참고하십시오.
 
 ## 최상위 필드
 
@@ -20,7 +20,7 @@
 | `profiles` | 빈 map | 재사용할 노드별 configuration overlay입니다. |
 | `phases` | 최소 하나 | 순서대로 실행하는 action이며 추적되는 background 작업을 시작할 수 있습니다. |
 
-실행 schema와 검증은 [`internal/scenario/scenario.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/scenario/scenario.go), scheduling은 [`internal/controller/runner.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/runner.go)에 있습니다.
+실행 schema와 검증은 [`internal/scenario/scenario.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/scenario/scenario.go), scheduling은 [`internal/controller/runner.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/runner.go)에 있습니다.
 
 ## 노드 역할, 종류와 프로파일
 
@@ -42,7 +42,7 @@
 
 재사용할 노드 설정은 최상위 `profiles` 맵에 정의합니다. join phase의 설정 결합 순서는 내장 `type`, 이름이 지정된 `profile`, phase 안의 `node` override 순서입니다. Phase의 `type`을 생략하면 지정 profile의 `type`으로 preset을 선택하고, 이것도 없으면 role에 따른 기본값을 사용합니다. Pointer 기반 boolean과 숫자 제어값은 명시적인 `false`와 `0`도 보존하므로 `historyGossip: 0`처럼 lazy gossip을 끄는 실험도 표현할 수 있습니다. Legacy flat 숫자 필드에서는 0이 생략을 뜻하므로 명시적으로 0으로 override하려면 중첩 제어값을 사용하십시오.
 
-내장 `boot` type은 `gossipsub.enabled: false`를 설정합니다. bootstrap 노드도 PubSub에 참여시킬 때는 profile이나 phase의 `node` 블록에서 이를 명시적으로 `true`로 설정하십시오. 활성화한 boot 노드에는 아래에서 설명하는 해당 router에 맞는 parameter, scoring, inspection 옵션을 사용할 수 있습니다. [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/mixed-workers.yaml)이 이 opt-in 구성을 보여 줍니다. PubSub가 활성화된 Peer는 시작 직후 동일 run·정확한 topic의 Controller registry를 조회하고 이후 3초 loop로 polling합니다. 각 Peer가 조건에 맞는 전체 후보를 rendezvous hash로 정렬하고 전체 connection budget과 retry backoff 범위에서 현재 topic Peer 수와 `DHigh`의 차이를 채웁니다. 주기와 대체 후보 동작은 [bootstrap과 topic discovery](https://github.com/k-p2p-lab/v3/wiki/Topology-KO#bootstrap과-topic-discovery)를 참고하십시오. 실제 GRAFT mesh는 GossipSub가 구성하므로 DHT bootstrap, transport 후보, mesh 구성원은 서로 구분됩니다.
+내장 `boot` type은 `gossipsub.enabled: false`를 설정합니다. bootstrap 노드도 PubSub에 참여시킬 때는 profile이나 phase의 `node` 블록에서 이를 명시적으로 `true`로 설정하십시오. 활성화한 boot 노드에는 아래에서 설명하는 해당 router에 맞는 parameter, scoring, inspection 옵션을 사용할 수 있습니다. [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml)이 이 opt-in 구성을 보여 줍니다. PubSub가 활성화된 Peer는 시작 직후 동일 run·정확한 topic의 Controller registry를 조회하고 이후 3초 loop로 polling합니다. 각 Peer가 조건에 맞는 전체 후보를 rendezvous hash로 정렬하고 전체 connection budget과 retry backoff 범위에서 현재 topic Peer 수와 `DHigh`의 차이를 채웁니다. 주기와 대체 후보 동작은 [bootstrap과 topic discovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO#bootstrap과-topic-discovery)를 참고하십시오. 실제 GRAFT mesh는 GossipSub가 구성하므로 DHT bootstrap, transport 후보, mesh 구성원은 서로 구분됩니다.
 
 ```yaml
 version: 2
@@ -90,7 +90,7 @@ phases:
 
 ### 프로토콜 설정
 
-중첩된 node 설정에서 현재 고정된 버전의 libp2p 패키지가 지원하는 매개변수를 조정할 수 있습니다. 모든 duration 필드는 `250ms`, `30s`, `5m` 같은 Go duration 문자열을 사용합니다. [전체 프로토콜 레퍼런스](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options-KO)에 mesh·score·PeerGater·filter·validation·discovery·publication·Kademlia의 모든 필드를 정리했습니다. [프로토콜 예제](https://github.com/k-p2p-lab/v3/blob/master/examples/protocol-options.yaml)도 참고하십시오.
+중첩된 node 설정에서 현재 고정된 버전의 libp2p 패키지가 지원하는 매개변수를 조정할 수 있습니다. 모든 duration 필드는 `250ms`, `30s`, `5m` 같은 Go duration 문자열을 사용합니다. [전체 프로토콜 레퍼런스](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO)에 mesh·score·PeerGater·filter·validation·discovery·publication·Kademlia의 모든 필드를 정리했습니다. [프로토콜 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml)도 참고하십시오.
 
 | 영역 | 조정 가능한 필드 |
 |---|---|
@@ -102,7 +102,7 @@ phases:
 
 GossipSub 전용 설정(`params`, 활성 score/inspection, `floodPublish`, `peerExchange`, `directPeers`, `peerGater`)은 `gossipsub` router에서만 적용됩니다. FloodSub와 RandomSub에서는 활성 scoring을 거부하지만 비활성 tuning 블록은 보존할 수 있습니다.
 
-기본 mesh 설정은 `D=6`, `DLow=5`, `DHigh=12`, `DScore=4`, `DOut=2`, `DLazy=6`, history `5/3`, gossip factor `0.25`, heartbeat `1s`입니다. PubSub를 활성화한 `boot` preset은 `DScore=3`을 사용합니다. `full`/`worker`와 역할별 GossipSub worker preset은 v2에서 가져온 `DLow=5`, `DScore=3`, `maxIHaveLength=5500`, 초기 heartbeat `1s`를 상속합니다. 대부분의 worker preset은 v2의 hard connection limit `55`도 사용하며 `light`는 `32`를 사용합니다. Kademlia의 기본 bucket size는 `20`, protocol prefix는 `/k-p2p-lab/v3`입니다. 적용되는 기본값은 [`internal/model/config.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/model/config.go), 분리된 typed schema는 [프로토콜 설정 구현 위치](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options-KO#구현-경계)를 참고하십시오.
+기본 mesh 설정은 `D=6`, `DLow=5`, `DHigh=12`, `DScore=4`, `DOut=2`, `DLazy=6`, history `5/3`, gossip factor `0.25`, heartbeat `1s`입니다. PubSub를 활성화한 `boot` preset은 `DScore=3`을 사용합니다. `full`/`worker`와 역할별 GossipSub worker preset은 v2에서 가져온 `DLow=5`, `DScore=3`, `maxIHaveLength=5500`, 초기 heartbeat `1s`를 상속합니다. 대부분의 worker preset은 v2의 hard connection limit `55`도 사용하며 `light`는 `32`를 사용합니다. Kademlia의 기본 bucket size는 `20`, protocol prefix는 `/k-p2p-lab/v3`입니다. 적용되는 기본값은 [`internal/model/config.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/config.go), 분리된 typed schema는 [프로토콜 설정 구현 위치](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#구현-경계)를 참고하십시오.
 
 `libp2p.connectionLimit`는 전체 연결 수에 적용되는 resource manager hard cap일 뿐이며 soft connection manager를 암묵적으로 생성하지 않습니다. soft low-water/high-water 정리는 `libp2p.connectionManager` 블록을 명시했을 때만 설치되며 그 블록의 `lowWater`, `highWater`, `gracePeriod`를 사용합니다. 따라서 profile마다 hard cap, soft manager 또는 둘 다를 독립적으로 선택할 수 있습니다.
 
@@ -112,11 +112,11 @@ RandomSub에서 `randomDegree`는 libp2p의 process-global `RandomSubD`를 통�
 
 스코어링은 **기본 비활성**입니다. `gossipsub.score.enabled: true`로만 활성화하며 score 블록이나 관측 주기만으로 켜지지 않습니다. 명시적으로 켜면 `scoreInspectInterval`의 기본값은 `1s`이며 `0s`는 관측을 끕니다. inspection이 실행될 때마다 노드의 `peerScores` 맵이 갱신됩니다. 이 값은 `/api/v1/nodes`, `/api/v1/network`, `/api/v1/snapshot`, SSE snapshot stream에서 제공되며 topology의 노드를 선택하면 세부 정보에 관측한 score 수와 평균이 표시됩니다.
 
-`appSpecificScore`는 고정 `default`와 선택적인 libp2p Peer ID별 `peers` map으로 P5를 제공합니다. 명시적 Peer 값은 0을 포함하여 기본값보다 우선합니다. 활성 `appSpecificWeight`가 0이 아니면 이 정책이 필요하며 모든 값과 가중치를 적용한 P5 결과는 유한해야 합니다. 활성 selective validation은 생략한 decay group에 `1s`/`0.01`, 생략한 비활성 P1 quantum에 `1s`를 적용하고 명시적 0 ticker·제수 duration은 거부합니다. Profile에서 inline으로 `score`를 덮어쓰면 전체 블록을 교체하여 명시적 0·false를 보존합니다. [점수 설정](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options-KO#peer-scoring-기본-비활성)을 참고하십시오.
+`appSpecificScore`는 고정 `default`와 선택적인 libp2p Peer ID별 `peers` map으로 P5를 제공합니다. 명시적 Peer 값은 0을 포함하여 기본값보다 우선합니다. 활성 `appSpecificWeight`가 0이 아니면 이 정책이 필요하며 모든 값과 가중치를 적용한 P5 결과는 유한해야 합니다. 활성 selective validation은 생략한 decay group에 `1s`/`0.01`, 생략한 비활성 P1 quantum에 `1s`를 적용하고 명시적 0 ticker·제수 duration은 거부합니다. Profile에서 inline으로 `score`를 덮어쓰면 전체 블록을 교체하여 명시적 0·false를 보존합니다. [점수 설정](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#peer-scoring-기본-비활성)을 참고하십시오.
 
 ### 노드별 네트워크 조건
 
-Profile 또는 join 단계의 `node` 블록에 `network`를 추가할 수 있습니다. 기본 `scope: p2p`는 각 Peer 컨테이너 안에서 포트 `20000`의 송신 P2P TCP에만 적용합니다. v2처럼 제어 API·telemetry까지 포함한 전체 송신을 제한하려면 `scope: all`을 지정하십시오. `delay`는 편도 egress 추가 지연이며 왕복 지연의 목표값이 아닙니다. `rateMbps`와 `tbf.rateMbps`는 송신 제한을 설정하고 [Bandwidth 측정](https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO)은 실제 libp2p 스트림 사용량을 별도로 기록합니다.
+Profile 또는 join 단계의 `node` 블록에 `network`를 추가할 수 있습니다. 기본 `scope: p2p`는 각 Peer 컨테이너 안에서 포트 `20000`의 송신 P2P TCP에만 적용합니다. v2처럼 제어 API·telemetry까지 포함한 전체 송신을 제한하려면 `scope: all`을 지정하십시오. `delay`는 편도 egress 추가 지연이며 왕복 지연의 목표값이 아닙니다. `rateMbps`와 `tbf.rateMbps`는 송신 제한을 설정하고 [Bandwidth 측정](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth-KO)은 실제 libp2p 스트림 사용량을 별도로 기록합니다.
 
 ```yaml
 node:
@@ -143,13 +143,13 @@ node:
 | `reorderCorrelationPercent` | `0`~`100`의 재정렬 상관계수이며 v2의 `reorder.chance`에 대응합니다. 양수로 설정하려면 양수 `reorderPercent`가 필요합니다. |
 | `tbf` | 양수 유한값인 `rateMbps`, `burstKbit`(kilobit)와 `1us`~`4294967295us`의 `latency`로 token bucket을 설정합니다. 양수 netem `rateMbps`와 배타적입니다. |
 
-v2 실험을 옮기실 때는 [재현 검토와 설정 대응표](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction-KO), [churn 예제](https://github.com/k-p2p-lab/v3/blob/master/examples/v2-churn.yaml)를 참고하십시오. 여기에는 배치(`balanced`, 노드별 `random`, batch별 `single-agent`, 명시적 `agentId`), churn을 위한 `onError: continue`, 정확한 PubSub 데이터 크기를 위한 `payloadEncoding: raw`, 전체 topic 발행을 위한 `topic: '*'`를 설명합니다. Network scope와 payload encoding은 기존 기본값을 유지합니다. Worker bootstrap은 seed 기반 첫 연결 성공 선택을 사용하며 transport stack은 TCP/Noise/Yamux로 명시합니다.
+v2 실험을 옮기실 때는 [재현 검토와 설정 대응표](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction-KO), [churn 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/v2-churn.yaml)를 참고하십시오. 여기에는 배치(`balanced`, 노드별 `random`, batch별 `single-agent`, 명시적 `agentId`), churn을 위한 `onError: continue`, 정확한 PubSub 데이터 크기를 위한 `payloadEncoding: raw`, 전체 topic 발행을 위한 `topic: '*'`를 설명합니다. Network scope와 payload encoding은 기존 기본값을 유지합니다. Worker bootstrap은 seed 기반 첫 연결 성공 선택을 사용하며 transport stack은 TCP/Noise/Yamux로 명시합니다.
 
 네트워크 조건을 적용하는 Peer에는 Linux `NET_ADMIN`과 호스트 커널의 `sch_netem` 지원이 필요합니다. Docker 런타임은 해당 Peer에만 `NET_ADMIN`을 추가합니다. 커널 지원이 없거나 `tc` 명령이 실패하면 노드 시작도 명시적인 오류로 실패합니다.
 
-[`examples/network-conditions.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/network-conditions.yaml)은 bootstrap 노드 두 개와 네트워크 조건이 적용된 worker 네 개를 생성하고, 초기화 대기와 메시지 발행 후 모든 노드를 종료합니다. 대시보드에서 실행하거나 다음과 같이 제출할 수 있습니다.
+[`examples/network-conditions.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-conditions.yaml)은 bootstrap 노드 두 개와 네트워크 조건이 적용된 worker 네 개를 생성하고, 초기화 대기와 메시지 발행 후 모든 노드를 종료합니다. 대시보드에서 실행하거나 다음과 같이 제출할 수 있습니다.
 
-`control-node:8080`은 `access`가 표시한 Controller 주소로 바꾸고, 먼저 [API 인증](https://github.com/k-p2p-lab/v3/wiki/API-KO#인증)으로 `KPL_COOKIE_JAR`를 생성하십시오.
+`control-node:8080`은 `access`가 표시한 Controller 주소로 바꾸고, 먼저 [API 인증](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#인증)으로 `KPL_COOKIE_JAR`를 생성하십시오.
 
 ```bash
 curl -X POST http://control-node:8080/api/v1/experiments \
@@ -250,7 +250,7 @@ phases:
 | `gamma` | `alpha`는 shape입니다. v2 호환 `beta`(초당 rate) 또는 `scale`(duration) 중 정확히 하나만 사용해야 하며 두 형식은 상호배타적입니다. |
 | `lognormal` | `mu`는 log-space 평균이고 sigma는 무차원입니다. `sigma: "0.5"` 같은 숫자 문자열 또는 숫자 필드 `logSigma` 중 정확히 하나를 사용합니다. 표준정규분포 `Z`에 대해 결과는 `exp(mu + sigma*Z)`초입니다. |
 
-0이 아닌 scenario seed는 초기 상태, 조건에 맞는 후보 집합, readiness/job barrier가 같을 때 sample된 delay와 분포 sample, 무작위 선택 및 순서를 재현합니다. Peer identity는 `(run ID, 노드별 seed)` 조합마다 결정됩니다. 같은 조합은 같은 Peer ID를 만들지만, run ID가 다르면 실행 간 identity 충돌을 막기 위해 의도적으로 다른 Peer ID를 만듭니다. 따라서 같은 scenario seed는 실행 간 sampling과 순서를 재현하지만 run ID가 다르면 Peer ID까지 같아지지는 않습니다. `seed: 0`은 의도적으로 실행 시각 기반 seed를 선택합니다. 먼저 [`examples/smoke.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/smoke.yaml)을 확인하고, custom profile, 이종 worker type, 제한된 병렬 batch, background paced job은 [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/mixed-workers.yaml)을 참고하십시오.
+0이 아닌 scenario seed는 초기 상태, 조건에 맞는 후보 집합, readiness/job barrier가 같을 때 sample된 delay와 분포 sample, 무작위 선택 및 순서를 재현합니다. Peer identity는 `(run ID, 노드별 seed)` 조합마다 결정됩니다. 같은 조합은 같은 Peer ID를 만들지만, run ID가 다르면 실행 간 identity 충돌을 막기 위해 의도적으로 다른 Peer ID를 만듭니다. 따라서 같은 scenario seed는 실행 간 sampling과 순서를 재현하지만 run ID가 다르면 Peer ID까지 같아지지는 않습니다. `seed: 0`은 의도적으로 실행 시각 기반 seed를 선택합니다. 먼저 [`examples/smoke.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/smoke.yaml)을 확인하고, custom profile, 이종 worker type, 제한된 병렬 batch, background paced job은 [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml)을 참고하십시오.
 
 ## 실행 및 보존 한계
 

@@ -1,14 +1,14 @@
 # K-P2PLab v3 구현 아키텍처
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Architecture)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-이 문서는 [공통 개념](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO)의 프로젝트 공통 개념을 현재 v3 구현에 대응시킵니다. v3 소스 저장소에 구현된 실행 컴포넌트, Docker 배치, 통신 경로와 격리 보장을 설명합니다. 프로젝트 목표, 버전에 독립적인 설계 원칙, 연구 배경과 출판물은 이 위키의 별도 페이지에서 관리합니다.
+이 문서는 [공통 개념](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO)의 프로젝트 공통 개념을 현재 v3 구현에 대응시킵니다. `kpl-v3` 소스 저장소에 구현된 실행 컴포넌트, Docker 배치, 통신 경로와 격리 보장을 설명합니다. 프로젝트 목표, 버전에 독립적인 설계 원칙, 연구 배경과 출판물은 이 위키의 별도 페이지에서 관리합니다.
 
 ## 아키텍처 개요
 
-![K-P2PLab v3 아키텍처 개요](https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/architecture-v3.png)
+![K-P2PLab v3 아키텍처 개요](https://raw.githubusercontent.com/wiki/k-p2p-lab/kpl-v3/images/architecture-v3.png)
 
 영역은 제어·관측·Peer 실행의 책임을 요약합니다. 그림의 Control/P2P network 구분은 개요이며, 실제 overlay 연결과 트래픽 경로는 [Docker 네트워크와 외부 공개 endpoint](#docker-네트워크와-외부-공개-endpoint)를 기준으로 확인하십시오. 원본 PNG도 이 위키에 보관합니다.
 
@@ -98,7 +98,7 @@ Peer는 P2P 연결을 열기 전에 자기 namespace 안에서 `tc` 규칙을 �
 
 단일 노드 Swarm도 다중 호스트 배포와 같은 stack과 overlay를 사용합니다. 이 구성에서는 `deploy --all`로 manager를 Agent 노드로 선택하고 `KPL_MIN_AGENTS=1`을 설정합니다.
 
-`stack.swarm.yaml`은 Controller, Prometheus와 Grafana replica를 각각 하나씩 `KPL_CONTROL_NODE_ID`에 배치합니다. Agent는 `scripts/swarm.sh`에서 선택한 노드로 제한한 global service입니다. 각 Agent는 자기 노드의 Docker daemon만 제어하고, Controller는 등록된 Agent의 가용 수용 용량에 따라 새 Peer를 분산합니다. Agent를 추가해도 기존 Peer를 재배치하지 않습니다. Agent 노드를 제거하면 그 Agent의 Peer도 중지되므로 [Swarm 배포 가이드](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO)의 cleanup 절차를 따라야 합니다.
+`stack.swarm.yaml`은 Controller, Prometheus와 Grafana replica를 각각 하나씩 `KPL_CONTROL_NODE_ID`에 배치합니다. Agent는 `scripts/swarm.sh`에서 선택한 노드로 제한한 global service입니다. 각 Agent는 자기 노드의 Docker daemon만 제어하고, Controller는 등록된 Agent의 가용 수용 용량에 따라 새 Peer를 분산합니다. Agent를 추가해도 기존 Peer를 재배치하지 않습니다. Agent 노드를 제거하면 그 Agent의 Peer도 중지되므로 [Swarm 배포 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO)의 cleanup 절차를 따라야 합니다.
 
 실험 overlay는 호스트 사이의 Peer 주소 연결성을 제공하지만 실제 지연과 손실에는 서버의 물리 네트워크와 Swarm VXLAN 경로도 포함됩니다. 호스트 시각 동기화와 underlay 용량은 별도의 배포 책임입니다.
 
@@ -106,22 +106,22 @@ Peer는 P2P 연결을 열기 전에 자기 namespace 안에서 `tc` 규칙을 �
 
 Dashboard는 Controller의 최신 상태와 이벤트를 표시합니다. Controller는 각 실행의 `scenario.yaml`, `experiment.json`과 수락한 전체 `events.jsonl`을 자신의 data volume에 저장합니다. 다운로드 시점에는 snapshot 경계를 고정하고 그 보존 prefix에서 ZIP용 `metrics.json`과 `export.json`을 계산합니다. Prometheus는 별도 volume에 scrape 기반 시계열을 저장하고 Grafana도 설정과 dashboard 상태를 별도로 저장합니다. Prometheus는 Peer별 exporter를 scrape하지 않으며 현재 Agent collector는 Peer별 CPU 또는 memory 사용량을 제공하지 않습니다. 결과 ZIP은 이식 가능한 실험 기록이며 Prometheus 또는 Grafana의 backup은 아닙니다.
 
-Metric과 토폴로지는 수신된 보고를 바탕으로 한 관측 결과입니다. 오래되거나 연결할 수 없는 Agent, telemetry queue 손실, `scope: all` impairment, scrape 시점 또는 강제 종료 때문에 P2P 트래픽이 일부 발생했더라도 control plane의 관측량이 줄어들 수 있습니다. Metric 정의는 [실험 지표](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO), 수집 한계는 [모니터링](https://github.com/k-p2p-lab/v3/wiki/Monitoring-KO)과 [저장 결과](https://github.com/k-p2p-lab/v3/wiki/Results-KO), 그래프 의미는 [토폴로지](https://github.com/k-p2p-lab/v3/wiki/Topology-KO)를 참고하십시오.
+Metric과 토폴로지는 수신된 보고를 바탕으로 한 관측 결과입니다. 오래되거나 연결할 수 없는 Agent, telemetry queue 손실, `scope: all` impairment, scrape 시점 또는 강제 종료 때문에 P2P 트래픽이 일부 발생했더라도 control plane의 관측량이 줄어들 수 있습니다. Metric 정의는 [실험 지표](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO), 수집 한계는 [모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO)과 [저장 결과](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO), 그래프 의미는 [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO)를 참고하십시오.
 
-Controller는 실행 중 그룹별 토폴로지·점수 요약을 `observations.jsonl`로 주기적으로 저장합니다. 신선한 Peer 보고에서 확인한 transport·Kademlia·GossipSub 간선과 노드도 함께 저장하여 백그라운드 분석에서 그래프 지표를 계산합니다. 평가자별 개별 점수는 보존하지 않습니다. 대역폭 표본은 이벤트로 저장하며 수신 기간의 대상 선정과 독립적으로 재계산합니다. [Bandwidth 측정](https://github.com/k-p2p-lab/v3/wiki/Bandwidth-KO)을 참고하십시오. 내장 Dashboard의 [저장 결과 시각화](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO)는 저장된 이벤트·관측치를 분석 API로 조회해 실행별 분포와 시계열을 표시하고 여러 실행을 비교합니다. Prometheus 보존 시계열과 독립적으로 동작합니다.
+Controller는 실행 중 그룹별 토폴로지·점수 요약을 `observations.jsonl`로 주기적으로 저장합니다. 신선한 Peer 보고에서 확인한 transport·Kademlia·GossipSub 간선과 노드도 함께 저장하여 백그라운드 분석에서 그래프 지표를 계산합니다. 평가자별 개별 점수는 보존하지 않습니다. 대역폭 표본은 이벤트로 저장하며 수신 기간의 대상 선정과 독립적으로 재계산합니다. [Bandwidth 측정](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth-KO)을 참고하십시오. 내장 Dashboard의 [저장 결과 시각화](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO)는 저장된 이벤트·관측치를 분석 API로 조회해 실행별 분포와 시계열을 표시하고 여러 실행을 비교합니다. Prometheus 보존 시계열과 독립적으로 동작합니다.
 
-Controller의 백그라운드 분석은 저장한 이벤트·관측 파일의 경계를 잡아 계산하고 작업 상태·완료 분석·비교용 요약을 같은 데이터 디렉터리에 보존합니다. 재시작은 완료 분석을 유지하지만 실험 실행이나 미완료 계산을 자동 재개하지 않습니다. 브라우저는 완료 JSON에서 PNG·CSV와 비교 그림을 생성하며 창을 닫아도 접수된 서버 계산은 계속됩니다. [API](https://github.com/k-p2p-lab/v3/wiki/API-KO#백그라운드-분석), [보존 파일](https://github.com/k-p2p-lab/v3/wiki/Results-KO#분석-파일과-이미지-보존), [시각화 사용법](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO)에서 각각의 계약을 설명합니다.
+Controller의 백그라운드 분석은 저장한 이벤트·관측 파일의 경계를 잡아 계산하고 작업 상태·완료 분석·비교용 요약을 같은 데이터 디렉터리에 보존합니다. 재시작은 완료 분석을 유지하지만 실험 실행이나 미완료 계산을 자동 재개하지 않습니다. 브라우저는 완료 JSON에서 PNG·CSV와 비교 그림을 생성하며 창을 닫아도 접수된 서버 계산은 계속됩니다. [API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#백그라운드-분석), [보존 파일](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#분석-파일과-이미지-보존), [시각화 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO)에서 각각의 계약을 설명합니다.
 
 ## 지원 배포 경계
 
-운영 대상은 Linux의 rootful Docker Engine입니다. Peer별 네트워크 조건은 Linux network namespace, `tc`, `NET_ADMIN`과 필요한 qdisc module에 의존합니다. 호스트 준비, 배치와 overlay 요구사항, Agent metric 접근, 저장소 및 cleanup은 [Swarm 배포 가이드](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment-KO)를 참고하십시오.
+운영 대상은 Linux의 rootful Docker Engine입니다. Peer별 네트워크 조건은 Linux network namespace, `tc`, `NET_ADMIN`과 필요한 qdisc module에 의존합니다. 호스트 준비, 배치와 overlay 요구사항, Agent metric 접근, 저장소 및 cleanup은 [Swarm 배포 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO)를 참고하십시오.
 
 ## 구현 대응표
 
 | 동작 | 구현 근거 |
 |---|---|
-| 컴포넌트 진입점과 Swarm 배치 | [`cmd/kpl/main.go`](https://github.com/k-p2p-lab/v3/blob/master/cmd/kpl/main.go), [`stack.swarm.yaml`](https://github.com/k-p2p-lab/v3/blob/master/stack.swarm.yaml) |
-| API, scenario scheduling, admission, run cleanup | [`internal/controller/api.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/api.go), [`internal/controller/runner.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/runner.go), [`internal/controller/repeat.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/repeat.go) |
-| Agent lifecycle과 Docker 격리 | [`internal/agent/agent.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/agent.go), [`internal/agent/docker.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/docker.go) |
-| Peer 프로토콜, transport discovery, traffic control | [`internal/peer/peer.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/peer.go), [`internal/peer/discovery.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/discovery.go), [`internal/netem/netem.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/netem/netem.go) |
-| Dashboard와 보존 기록 | [`internal/webui/static`](https://github.com/k-p2p-lab/v3/tree/master/internal/webui/static), [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/scenarios.go), [`internal/controller/results.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/results.go) |
+| 컴포넌트 진입점과 Swarm 배치 | [`cmd/kpl/main.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/cmd/kpl/main.go), [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml) |
+| API, scenario scheduling, admission, run cleanup | [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go), [`internal/controller/runner.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/runner.go), [`internal/controller/repeat.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/repeat.go) |
+| Agent lifecycle과 Docker 격리 | [`internal/agent/agent.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/agent.go), [`internal/agent/docker.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/docker.go) |
+| Peer 프로토콜, transport discovery, traffic control | [`internal/peer/peer.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/peer.go), [`internal/peer/discovery.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/discovery.go), [`internal/netem/netem.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/netem/netem.go) |
+| Dashboard와 보존 기록 | [`internal/webui/static`](https://github.com/k-p2p-lab/kpl-v3/tree/master/internal/webui/static), [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/scenarios.go), [`internal/controller/results.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/results.go) |

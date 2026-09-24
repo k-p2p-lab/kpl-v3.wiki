@@ -1,14 +1,14 @@
 # K-P2PLab v3 Implementation Architecture
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This document maps the project-wide concepts in [Concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) to the current v3 implementation. It describes the executable components, Docker placement, communication paths, and isolation guarantees implemented in the v3 source repository. Project goals, version-independent design principles, research context, and publications occupy separate pages in this wiki.
+This document maps the project-wide concepts in [Concepts](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) to the current v3 implementation. It describes the executable components, Docker placement, communication paths, and isolation guarantees implemented in the `kpl-v3` source repository. Project goals, version-independent design principles, research context, and publications occupy separate pages in this wiki.
 
 ## Architecture overview
 
-![K-P2PLab v3 architecture overview](https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/architecture-v3.png)
+![K-P2PLab v3 architecture overview](https://raw.githubusercontent.com/wiki/k-p2p-lab/kpl-v3/images/architecture-v3.png)
 
 The areas summarize control, observation, and Peer execution responsibilities. The Control/P2P network labels describe this overview; use [Docker networks and exposed endpoints](#docker-networks-and-exposed-endpoints) for the actual overlay attachments and traffic paths. The original PNG is stored in this wiki.
 
@@ -98,7 +98,7 @@ This boundary prevents one Peer's traffic-control rules from changing another Pe
 
 A single-node Swarm uses the same stack and overlay as a deployment across multiple hosts. Select the manager as an Agent node with `deploy --all` and set `KPL_MIN_AGENTS=1` for that setup.
 
-`stack.swarm.yaml` places one Controller, Prometheus, and Grafana replica on `KPL_CONTROL_NODE_ID`. The Agent is a global service constrained to the nodes selected by `scripts/swarm.sh`. Each Agent controls only its node-local Docker daemon, and the Controller distributes new Peers across registered Agents according to available admission capacity. Existing Peers are not rebalanced when an Agent is added. Removing an Agent node stops that Agent's Peers, so node removal must follow the cleanup procedure in the [Swarm deployment guide](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment).
+`stack.swarm.yaml` places one Controller, Prometheus, and Grafana replica on `KPL_CONTROL_NODE_ID`. The Agent is a global service constrained to the nodes selected by `scripts/swarm.sh`. Each Agent controls only its node-local Docker daemon, and the Controller distributes new Peers across registered Agents according to available admission capacity. Existing Peers are not rebalanced when an Agent is added. Removing an Agent node stops that Agent's Peers, so node removal must follow the cleanup procedure in the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment).
 
 The experimental overlay provides cross-host Peer addressing, while actual delay and loss also include the servers' physical network and the Swarm VXLAN path. Host clock synchronization and underlay capacity remain deployment responsibilities.
 
@@ -106,26 +106,26 @@ The experimental overlay provides cross-host Peer addressing, while actual delay
 
 The Dashboard renders recent state and events from the Controller. The Controller stores each run's `scenario.yaml`, `experiment.json`, and complete accepted `events.jsonl` under its data volume. At download time it fixes a snapshot boundary and derives `metrics.json` and `export.json` for the ZIP from that persisted prefix. Prometheus keeps scrape-based time series in a separate volume, and Grafana keeps its own settings and dashboard state. Prometheus scrapes no per-Peer exporter and its current Agent collector does not provide per-Peer CPU or memory usage. A result ZIP is the portable experiment record; it is not a backup of Prometheus or Grafana.
 
-Metrics and topology are observations of received reports. A stale or unreachable Agent, telemetry queue loss, `scope: all` impairment, scrape timing, or forced shutdown can reduce what the control plane observes even while some P2P traffic occurred. Use [experiment metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics) for metric definitions, [monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring) and [saved results](https://github.com/k-p2p-lab/v3/wiki/Results) for collection limits, and [topology](https://github.com/k-p2p-lab/v3/wiki/Topology) for graph semantics.
+Metrics and topology are observations of received reports. A stale or unreachable Agent, telemetry queue loss, `scope: all` impairment, scrape timing, or forced shutdown can reduce what the control plane observes even while some P2P traffic occurred. Use [experiment metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics) for metric definitions, [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring) and [saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) for collection limits, and [topology](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology) for graph semantics.
 
-The Controller periodically saves group topology and score summaries in `observations.jsonl` during each run. It also saves nodes and transport/Kademlia/GossipSub edges available from fresh Peer reports for background graph analysis. Individual observer-to-peer scores are not retained. Bandwidth samples are stored as events and reconstructed independently of delivery-window eligibility; see [bandwidth measurement](https://github.com/k-p2p-lab/v3/wiki/Bandwidth). The embedded Dashboard uses the [saved-result visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) to visualize distributions and timelines and compare runs from saved events and observations, independently of Prometheus retention.
+The Controller periodically saves group topology and score summaries in `observations.jsonl` during each run. It also saves nodes and transport/Kademlia/GossipSub edges available from fresh Peer reports for background graph analysis. Individual observer-to-peer scores are not retained. Bandwidth samples are stored as events and reconstructed independently of delivery-window eligibility; see [bandwidth measurement](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth). The embedded Dashboard uses the [saved-result visualization](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) to visualize distributions and timelines and compare runs from saved events and observations, independently of Prometheus retention.
 
-The Controller background worker computes from a fixed boundary of saved event/observation files and retains job state, completed analysis and compact comparison data in the same data directory. Restart preserves completed analysis but does not automatically resume experiment execution or unfinished calculations. The browser renders PNG/CSV and comparison charts from completed JSON; closing it leaves admitted server work running. See the [API](https://github.com/k-p2p-lab/v3/wiki/API#background-analysis), [retained files](https://github.com/k-p2p-lab/v3/wiki/Results#analysis-and-image-retention), and [visualization workflow](https://github.com/k-p2p-lab/v3/wiki/Visualization) for their respective contracts.
+The Controller background worker computes from a fixed boundary of saved event/observation files and retains job state, completed analysis and compact comparison data in the same data directory. Restart preserves completed analysis but does not automatically resume experiment execution or unfinished calculations. The browser renders PNG/CSV and comparison charts from completed JSON; closing it leaves admitted server work running. See the [API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#background-analysis), [retained files](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#analysis-and-image-retention), and [visualization workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) for their respective contracts.
 
 ## Supported deployment boundary
 
-The production target is rootful Docker Engine on Linux. Per-Peer network conditions depend on Linux network namespaces, `tc`, `NET_ADMIN`, and the required qdisc modules. Host preparation, placement, overlay requirements, Agent metrics reachability, storage, and cleanup are covered by the [Swarm deployment guide](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment).
+The production target is rootful Docker Engine on Linux. Per-Peer network conditions depend on Linux network namespaces, `tc`, `NET_ADMIN`, and the required qdisc modules. Host preparation, placement, overlay requirements, Agent metrics reachability, storage, and cleanup are covered by the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment).
 
 ## Implementation map
 
 | Behavior | Source of truth |
 |---|---|
-| Component entry points and Swarm placement | [`cmd/kpl/main.go`](https://github.com/k-p2p-lab/v3/blob/master/cmd/kpl/main.go), [`stack.swarm.yaml`](https://github.com/k-p2p-lab/v3/blob/master/stack.swarm.yaml) |
-| API, scenario scheduling, admission, run cleanup | [`internal/controller/api.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/api.go), [`internal/controller/runner.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/runner.go), [`internal/controller/repeat.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/repeat.go) |
-| Agent lifecycle and Docker isolation | [`internal/agent/agent.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/agent.go), [`internal/agent/docker.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/agent/docker.go) |
-| Peer protocols, transport discovery, traffic control | [`internal/peer/peer.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/peer.go), [`internal/peer/discovery.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/discovery.go), [`internal/netem/netem.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/netem/netem.go) |
-| Dashboard and retained records | [`internal/webui/static`](https://github.com/k-p2p-lab/v3/tree/master/internal/webui/static), [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/scenarios.go), [`internal/controller/results.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/results.go) |
+| Component entry points and Swarm placement | [`cmd/kpl/main.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/cmd/kpl/main.go), [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml) |
+| API, scenario scheduling, admission, run cleanup | [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go), [`internal/controller/runner.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/runner.go), [`internal/controller/repeat.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/repeat.go) |
+| Agent lifecycle and Docker isolation | [`internal/agent/agent.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/agent.go), [`internal/agent/docker.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/docker.go) |
+| Peer protocols, transport discovery, traffic control | [`internal/peer/peer.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/peer.go), [`internal/peer/discovery.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/discovery.go), [`internal/netem/netem.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/netem/netem.go) |
+| Dashboard and retained records | [`internal/webui/static`](https://github.com/k-p2p-lab/kpl-v3/tree/master/internal/webui/static), [`internal/controller/scenarios.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/scenarios.go), [`internal/controller/results.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/results.go) |
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Architecture-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture-KO).

@@ -1,10 +1,10 @@
 # Scenario Configuration Reference
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This guide describes the version 2 YAML format, Peer profiles, protocol controls, network conditions, and background jobs. For saving reusable YAML in the Dashboard, see the [scenario library](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library).
+This guide describes the version 2 YAML format, Peer profiles, protocol controls, network conditions, and background jobs. For saving reusable YAML in the Dashboard, see the [scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library).
 
 ## Top-level fields
 
@@ -20,7 +20,7 @@ Scenario format versions are independent of K-P2PLab release versions: `version:
 | `profiles` | Empty map | Reusable per-node configuration overlays. |
 | `phases` | At least one phase | Ordered actions, optionally starting tracked background work. |
 
-The executable schema and validation are in [`internal/scenario/scenario.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/scenario/scenario.go); scheduling is in [`internal/controller/runner.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/runner.go).
+The executable schema and validation are in [`internal/scenario/scenario.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/scenario/scenario.go); scheduling is in [`internal/controller/runner.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/runner.go).
 
 ## Node roles, types, and profiles
 
@@ -42,7 +42,7 @@ The executable schema and validation are in [`internal/scenario/scenario.go`](ht
 
 Reusable node profiles belong in the top-level `profiles` map. A join phase resolves its configuration in this order: built-in `type`, named `profile`, then the phase's inline `node` overrides. If the phase omits `type`, the named profile's `type` chooses the preset; otherwise the role supplies the default. Pointer-backed boolean and numeric controls preserve explicit `false` and `0`, which allows experiments such as disabling lazy gossip with `historyGossip: 0`. This does not extend to legacy flat numeric fields, whose zero values mean omitted; use the nested controls for explicit zero overrides.
 
-The built-in `boot` type sets `gossipsub.enabled: false`. Set it explicitly to `true` in a profile or inline `node` block when bootstrap nodes should also participate in PubSub. Once enabled, boot nodes can use the router-appropriate parameters, scoring, and inspection options described below; [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/mixed-workers.yaml) demonstrates this opt-in. PubSub-enabled Peers poll the Controller's same-run, exact-topic registry immediately after startup, then on a three-second loop. Each Peer ranks the full eligible set with rendezvous hashing and fills the deficit between its current topic peers and `DHigh`, subject to its total connection budget and retry backoff. See [bootstrap and topic discovery](https://github.com/k-p2p-lab/v3/wiki/Topology#bootstrap-and-topic-discovery) for timing and fallback behavior. GossipSub still forms the actual GRAFT mesh; DHT bootstrap, transport candidacy, and mesh membership remain distinct.
+The built-in `boot` type sets `gossipsub.enabled: false`. Set it explicitly to `true` in a profile or inline `node` block when bootstrap nodes should also participate in PubSub. Once enabled, boot nodes can use the router-appropriate parameters, scoring, and inspection options described below; [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml) demonstrates this opt-in. PubSub-enabled Peers poll the Controller's same-run, exact-topic registry immediately after startup, then on a three-second loop. Each Peer ranks the full eligible set with rendezvous hashing and fills the deficit between its current topic peers and `DHigh`, subject to its total connection budget and retry backoff. See [bootstrap and topic discovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology#bootstrap-and-topic-discovery) for timing and fallback behavior. GossipSub still forms the actual GRAFT mesh; DHT bootstrap, transport candidacy, and mesh membership remain distinct.
 
 ```yaml
 version: 2
@@ -90,7 +90,7 @@ phases:
 
 ### Protocol controls
 
-The nested node configuration exposes scalar parameters and named callback/interface policies supported by the pinned libp2p packages. The [complete protocol reference](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options) lists every mesh, score, PeerGater, filter, validation, discovery, publication, and Kademlia field; see also [the protocol example](https://github.com/k-p2p-lab/v3/blob/master/examples/protocol-options.yaml). Go duration strings such as `250ms`, `30s`, and `5m` are used for every duration field.
+The nested node configuration exposes scalar parameters and named callback/interface policies supported by the pinned libp2p packages. The [complete protocol reference](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options) lists every mesh, score, PeerGater, filter, validation, discovery, publication, and Kademlia field; see also [the protocol example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml). Go duration strings such as `250ms`, `30s`, and `5m` are used for every duration field.
 
 | Section | Configurable fields |
 |---|---|
@@ -102,7 +102,7 @@ The nested node configuration exposes scalar parameters and named callback/inter
 
 GossipSub-only controls (`params`, active score/inspection, `floodPublish`, `peerExchange`, `directPeers`, and `peerGater`) apply only to the `gossipsub` router. FloodSub and RandomSub reject active scoring but can retain an inactive tuning block.
 
-The base mesh defaults are `D=6`, `DLow=5`, `DHigh=12`, `DScore=4`, `DOut=2`, `DLazy=6`, history `5/3`, gossip factor `0.25`, and a `1s` heartbeat. When PubSub is enabled on `boot`, that preset uses `DScore=3`. `full`/`worker` and the role-focused GossipSub worker presets inherit the v2-derived `DLow=5`, `DScore=3`, `maxIHaveLength=5500`, and `1s` initial heartbeat. Most worker presets also use the v2 hard connection limit of `55`; `light` uses `32`. Kademlia defaults to bucket size `20` and protocol prefix `/k-p2p-lab/v3`. See [`internal/model/config.go`](https://github.com/k-p2p-lab/v3/blob/master/internal/model/config.go) for resolved defaults and the [protocol reference source map](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options#source-boundaries) for the split typed schema.
+The base mesh defaults are `D=6`, `DLow=5`, `DHigh=12`, `DScore=4`, `DOut=2`, `DLazy=6`, history `5/3`, gossip factor `0.25`, and a `1s` heartbeat. When PubSub is enabled on `boot`, that preset uses `DScore=3`. `full`/`worker` and the role-focused GossipSub worker presets inherit the v2-derived `DLow=5`, `DScore=3`, `maxIHaveLength=5500`, and `1s` initial heartbeat. Most worker presets also use the v2 hard connection limit of `55`; `light` uses `32`. Kademlia defaults to bucket size `20` and protocol prefix `/k-p2p-lab/v3`. See [`internal/model/config.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/config.go) for resolved defaults and the [protocol reference source map](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#source-boundaries) for the split typed schema.
 
 `libp2p.connectionLimit` is only a resource-manager hard cap on total connections; it does not implicitly create a soft connection manager. The soft low-water/high-water trimming behavior is installed only when `libp2p.connectionManager` is explicitly present, using its `lowWater`, `highWater`, and `gracePeriod`. This lets a profile choose the hard cap, the soft manager, or both independently.
 
@@ -112,11 +112,11 @@ For RandomSub, `randomDegree` sets the minimum connection/degree target through 
 
 Scoring is **disabled by default**. Only `gossipsub.score.enabled: true` enables it; a score block or inspection interval alone does not. When explicitly enabled, `scoreInspectInterval` defaults to `1s`, while `0s` disables inspection. Each inspection updates the node's `peerScores` map. It is returned by `/api/v1/nodes`, `/api/v1/network`, `/api/v1/snapshot`, and the SSE snapshot stream; selecting a node in the topology displays the observed score count and average in its details.
 
-`appSpecificScore` supplies P5 through a fixed `default` value and optional `peers` map keyed by libp2p Peer ID; explicit peer values, including zero, override the default. A nonzero active `appSpecificWeight` requires that policy. All values and weighted P5 results must be finite. Active selective validation safely defaults omitted decay groups to `1s`/`0.01` and an omitted disabled P1 quantum to `1s`; explicit zero ticker/divisor durations are rejected. Profile-to-inline `score` overrides replace the complete score block and preserve explicit zero/false values. See [scoring configuration](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options#peer-scoring-explicitly-disabled-by-default).
+`appSpecificScore` supplies P5 through a fixed `default` value and optional `peers` map keyed by libp2p Peer ID; explicit peer values, including zero, override the default. A nonzero active `appSpecificWeight` requires that policy. All values and weighted P5 results must be finite. Active selective validation safely defaults omitted decay groups to `1s`/`0.01` and an omitted disabled P1 quantum to `1s`; explicit zero ticker/divisor durations are rejected. Profile-to-inline `score` overrides replace the complete score block and preserve explicit zero/false values. See [scoring configuration](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#peer-scoring-explicitly-disabled-by-default).
 
 ### Per-node network conditions
 
-Add `network` to a profile or a join phase's `node` block. The default `scope: p2p` shapes outgoing P2P TCP on port `20000` inside each Peer container. Select `scope: all` to reproduce v2's shaping of all egress, including control HTTP and telemetry. A configured delay is a one-way egress delay, not a round-trip latency target. `rateMbps` and `tbf.rateMbps` configure egress limits; [bandwidth measurement](https://github.com/k-p2p-lab/v3/wiki/Bandwidth) separately records actual libp2p stream usage.
+Add `network` to a profile or a join phase's `node` block. The default `scope: p2p` shapes outgoing P2P TCP on port `20000` inside each Peer container. Select `scope: all` to reproduce v2's shaping of all egress, including control HTTP and telemetry. A configured delay is a one-way egress delay, not a round-trip latency target. `rateMbps` and `tbf.rateMbps` configure egress limits; [bandwidth measurement](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth) separately records actual libp2p stream usage.
 
 ```yaml
 node:
@@ -143,13 +143,13 @@ node:
 | `reorderCorrelationPercent` | Reordering correlation from `0` to `100`, corresponding to v2's `reorder.chance`; a positive value requires positive `reorderPercent`. |
 | `tbf` | Token bucket with positive finite `rateMbps` and `burstKbit` (kilobits), and `latency` from `1us` to `4294967295us`; mutually exclusive with positive netem `rateMbps`. |
 
-See the [v2 reproduction audit and mapping](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction) and [churn example](https://github.com/k-p2p-lab/v3/blob/master/examples/v2-churn.yaml). They cover placement (`balanced`, per-node `random`, batch `single-agent`, or explicit `agentId`), `onError: continue` for churn, `payloadEncoding: raw` for exact PubSub data length, and `topic: '*'` for all topics. Network scope and payload encoding retain their existing defaults. Worker bootstrap now uses seeded first-success selection, and the transport stack is explicitly TCP/Noise/Yamux.
+See the [v2 reproduction audit and mapping](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction) and [churn example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/v2-churn.yaml). They cover placement (`balanced`, per-node `random`, batch `single-agent`, or explicit `agentId`), `onError: continue` for churn, `payloadEncoding: raw` for exact PubSub data length, and `topic: '*'` for all topics. Network scope and payload encoding retain their existing defaults. Worker bootstrap now uses seeded first-success selection, and the transport stack is explicitly TCP/Noise/Yamux.
 
 Peers with network conditions require Linux `NET_ADMIN` and host-kernel `sch_netem` support. The Docker runtime adds `NET_ADMIN` only to those Peers. Missing kernel support or a failed `tc` command fails node startup explicitly.
 
-[`examples/network-conditions.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/network-conditions.yaml) creates two bootstrap nodes and four constrained workers, waits for initialization, publishes sample messages, and stops all nodes. Run it from the dashboard or submit it with:
+[`examples/network-conditions.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-conditions.yaml) creates two bootstrap nodes and four constrained workers, waits for initialization, publishes sample messages, and stops all nodes. Run it from the dashboard or submit it with:
 
-Replace `control-node:8080` with the Controller address printed by `access`. First follow [API authentication](https://github.com/k-p2p-lab/v3/wiki/API#authentication) to create `KPL_COOKIE_JAR`.
+Replace `control-node:8080` with the Controller address printed by `access`. First follow [API authentication](https://github.com/k-p2p-lab/kpl-v3/wiki/API#authentication) to create `KPL_COOKIE_JAR`.
 
 ```bash
 curl -X POST http://control-node:8080/api/v1/experiments \
@@ -250,7 +250,7 @@ Intervals and lifetimes support these distributions. Duration-valued fields use 
 | `gamma` | `alpha` is the shape. Supply exactly one of v2-compatible `beta` (a rate per second) or `scale` (a duration); the two forms are mutually exclusive. |
 | `lognormal` | `mu` is the log-space mean and sigma is dimensionless: use exactly one of a numeric string such as `sigma: "0.5"` or the numeric `logSigma` field. The sample is `exp(mu + sigma*Z)` seconds for standard normal `Z`. |
 
-A non-zero scenario seed reproduces sampled delays, distribution samples, and random selection/order when the initial state, eligible candidate set, and readiness/job barriers are the same. Peer identity is deterministic per `(run ID, per-node seed)`: the same pair yields the same Peer ID, while different run IDs intentionally yield different Peer IDs and avoid cross-run identity collisions. Thus the same scenario seed reproduces sampling and ordering across runs, but not Peer IDs when their run IDs differ; `seed: 0` intentionally chooses a time-based seed. Start with [`examples/smoke.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/smoke.yaml), then see [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/mixed-workers.yaml) for custom profiles, heterogeneous worker types, bounded parallel batches, and background paced jobs.
+A non-zero scenario seed reproduces sampled delays, distribution samples, and random selection/order when the initial state, eligible candidate set, and readiness/job barriers are the same. Peer identity is deterministic per `(run ID, per-node seed)`: the same pair yields the same Peer ID, while different run IDs intentionally yield different Peer IDs and avoid cross-run identity collisions. Thus the same scenario seed reproduces sampling and ordering across runs, but not Peer IDs when their run IDs differ; `seed: 0` intentionally chooses a time-based seed. Start with [`examples/smoke.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/smoke.yaml), then see [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml) for custom profiles, heterogeneous worker types, bounded parallel batches, and background paced jobs.
 
 ## Execution and retention limits
 
@@ -260,4 +260,4 @@ Stopped-node history is retained in memory and included in full Agent registrati
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO).

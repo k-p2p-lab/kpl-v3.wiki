@@ -1,8 +1,8 @@
 # Concepts and Architecture
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview) · [Concepts](https://github.com/k-p2p-lab/v3/wiki/Concepts) · [Research](https://github.com/k-p2p-lab/v3/wiki/Research) · [Publications](https://github.com/k-p2p-lab/v3/wiki/Publications) · [Documentation policy](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide)
+[Project overview](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview) · [Concepts](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) · [Research](https://github.com/k-p2p-lab/kpl-v3/wiki/Research) · [Publications](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications) · [Documentation policy](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide)
 
 This guide explains design intent and responsibilities that persist across versions. For concrete services, networks, and failure boundaries, see the [v3 implementation architecture][v3-architecture].
 
@@ -96,9 +96,9 @@ Hosts of different sizes can use capacity-proportional placement. A ratio of Pee
 
 [v3 Agent capacity and placement][v3-capacity] defines startup defaults, per-Agent exceptions, a proportional-allocation example, application timing, and treatment of existing Peers.
 
-[v3-capacity]: https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity
-[v3-architecture]: https://github.com/k-p2p-lab/v3/wiki/Architecture
+[v3-capacity]: https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity
+[v3-architecture]: https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO).

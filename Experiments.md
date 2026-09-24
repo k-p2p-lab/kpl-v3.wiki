@@ -1,16 +1,16 @@
 # Run, Stop, and Recover Experiments
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-Use this guide after [Swarm deployment](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment) and [Agent capacity setup](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity). A saved scenario is reusable input; a run is one execution; a batch groups repetitions; a retry is a new attempt at an unfinished iteration.
+Use this guide after [Swarm deployment](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment) and [Agent capacity setup](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity). A saved scenario is reusable input; a run is one execution; a batch groups repetitions; a retry is a new attempt at an unfinished iteration.
 
 ## Prepare and start
 
-1. Open **Run experiment** in the [Dashboard](https://github.com/k-p2p-lab/v3/wiki/Dashboard). Load a [saved scenario](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library) or paste YAML; [scenario reference](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference) defines the fields.
-2. Use **Validate** and inspect Agent availability. Validation checks the input, not runtime capacity or connectivity. [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/v3/blob/master/examples/monitoring.yaml) is a small first experiment.
-3. Set **Runs**, then choose **Run**. Follow **Experiment progress** and inspect the resulting records in [Saved results](https://github.com/k-p2p-lab/v3/wiki/Results).
+1. Open **Run experiment** in the [Dashboard](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard). Load a [saved scenario](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library) or paste YAML; [scenario reference](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference) defines the fields.
+2. Use **Validate** and inspect Agent availability. Validation checks the input, not runtime capacity or connectivity. [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml) is a small first experiment.
+3. Set **Runs**, then choose **Run**. Follow **Experiment progress** and inspect the resulting records in [Saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results).
 
 ## Run the same scenario several times
 
@@ -20,11 +20,11 @@ For more than one iteration, the Controller cancels or drains background jobs ac
 
 The scenario YAML is unchanged in every iteration. An explicit nonzero `seed` is reused; zero or an omitted seed creates a new recorded seed per iteration. Reusing a seed repeats sampling inputs, but Docker timing, eligible populations, and network execution can still differ. Queues are not automatically resumed after a Controller restart. Retained `queued` or `running` records are displayed as `interrupted`.
 
-For automation, see [run submission](https://github.com/k-p2p-lab/v3/wiki/API#submit-stop-and-observe-runs).
+For automation, see [run submission](https://github.com/k-p2p-lab/kpl-v3/wiki/API#submit-stop-and-observe-runs).
 
 ## Stop a run or batch
 
-Use the active experiment’s stop control or **Stop batch** for a repetition group. Accepted cancellation displays **Stopping…** while jobs and Peers are cleaned up. Wait for the live state to settle; repeated clicks are not required. Stopping an active batch cancels its running and queued members. A Controller shutdown or crash has separate cleanup limits; see [failures and shutdown](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment#failures-updates-and-shutdown).
+Use the active experiment’s stop control or **Stop batch** for a repetition group. Accepted cancellation displays **Stopping…** while jobs and Peers are cleaned up. Wait for the live state to settle; repeated clicks are not required. Stopping an active batch cancels its running and queued members. A Controller shutdown or crash has separate cleanup limits; see [failures and shutdown](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#failures-updates-and-shutdown).
 
 ## Recover saved work
 
@@ -49,11 +49,11 @@ Continuation also works from saved results after a Controller restart. It requir
 
 **Saved results → Retry from run N (count)** restarts saved unfinished iterations, including the failed/interrupted iteration itself. Completed runs keep their results. For a failed single experiment, use **Retry experiment**. The Controller first removes old Peers, then starts each selected iteration from its first phase with the original scenario, iteration number and seed. If cleanup fails, the new runs remain canceled and can be retried after resolving the cause. Old logs remain under **Previous attempts** and are excluded from batch progress and mean analysis. **Continue remaining** retains its earlier behavior: skip attempted runs and execute only the never-started remainder.
 
-Both modes wait for prior Peer cleanup before new work starts. Resolve unreachable Agents or cleanup errors before retrying. Active execution, finalization, downloads, and active run/batch analysis can block recovery. See the [recovery API](https://github.com/k-p2p-lab/v3/wiki/API#submit-stop-and-observe-runs) for admission rules. Record which attempts enter a comparison following the [Reporting principles](https://github.com/k-p2p-lab/v3/wiki/Research).
+Both modes wait for prior Peer cleanup before new work starts. Resolve unreachable Agents or cleanup errors before retrying. Active execution, finalization, downloads, and active run/batch analysis can block recovery. See the [recovery API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#submit-stop-and-observe-runs) for admission rules. Record which attempts enter a comparison following the [Reporting principles](https://github.com/k-p2p-lab/kpl-v3/wiki/Research).
 
 ## Progress and result order
 
-**Experiment progress** shows running runs first, queued runs next, and terminal runs last. **Saved results** serves a different task: iterations within a batch stay in numeric **Run n of M** order, with previous attempts separate. See [result browsing](https://github.com/k-p2p-lab/v3/wiki/Results) for filters, exports, and deletion.
+**Experiment progress** shows running runs first, queued runs next, and terminal runs last. **Saved results** serves a different task: iterations within a batch stay in numeric **Run n of M** order, with previous attempts separate. See [result browsing](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) for filters, exports, and deletion.
 
 ## Estimated finish times
 
@@ -65,4 +65,4 @@ These are estimates, not deadlines. **Estimating…** means there is not enough 
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO).

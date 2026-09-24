@@ -1,6 +1,6 @@
 # Wiki Documentation Guide
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) · [v3 index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) · [v3 index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index)
 
 This wiki is the canonical home for both project-wide and v3 implementation documentation. Project concepts and v3 implementation contracts have separate page responsibilities within this wiki.
 
@@ -8,8 +8,8 @@ This wiki is the canonical home for both project-wide and v3 implementation docu
 
 | Repository | Maintained content |
 | --- | --- |
-| `v3.wiki` | Project concepts, research/publications, all operator/developer guides, schemas/formulas, navigation, and documentation images |
-| `v3` | Source code, deployment files, executable examples, tests, machine-readable validation inputs, and README links to the wiki |
+| `kpl-v3.wiki` | Project concepts, research/publications, all operator/developer guides, schemas/formulas, navigation, and documentation images |
+| `kpl-v3` | Source code, deployment files, executable examples, tests, machine-readable validation inputs, and README links to the wiki |
 
 Within the wiki, ask **“Would this remain true if the implementation changed?”** Stable intent belongs to project pages; behavior tied to a software revision belongs to v3 pages. Link between the two instead of duplicating a contract.
 
@@ -34,27 +34,27 @@ Project purpose, concepts, research, and publications are maintained directly in
 
 | Document | Responsibility |
 | --- | --- |
-| [Project overview](https://github.com/k-p2p-lab/v3/wiki/Project-Overview) | Short project introduction, reading paths, repository boundary, and version lineage |
-| [CONCEPTS](https://github.com/k-p2p-lab/v3/wiki/Concepts) | Design principles, logical architecture, capacity and workload concepts |
-| [RESEARCH](https://github.com/k-p2p-lab/v3/wiki/Research) | Research questions, experiment cycle, reporting rules, and measurement background |
-| [PUBLICATIONS](https://github.com/k-p2p-lab/v3/wiki/Publications) | Platform publications, studies using K-P2PLab, and citation guidance |
+| [Project overview](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview) | Short project introduction, reading paths, repository boundary, and version lineage |
+| [CONCEPTS](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) | Design principles, logical architecture, capacity and workload concepts |
+| [RESEARCH](https://github.com/k-p2p-lab/kpl-v3/wiki/Research) | Research questions, experiment cycle, reporting rules, and measurement background |
+| [PUBLICATIONS](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications) | Platform publications, studies using K-P2PLab, and citation guidance |
 | This document | Ownership, splitting, navigation, and maintenance rules for the unified wiki |
 
-Keep operational examples and current capabilities in v3 pages. The v3 README provides a short entry point to this wiki. Research-method explanations and publications remain separate because they serve different readers and change for different reasons.
+Keep operational examples and current capabilities in v3 pages. The `kpl-v3` README provides a short entry point to this wiki. Research-method explanations and publications remain separate because they serve different readers and change for different reasons.
 
 ## Implementation structure
 
-[The v3 index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) groups the implementation pages by reader task.
+[The v3 index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) groups the implementation pages by reader task.
 
 | Reader task | v3 canonical documents |
 | --- | --- |
-| Start and operate the platform | [Swarm-Deployment](https://github.com/k-p2p-lab/v3/wiki/Swarm-Deployment), [Agent-Capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity), [Monitoring](https://github.com/k-p2p-lab/v3/wiki/Monitoring) |
-| Prepare, execute, stop, and recover experiments | [Scenario-Library](https://github.com/k-p2p-lab/v3/wiki/Scenario-Library), [Experiments](https://github.com/k-p2p-lab/v3/wiki/Experiments); executable walkthroughs in [Churn-Publish-Example](https://github.com/k-p2p-lab/v3/wiki/Churn-Publish-Example) |
-| Inspect the live network | [Dashboard](https://github.com/k-p2p-lab/v3/wiki/Dashboard), [Topology](https://github.com/k-p2p-lab/v3/wiki/Topology) |
-| Preserve, analyze, and export evidence | [Results](https://github.com/k-p2p-lab/v3/wiki/Results), [Visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) |
-| Look up exact contracts | [Scenario-Reference](https://github.com/k-p2p-lab/v3/wiki/Scenario-Reference), [Protocol-Options](https://github.com/k-p2p-lab/v3/wiki/Protocol-Options), [API](https://github.com/k-p2p-lab/v3/wiki/API), [Experiment-Metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics), [Bandwidth](https://github.com/k-p2p-lab/v3/wiki/Bandwidth) |
-| Understand or change the implementation | [Architecture](https://github.com/k-p2p-lab/v3/wiki/Architecture), [Development](https://github.com/k-p2p-lab/v3/wiki/Development), [Churn-Performance](https://github.com/k-p2p-lab/v3/wiki/Churn-Performance) |
-| Compare with earlier implementations | [V2-Reproduction](https://github.com/k-p2p-lab/v3/wiki/V2-Reproduction), [V2-Analysis-Coverage](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage) |
+| Start and operate the platform | [Swarm-Deployment](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment), [Agent-Capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity), [Monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring) |
+| Prepare, execute, stop, and recover experiments | [Scenario-Library](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library), [Experiments](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments); executable walkthroughs in [Churn-Publish-Example](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Publish-Example) |
+| Inspect the live network | [Dashboard](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard), [Topology](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology) |
+| Preserve, analyze, and export evidence | [Results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results), [Visualization](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) |
+| Look up exact contracts | [Scenario-Reference](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference), [Protocol-Options](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options), [API](https://github.com/k-p2p-lab/kpl-v3/wiki/API), [Experiment-Metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics), [Bandwidth](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth) |
+| Understand or change the implementation | [Architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture), [Development](https://github.com/k-p2p-lab/kpl-v3/wiki/Development), [Churn-Performance](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance) |
+| Compare with earlier implementations | [V2-Reproduction](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction), [V2-Analysis-Coverage](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage) |
 
 Monitoring owns Prometheus/Grafana, access logs, and connection diagnosis. Results owns retained files and export/backup boundaries. Experiments owns execution and recovery. API owns HTTP payloads, status codes, SSE framing, and cache semantics. Metric and bandwidth pages own formulas; Visualization owns chart operation.
 
@@ -74,20 +74,20 @@ English is the primary documentation: `Home.md` is the main entry point, and the
 
 Use stable, flat ASCII page names such as `Agent-Capacity.md` and `Agent-Capacity-KO.md`; the Korean subsection is organized through navigation while existing page URLs remain stable. Update the English original first and keep Korean section coverage, examples, and destinations aligned with it. Keep actual English UI labels in Korean instructions.
 
-Use full wiki URLs for Markdown links, without `.md`, for example `[Agent capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity)`. Preserve section anchors when editing a page. Code, directory, and example links must use the v3 repository’s `blob`/`tree` URLs; local `../internal` paths resolve in the wiki repository and cannot identify v3 sources. Wiki images live under `images/` and use raw wiki URLs.
+Use full wiki URLs for Markdown links, without `.md`, for example `[Agent capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity)`. Preserve section anchors when editing a page. Code, directory, and example links must use the `kpl-v3` repository’s `blob`/`tree` URLs; local `../internal` paths resolve in the wiki repository and cannot identify v3 sources. Wiki images live under `images/` and use raw wiki URLs.
 
-When code behavior changes, update its owning wiki page and Korean pair with the corresponding source revision. Keep Home, the index, and Sidebar aligned when adding or renaming pages. The v3 README is a short entry point. Keep documentation and images in the wiki; do not recreate a `docs` directory in v3.
+When code behavior changes, update its owning wiki page and Korean pair with the corresponding source revision. Keep Home, the index, and Sidebar aligned when adding or renaming pages. The `kpl-v3` README is a short entry point. Keep documentation and images in the wiki; do not recreate a `docs` directory in v3.
 
 ## Local editing and validation
 
 Clone the wiki independently when working locally:
 
 ```sh
-git clone https://github.com/k-p2p-lab/v3.wiki.git
-cd v3.wiki
+git clone https://github.com/k-p2p-lab/kpl-v3.wiki.git
+cd kpl-v3.wiki
 ```
 
-Edit Markdown pages here. Run application, Swarm, and development commands from the **v3 source checkout**. The wiki stores documentation only; it is not an application checkout. A wiki commit and a v3 commit have independent histories: record the source commit when retaining benchmark or validation evidence.
+Edit Markdown pages here. Run application, Swarm, and development commands from the **`kpl-v3` source checkout**. The wiki stores documentation only; it is not an application checkout. A wiki commit and a v3 commit have independent histories: record the source commit when retaining benchmark or validation evidence.
 
 Before publishing, check page/anchor links, same-language destinations, source-file links, images, Sidebar/index reachability, tables, code fences, and structured examples. Documentation checks do not establish runtime behavior. Historical tests are not checks performed on a later revision.
 
@@ -95,17 +95,17 @@ GitHub documents [wiki links and images](https://docs.github.com/en/communities/
 
 ## Migration record
 
-The migration imported 56 Markdown documents (28 English/Korean pairs), including the original repository introductions and the v3 index. The [migration map](https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/migration-map.json) records each original path, content hash, destination, and source revision. The table below identifies the migration baseline, not the current application revision.
+The migration imported 56 Markdown documents (28 English/Korean pairs), including the original repository introductions and the v3 index. The [migration map](https://raw.githubusercontent.com/wiki/k-p2p-lab/kpl-v3/migration-map.json) records each original path, content hash, destination, and source revision. The table below identifies the migration baseline, not the current application revision.
 
 | Source | Migration baseline |
 | --- | --- |
 | Former project repository | `b399b16f3a520692aa64ec282eb21f86c2cb1538` |
-| v3 | [c20624ac6d21](https://github.com/k-p2p-lab/v3/commit/c20624ac6d21e831188d5183ddc3ed424c1d34b3) |
+| v3 | [c20624ac6d21](https://github.com/k-p2p-lab/kpl-v3/commit/c20624ac6d21e831188d5183ddc3ed424c1d34b3) |
 
-The former Hub repository is retired; its content, logo, and diagrams are owned by this wiki. The v3 `docs` directory, including its entry stubs and architecture image, has been removed. The migration map retains former path/revision identifiers solely as provenance; it requires no access to the old repository. Wiki Git history tracks subsequent documentation changes. The v2 audit manifest moved to [`scripts/data/v2-analysis-coverage.json`](https://github.com/k-p2p-lab/v3/blob/master/scripts/data/v2-analysis-coverage.json) in v3 because the audit script consumes it. It remains versioned with the code, while the explanatory coverage page lives in this wiki.
+The former Hub repository is retired; its content, logo, and diagrams are owned by this wiki. The v3 `docs` directory, including its entry stubs and architecture image, has been removed. The migration map retains former path/revision identifiers solely as provenance; it requires no access to the old repository. Wiki Git history tracks subsequent documentation changes. The v2 audit manifest moved to [`scripts/data/v2-analysis-coverage.json`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/data/v2-analysis-coverage.json) in v3 because the audit script consumes it. It remains versioned with the code, while the explanatory coverage page lives in this wiki.
 
 The `wikiAssets` entries in the migration map record the original paths, wiki paths, and SHA-256 hashes of the logo and architecture PNG. Conceptual, experiment-cycle, and implementation diagrams are also retained as Mermaid source in their wiki pages.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide-KO).

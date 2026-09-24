@@ -1,10 +1,10 @@
 # v2 analysis and visualization coverage
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home)
 
-[Documentation index](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/v3)
+[Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This inventory covers 40 parser fields/families and 34 Go, Python and shell sources from the supplied v2 revision `74b71090410cac1315ae08f479a95c086feeaaf6`. [The manifest](https://github.com/k-p2p-lab/v3/blob/master/scripts/data/v2-analysis-coverage.json) records hashes. Run `python3 scripts/audit-v2-analysis.py --v2 ../v2` to detect changes or omissions; this is not a numerical equivalence test.
+This inventory covers 40 parser fields/families and 34 Go, Python and shell sources from the supplied v2 revision `74b71090410cac1315ae08f479a95c086feeaaf6`. [The manifest](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/data/v2-analysis-coverage.json) records hashes. Run `python3 scripts/audit-v2-analysis.py --v2 ../v2` to detect changes or omissions; this is not a numerical equivalence test.
 
 The following visualization families are available through **Saved results → Images** and its comparison tools. Main Metrics keep their session/delivery-window definitions; additional analysis uses `research.definition = v2-corrected-observations-v1`. **Different source observations and statistical definitions can produce different values from v2.** Missing measurements remain N/A, and unresolved propagation origins remain unknown.
 
@@ -45,21 +45,21 @@ The following visualization families are available through **Saved results → I
 | `old/fitting.py` | Weighted Student-t MLE; df/location/scale trends; univariate/multivariate quadratic models and predictions for supplied D values |
 | `image_gen.sh`, `total_image_gen.sh`, `run*.sh` | Submit selected server analyses and export all PNG/CSV/chart definitions as ZIP. Does not execute the old Python CLI/path layout |
 
-Imports support up to 32MiB/file: metric JSONL, propagation tree JSON/JSONL, duplicate-time maps, x_case/y/yerr or x/y JSON, numeric CSV, and v3 analysis JSON. Arbitrary v2 internal data shapes and original directory/file naming are not automatically reproduced. See [visualization](https://github.com/k-p2p-lab/v3/wiki/Visualization) for operation.
+Imports support up to 32MiB/file: metric JSONL, propagation tree JSON/JSONL, duplicate-time maps, x_case/y/yerr or x/y JSON, numeric CSV, and v3 analysis JSON. Arbitrary v2 internal data shapes and original directory/file naming are not automatically reproduced. See [visualization](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) for operation.
 
 ## Definitions and source evidence
 
-Exact formulas, aggregation, graph sampling and Eager/Lazy inference belong in [saved-result research metrics](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics#saved-result-research-metrics). Retain these distinctions when comparing v2:
+Exact formulas, aggregation, graph sampling and Eager/Lazy inference belong in [saved-result research metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#saved-result-research-metrics). Retain these distinctions when comparing v2:
 
 - Main session-window Metrics and the `research` definition for v2 chart families are separate. Research reachability conditions its population on receipt times; per-message statistics and cumulative curves also use different weighting.
 - v2 reciprocal GRAFT graphs and v3 sampled neighbor graphs are different observations. Saved v3 graphs merge topics into undirected edges; analysis uses at most 1,440 observation samples. Historical summaries without edges cannot recover new centrality/path metrics.
 - Distinguish estimated eager/lazy, unclassified origins, model predictions and v2's fixed historical/ER references. Even new message-ID logs do not directly establish sender-queue causes.
 - Research reducers correct the membership union and even median. Student-t fits observed probabilities directly instead of reconstructing 60,000 artificial samples or substituting arbitrary fallback parameters. Exact numerical, file-layout and plot identity with the old Python output is not asserted.
 
-New detailed IDs and graph edges exist only in logs collected after deploying that version. See [API](https://github.com/k-p2p-lab/v3/wiki/API#detailed-peer-logs) for fields/omission limits, [retention](https://github.com/k-p2p-lab/v3/wiki/Results#analysis-and-image-retention) for source/analysis/image boundaries, and [bandwidth](https://github.com/k-p2p-lab/v3/wiki/Bandwidth) for the additional measured stream-usage definition.
+New detailed IDs and graph edges exist only in logs collected after deploying that version. See [API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#detailed-peer-logs) for fields/omission limits, [retention](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#analysis-and-image-retention) for source/analysis/image boundaries, and [bandwidth](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth) for the additional measured stream-usage definition.
 
-Validation is in [research metrics](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_research_test.go), [origin inference](https://github.com/k-p2p-lab/v3/blob/master/internal/controller/analysis_origin_test.go), [Peer tracing](https://github.com/k-p2p-lab/v3/blob/master/internal/peer/tracer_test.go), [research UI](https://github.com/k-p2p-lab/v3/blob/master/internal/webui/research_test.cjs), and [result image](https://github.com/k-p2p-lab/v3/blob/master/internal/webui/result_images_test.cjs) tests. See [development](https://github.com/k-p2p-lab/v3/wiki/Development#documentation) for the source-inventory check.
+Validation is in [research metrics](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/analysis_research_test.go), [origin inference](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/analysis_origin_test.go), [Peer tracing](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/tracer_test.go), [research UI](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/webui/research_test.cjs), and [result image](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/webui/result_images_test.cjs) tests. See [development](https://github.com/k-p2p-lab/kpl-v3/wiki/Development#documentation) for the source-inventory check.
 
 ---
 
-Korean translation: [한국어](https://github.com/k-p2p-lab/v3/wiki/V2-Analysis-Coverage-KO).
+Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage-KO).

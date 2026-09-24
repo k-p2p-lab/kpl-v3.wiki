@@ -1,10 +1,10 @@
 # 대시보드 사용 안내
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Dashboard)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard)
 
-[문서 안내](https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/v3)
+[문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-`sh scripts/swarm.sh access`의 Controller 주소를 열고 설정한 계정으로 로그인합니다. 이 문서는 실시간 패널과 조작을 설명합니다. 실행 절차는 [실험 실행·복구](https://github.com/k-p2p-lab/v3/wiki/Experiments-KO), 기록 보존은 [저장 결과](https://github.com/k-p2p-lab/v3/wiki/Results-KO), 노드·간선의 의미는 [토폴로지](https://github.com/k-p2p-lab/v3/wiki/Topology-KO)를 참고하십시오.
+`sh scripts/swarm.sh access`의 Controller 주소를 열고 설정한 계정으로 로그인합니다. 이 문서는 실시간 패널과 조작을 설명합니다. 실행 절차는 [실험 실행·복구](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO), 기록 보존은 [저장 결과](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO), 노드·간선의 의미는 [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO)를 참고하십시오.
 
 ## Dashboard 내장 시각화
 
@@ -20,9 +20,9 @@
 
 Run이 완료·실패·취소되면 해당 실험의 캐러셀 수치는 초기 N/A·0으로 돌아갑니다. 카드는 그대로 유지하며 다음 run이 시작되면 새 수치를 표시합니다. 클러스터 수치는 실시간 상태를 유지하고 최종 측정값은 **Saved results**에서 확인합니다.
 
-**Available slots**는 online Agent가 보고한 여유 Peer 수를 합산하며 offline Agent는 포함하지 않습니다. Capacity는 CPU·메모리 예약이 아닌 생성 허용 개수입니다. 값을 늘리기 전 [Peer 배치와 capacity](https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO)를 확인하십시오.
+**Available slots**는 online Agent가 보고한 여유 Peer 수를 합산하며 offline Agent는 포함하지 않습니다. Capacity는 CPU·메모리 예약이 아닌 생성 허용 개수입니다. 값을 늘리기 전 [Peer 배치와 capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity-KO)를 확인하십시오.
 
-**Saved results → Images**에서 서버 백그라운드 분석을 접수하고 개요·메시지·반복 비교 그림을 PNG/CSV/ZIP으로 다운로드합니다. 저장 기록을 사용하며 Prometheus 보존과 독립적입니다. 조작 방법은 [결과 이미지](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO), 계산 정의는 [실험 지표](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#저장-결과-연구-지표)를 참고하십시오.
+**Saved results → Images**에서 서버 백그라운드 분석을 접수하고 개요·메시지·반복 비교 그림을 PNG/CSV/ZIP으로 다운로드합니다. 저장 기록을 사용하며 Prometheus 보존과 독립적입니다. 조작 방법은 [결과 이미지](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO), 계산 정의는 [실험 지표](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#저장-결과-연구-지표)를 참고하십시오.
 
 <a id="패널-접기와-펼치기"></a>
 
@@ -46,6 +46,6 @@ URL의 `#network`, `#experiments`, `#agents`, `#events`, `#results`가 선택한
 
 세션이 만료되면 **Login required**를 표시하며 다시 로그인해 대시보드로 돌아옵니다. 페이지를 닫거나 숨기면 실시간 연결은 끊지만 접수된 실험과 분석은 Controller에서 계속됩니다. 페이지가 다시 보이면 현재 상태를 동기화합니다. **Reconnecting**은 브라우저 연결 상태이며 실험 결과를 뜻하지 않습니다.
 
-복구 상태가 계속되면 [스트림 진단](https://github.com/k-p2p-lab/v3/wiki/Monitoring-KO#대시보드-스트림-전송량)을 확인하십시오. 세션 동작은 [인증](https://github.com/k-p2p-lab/v3/wiki/API-KO#인증), 전송 형식은 [Dashboard SSE](https://github.com/k-p2p-lab/v3/wiki/API-KO#dashboard-sse)가 정의합니다.
+복구 상태가 계속되면 [스트림 진단](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#대시보드-스트림-전송량)을 확인하십시오. 세션 동작은 [인증](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#인증), 전송 형식은 [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#dashboard-sse)가 정의합니다.
 
 Dashboard는 몰려오는 telemetry를 초당 최대 4회 화면 갱신으로 병합하고, 동일한 텍스트·목록·토폴로지 요소를 유지합니다. 지표 갱신은 펼친 카드와 가로 스크롤 위치를 유지하면서 수치를 업데이트합니다.

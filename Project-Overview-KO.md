@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/v3/images/logo.png" alt="K-P2PLab 로고" width="200">
+  <img src="https://raw.githubusercontent.com/wiki/k-p2p-lab/kpl-v3/images/logo.png" alt="K-P2PLab 로고" width="200">
 
   <h1>K-P2PLab</h1>
 
@@ -9,17 +9,17 @@
 
   <p>
     <b>개요</b> ·
-    <a href="https://github.com/k-p2p-lab/v3/wiki/Concepts-KO">개념</a> ·
-    <a href="https://github.com/k-p2p-lab/v3/wiki/Research-KO">연구</a> ·
-    <a href="https://github.com/k-p2p-lab/v3/wiki/Publications-KO">출판·인용</a> ·
-    <a href="https://github.com/k-p2p-lab/v3">공개 구현체</a>
+    <a href="https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO">개념</a> ·
+    <a href="https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO">연구</a> ·
+    <a href="https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO">출판·인용</a> ·
+    <a href="https://github.com/k-p2p-lab/kpl-v3">공개 구현체</a>
   </p>
 </div>
 
 
 ---
 
-[Wiki home](https://github.com/k-p2p-lab/v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/v3/wiki/Project-Overview)
+[Wiki home](https://github.com/k-p2p-lab/kpl-v3/wiki/Home) › [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) · [영어 원문](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview)
 
 ## 개요
 
@@ -36,13 +36,13 @@
 | 알고 싶은 내용 | 기준 문서 |
 | --- | --- |
 | 프로젝트의 목적과 버전 발전 | 이 페이지 |
-| 설계 원칙, 역할, 공통 아키텍처 | [공통 개념](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO) |
-| 실험 설계, 관측의 의미와 결과 보고 원칙 | [연구 설계와 결과 보고](https://github.com/k-p2p-lab/v3/wiki/Research-KO) |
-| 플랫폼 논문, 활용 연구, 버전별 인용 | [출판물과 인용](https://github.com/k-p2p-lab/v3/wiki/Publications-KO) |
+| 설계 원칙, 역할, 공통 아키텍처 | [공통 개념](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO) |
+| 실험 설계, 관측의 의미와 결과 보고 원칙 | [연구 설계와 결과 보고](https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO) |
+| 플랫폼 논문, 활용 연구, 버전별 인용 | [출판물과 인용](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications-KO) |
 | 설치, 설정, 실행·복구, 결과 분석 | [v3 문서 안내][v3-docs] |
-| 문서를 어느 저장소·파일에 작성할지 | [위키 문서 관리 기준](https://github.com/k-p2p-lab/v3/wiki/Documentation-Guide-KO) |
+| 문서를 어느 저장소·파일에 작성할지 | [위키 문서 관리 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide-KO) |
 
-이 위키 안에서 프로젝트 공통 개념·연구 맥락과 v3 구현 계약을 구분합니다. 주제가 겹치면 개념에서 v3 기준 문서로 연결하고 명령·기본값·수식을 복제하지 않습니다. v3 저장소의 README는 위키로 연결하며 소스 코드와 실행 예제는 v3에 둡니다.
+이 위키 안에서 프로젝트 공통 개념·연구 맥락과 v3 구현 계약을 구분합니다. 주제가 겹치면 개념에서 v3 기준 문서로 연결하고 명령·기본값·수식을 복제하지 않습니다. `kpl-v3` 저장소의 README는 위키로 연결하며 소스 코드와 실행 예제는 `kpl-v3`에 둡니다.
 
 ## 현재 v3의 주요 기능
 
@@ -50,19 +50,19 @@
 
 ## 설계 원칙
 
-[공통 개념의 설계 원칙](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO#설계-원칙)을 참고하십시오.
+[공통 개념의 설계 원칙](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO#설계-원칙)을 참고하십시오.
 
 ## 용량과 워크로드 배치
 
-[용량과 배치의 개념](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO#용량과-워크로드-배치)과 [v3의 설정·스케줄링 규칙][v3-capacity]을 구분해 설명합니다.
+[용량과 배치의 개념](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO#용량과-워크로드-배치)과 [v3의 설정·스케줄링 규칙][v3-capacity]을 구분해 설명합니다.
 
 ## 개념 아키텍처
 
-[공통 개념의 아키텍처 그림](https://github.com/k-p2p-lab/v3/wiki/Concepts-KO#개념-아키텍처)은 역할을, [v3 아키텍처][v3-architecture]는 실제 구성 요소를 설명합니다.
+[공통 개념의 아키텍처 그림](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO#개념-아키텍처)은 역할을, [v3 아키텍처][v3-architecture]는 실제 구성 요소를 설명합니다.
 
 ## 실험 주기
 
-[연구 설계의 실험 주기](https://github.com/k-p2p-lab/v3/wiki/Research-KO#실험-주기)에서 질문부터 결과 비교까지의 흐름을 설명합니다.
+[연구 설계의 실험 주기](https://github.com/k-p2p-lab/kpl-v3/wiki/Research-KO#실험-주기)에서 질문부터 결과 비교까지의 흐름을 설명합니다.
 
 ## 프로젝트 발전 과정
 
@@ -84,9 +84,9 @@ K-P2PLab은 여러 연구 구현을 거치며 발전했습니다. 각 버전은 
   </sub>
 </div>
 
-[v3-capacity]: https://github.com/k-p2p-lab/v3/wiki/Agent-Capacity-KO
-[v3-repo]: https://github.com/k-p2p-lab/v3
-[v3-architecture]: https://github.com/k-p2p-lab/v3/wiki/Architecture-KO
+[v3-capacity]: https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity-KO
+[v3-repo]: https://github.com/k-p2p-lab/kpl-v3
+[v3-architecture]: https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture-KO
 [v1-paper]: https://doi.org/10.22670/knom.2024.27.2.40
 [v2-paper]: https://doi.org/10.23919/APNOMS67058.2025.11181317
-[v3-docs]: https://github.com/k-p2p-lab/v3/wiki/Documentation-Index-KO
+[v3-docs]: https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO
