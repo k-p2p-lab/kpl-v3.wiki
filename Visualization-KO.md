@@ -18,6 +18,8 @@ Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/�
 
 **Analyze latest snapshot**은 새 원본 스냅샷을 분석합니다. 분석기 버전이 바뀐 이전 캐시는 Images를 열 때 새 작업으로 갱신합니다. 원본 로그가 없는 정보는 캐시 갱신으로 복원되지 않습니다. 새 분석·재시도·갱신은 대시보드 로그인 세션을 사용하며 추가 인증 입력은 없습니다. 실행 삭제 시 분석 작업과 아티팩트도 삭제됩니다.
 
+변동 범위는 해당 시리즈 색상의 반투명 음영으로 표시하며 모든 평균선·데이터 점보다 뒤에 그립니다. 선형·계단형 차트는 연속 음영, 단독 점·막대·산점도는 해당 위치의 음영 범위를 사용합니다. 오차 값이 없으면 음영을 끊고 그래프 영역 밖으로 나가지 않도록 제한합니다. 통계 정의(예: 배치 평균의 ±1 표본 SD)와 CSV의 원래 오차 값은 유지하며 미리보기와 PNG에 동일하게 적용합니다.
+
 ## 결과별 이미지
 
 - 기존 v3 지연 CDF·히스토그램, 메시지 활동, Peer 점수, lifecycle.
@@ -52,13 +54,13 @@ PNG/CSV ZIP에는 평균 차트 정의, 포함·제외 run 정보와 전체 요�
 3. 모델이 필요하면 Parameters에 `i=1,f=0.5,p=90` 또는 `dLow=4,d=8,dHigh=12`를 입력합니다. `i1-f0.5-p90`, `4-8-12` 형태의 Case에서는 자동으로 읽습니다. 일반 실행 이름에서 값을 추측하지 않습니다. p는 백분율입니다.
 4. **Analyze selected results and generate comparison images**를 누릅니다. 선택된 서버 분석은 창을 닫아도 계속됩니다. 다시 비교할 때 완료 캐시를 사용합니다.
 
-생성 항목은 반복 평균·표본 SD 오차막대, 차이/`target/(target+baseline)`/비율, 범용 산점도, FRT–DRC와 도달률 색상, 기준점 화살표, 2목적/3목적 Pareto, 가중 점수, i/f 그룹 그림, lazy 기여 추정, v2의 중복 회귀식 4개, Student-t 파라미터의 단변량·다변량 이차 회귀, 관측·적합·예측 비교 및 곡선 overlay입니다. Degree predictions에는 `Dlow,D,Dhigh`를 한 줄씩 입력하여 모델 분포를 만듭니다.
+생성 항목은 반복 평균·표본 SD 음영, 차이/`target/(target+baseline)`/비율, 범용 산점도, FRT–DRC와 도달률 색상, 기준점 화살표, 2목적/3목적 Pareto, 가중 점수, i/f 그룹 그림, lazy 기여 추정, v2의 중복 회귀식 4개, Student-t 파라미터의 단변량·다변량 이차 회귀, 관측·적합·예측 비교 및 곡선 overlay입니다. Degree predictions에는 `Dlow,D,Dhigh`를 한 줄씩 입력하여 모델 분포를 만듭니다.
 
 반복 1회에는 표본 SD가 없습니다. 비교 오차는 독립 표본의 1차 오차 전파이고, 같은 입력 자체를 비교하면 오차가 0입니다. 회귀는 case 평균에 적합하며 독립 파라미터가 부족하면 계수를 만들지 않습니다. R²는 학습 자료 내 적합도입니다. 가중 점수는 선택 집합의 min–max 값에 의존하고, 변화 없는 차원은 0.5로 둡니다. Lazy 기여 추정에는 동일 조건의 **lazy-off 기준 집단**을 사용해야 합니다. 도달률 차이를 이용한 관측적 추정이며 인과 효과로 단정하지 않습니다.
 
 ## v2 자료와 정의
 
-Import에서 v2 `metrics.jsonl`, 전파 tree JSON/JSONL, 중복 시간 map, `x_case/y/yerr`·`x/y` JSON, 숫자 CSV, v3 분석 JSON을 읽습니다. 파일당 최대 32MiB이며 브라우저 안에서 처리합니다. `x_case/y/yerr`를 읽기 전에 해당 Metric을 선택하십시오. CSV overlay는 단위가 같은 파일끼리 사용합니다. Peak-normalized overlay는 각 곡선과 제공된 오차 막대를 그 곡선의 양수 최댓값으로 함께 나눕니다. 양수 최댓값이 없는 곡선은 정규화 값을 표시하지 않습니다. 이 값은 원래 확률/횟수가 아닙니다. **v2 fixed historical / ER reference images**는 v2 코드에 들어 있던 고정 참고자료이며 선택한 실험의 관측값이 아닙니다.
+Import에서 v2 `metrics.jsonl`, 전파 tree JSON/JSONL, 중복 시간 map, `x_case/y/yerr`·`x/y` JSON, 숫자 CSV, v3 분석 JSON을 읽습니다. 파일당 최대 32MiB이며 브라우저 안에서 처리합니다. `x_case/y/yerr`를 읽기 전에 해당 Metric을 선택하십시오. CSV overlay는 단위가 같은 파일끼리 사용합니다. Peak-normalized overlay는 각 곡선과 제공된 오차 범위를 그 곡선의 양수 최댓값으로 함께 나눕니다. 양수 최댓값이 없는 곡선은 정규화 값을 표시하지 않습니다. 이 값은 원래 확률/횟수가 아닙니다. **v2 fixed historical / ER reference images**는 v2 코드에 들어 있던 고정 참고자료이며 선택한 실험의 관측값이 아닙니다.
 
 ## 지표와 수집 근거 확인
 

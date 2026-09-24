@@ -16,6 +16,8 @@ Delivery & Propagation shows All Peers alongside receiving peer groups for laten
 
 Accepted server jobs continue after closing the window/browser. At most 32 queued/running jobs are admitted, with one computation at a time. Completed artifacts survive Controller restart; interrupted jobs require Retry. Reopening a completed analysis reuses it. **Analyze latest snapshot** captures later logs. An outdated analysis version is regenerated on opening. Regeneration cannot recreate missing source evidence. Starting, retrying and refreshing jobs reuse the dashboard login session. PNG conversion and cross-run calculations happen in the browser while the view is open.
 
+Uncertainty is shown as translucent shading in the series color, behind every mean line and data marker. Line and step charts use bands; isolated points, bars and scatter plots use local shaded ranges. Missing error values break the band, and shading is clipped to the plot. The statistical definition is unchanged (for example, ±1 sample SD for batch means); CSV retains the original error values. Previews and exported PNGs use the same rendering.
+
 ## Available images
 
 - Existing v3 latency CDF/histogram, message activity, scores and peer lifecycle.
@@ -50,13 +52,13 @@ The PNG/CSV ZIP includes the averaged chart definitions, included/excluded run m
 3. Enter parameters such as `i=1,f=0.5,p=90` or `dLow=4,d=8,dHigh=12` when needed. Case labels `i1-f0.5-p90` and `4-8-12` are also recognized. Missing parameters are never guessed; p is a percentage.
 4. Select **Analyze selected results and generate comparison images**. Accepted analyses continue after closing; generate the comparison again to reuse completed artifacts.
 
-Images cover repeat mean/sample-SD error bars; difference, `target/(target+baseline)` and division; arbitrary metric scatter; FRT–DRC with reach color and baseline arrows; two-/three-objective Pareto; weighted scores; i/f groups; lazy contribution estimates; all four v2 duplicate regression designs; univariate/multivariate quadratic Student-t parameter models; observed/fitted/predicted distributions; and raw/peak-normalized overlays. Enter `Dlow,D,Dhigh` rows under Degree predictions for model distributions.
+Images cover repeat means and sample-SD shading; difference, `target/(target+baseline)` and division; arbitrary metric scatter; FRT–DRC with reach color and baseline arrows; two-/three-objective Pareto; weighted scores; i/f groups; lazy contribution estimates; all four v2 duplicate regression designs; univariate/multivariate quadratic Student-t parameter models; observed/fitted/predicted distributions; and raw/peak-normalized overlays. Enter `Dlow,D,Dhigh` rows under Degree predictions for model distributions.
 
 One repeat has no sample SD. Error propagation assumes independent errors; same-input comparisons have zero uncertainty. Zero denominators are N/A. Regressions fit case means, report rank and in-sample R², and refuse unidentifiable coefficients. Score normalization depends on the selected set; a constant dimension contributes 0.5. Lazy estimates require a matched **lazy-off baseline** and are observational differences, not causal proof.
 
 ## v2 inputs and interpretation
 
-Import v2 metric JSONL, propagation trees, duplicate-time maps, `x_case/y/yerr` or `x/y` JSON, numeric CSV, and v3 analysis JSON locally in the browser (32MiB/file). Select the appropriate Metric before importing v2 x/y summary data. Overlay files must share units. Peak normalization divides each curve and its supplied error bars by that curve's positive maximum; a curve with no positive maximum has no normalized values. It changes the original probability/count meaning. The fixed historical/ER reference button renders the data stored in v2's reference script, not selected-run measurements.
+Import v2 metric JSONL, propagation trees, duplicate-time maps, `x_case/y/yerr` or `x/y` JSON, numeric CSV, and v3 analysis JSON locally in the browser (32MiB/file). Select the appropriate Metric before importing v2 x/y summary data. Overlay files must share units. Peak normalization divides each curve and its supplied error ranges by that curve's positive maximum; a curve with no positive maximum has no normalized values. It changes the original probability/count meaning. The fixed historical/ER reference button renders the data stored in v2's reference script, not selected-run measurements.
 
 ## Check definitions and collection evidence
 
