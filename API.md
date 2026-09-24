@@ -161,7 +161,9 @@ Reconstructing ZIP metrics uses memory proportional to distinct event IDs and me
 
 ## Background analysis
 
-Use `POST /api/v1/analysis-jobs/{id}` to analyze one saved run, then poll `GET` on that path. Both POST and GET/HEAD require a login session. An admitted queued/running job returns `202`; reuse of a current completed artifact returns `200`. At most 32 queued/running jobs are admitted across the Controller (`503` when full), and the shared analysis slot permits one computation at a time. Closing a client does not cancel admitted work.
+Use `POST /api/v1/analysis-jobs/{id}` to analyze one saved run, then poll `GET` on that path. Both POST and GET/HEAD require a login session. An admitted queued/running job returns `202`; reuse of a current completed artifact returns `200`. At most 32 queued/running jobs are admitted across the Controller (`503` when full), and the shared analysis slot permits one run analysis at a time. Closing a client does not cancel admitted work.
+
+Within a run, graph metrics for independent observation snapshots are calculated in parallel. The worker count is `min(4, max(1, GOMAXPROCS - 1))`, leaving one Go execution lane available on multi-CPU Controllers. Identical graphs share in-flight and cached calculations (up to 256 retained entries). Results keep their original observation order, and `phase: graph metrics completed/total` counts completed observations. An error or cancellation stops the remaining workers before the analysis finishes; metric definitions and cached analysis versions are unchanged. Individual, batch and synchronous analyses all use this calculation path.
 
 The status `state` is `idle`, `queued`, `running`, `completed`, `failed`, `canceled`, or `interrupted`. `idle` means the saved run has no requested analysis. Failed/canceled/interrupted work can be resubmitted. Persisted unfinished work recovered after restart becomes `interrupted`; orderly cancellation can already have saved `canceled`. There is no separate job-cancel endpoint. Deleting an eligible saved run cancels its job and removes its artifacts.
 

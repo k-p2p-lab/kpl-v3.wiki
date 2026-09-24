@@ -9,11 +9,13 @@ The Dashboard stores reusable, validated YAML scenarios on the Controller. Libra
 ## Use the library in the Dashboard
 
 1. Open **Run experiment**. The **Saved scenarios** list is loaded from the current Controller.
-2. Enter a descriptive **Saved scenario name** and edit the YAML.
+2. Choose **+ New**, enter a descriptive **Saved scenario name**, and edit the YAML.
 3. Choose **Save scenario**. The saved item becomes the selected record.
-4. Choose **Load** on a list item to replace the name and YAML in the editor.
+4. Click a saved scenario’s name (**Load →**) to replace the name and YAML in the editor. The selected item is highlighted with **Editing**.
 5. Edit either the name or YAML and choose **Save changes** to update the selected record. Choose **Save as new** to keep the original and create another record.
-6. Choose **Delete**, then **Confirm delete**, to remove a record. **Refresh** reloads the list from the Controller.
+6. Choose the trash icon, then **Confirm delete**, to remove a record; **Cancel** keeps it. The refresh icon reloads the list from the Controller.
+
+On desktop, the library and editor appear side by side. On mobile, switch between **Saved scenarios** and **Editor**; loading an item opens the editor without automatically opening the keyboard. The run controls remain visible below either view. Search by name or ID to filter the library while preserving the current editor contents and most-recent-first order. The summary shows how many items match; clear the search to restore the full list.
 
 **New** resets the editor to the built-in example and clears the selected record. Loading another item or starting a new one replaces unsaved editor changes without a recovery copy. The **Run** button always executes the YAML currently in the editor and can run it 1–100 times whether it has been saved or not.
 
