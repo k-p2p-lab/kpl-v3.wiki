@@ -6,15 +6,19 @@
 
 Choose **Saved results → Images** to submit background analysis. The server reads logs, calculates graph and propagation metrics, fits distributions, and saves the result. The browser renders white-background, 1,600px PNGs. **Graph images** starts with a collapsed list of chart titles; expand a title to see its image and **PNG ↓ / CSV ↓** links. **Download analysis JSON** downloads the full server artifact.
 
-**Graph protocol** selects **GossipSub** (the default), **Kad**, or **Transport** for the graph metric images, keeping one title per metric. Each protocol has a separate image; switching within the same dialog preserves expanded titles. Common latency, propagation and bandwidth charts remain unchanged. **Download all PNG + CSV (ZIP)** includes all three protocols' separate PNGs, CSVs and chart definitions, regardless of the selected protocol or collapsed titles.
+**Metrics** separates **Common** (the default), **GossipSub**, **Kademlia**, and **Transport**. Common contains **Node Count**, reporting peers, peer lifecycle and total/per-stream traffic. Node Count compares each protocol's fresh participating-node count on one chart; protocol activation and overlay-report requirements can make the values differ, so they are not combined into one total. GossipSub contains delivery, propagation, score, control and mesh metrics; Kademlia and Transport contain their respective graph metrics.
+
+Within the selected category, **Search Metrics** matches names, keywords and metric IDs without case sensitivity. **Metric Type** filters groups such as Nodes & Peers, Topology, Delivery & Propagation, Control Traffic, Peer Scores and Bandwidth. **Sort Within Groups** offers the default order, A–Z and Z–A; the displayed count reflects the active filters. **Clear Filters** resets search and type. Expanded metrics remain open when returning after search, sorting or category changes, and these operations reuse prepared images. Metric titles use consistent title case while preserving names and units such as GossipSub, PageRank, FRT and ms.
+
+**Download all PNG + CSV (ZIP)** includes every category, even when search, type filters or collapsed titles hide metrics. Individual and batch result views use the same organization. Batch summary tables separate Common and GossipSub; their saved `research.node_count` statistic is explicitly labeled **GossipSub Node Count** because it retains that protocol's original population.
 
 Accepted server jobs continue after closing the window/browser. At most 32 queued/running jobs are admitted, with one computation at a time. Completed artifacts survive Controller restart; interrupted jobs require Retry. Reopening a completed analysis reuses it. **Analyze latest snapshot** captures later logs. An outdated analysis version is regenerated on opening. Regeneration cannot recreate missing source evidence. Starting, retrying and refreshing jobs reuse the dashboard login session. PNG conversion and cross-run calculations happen in the browser while the view is open.
 
 ## Available images
 
 - Existing v3 latency CDF/histogram, message activity, scores and peer lifecycle.
-- Separate GossipSub, Kad and Transport graph metric images: node counts, degree, non-leaf denominator degree, diameter, shortest paths, clustering, five centralities, assortativity, modularity and connected-pair fraction.
-- All-group GossipSub degree PDF/CDF and weighted Student-t fit; these retain their GossipSub input when Graph protocol changes.
+- Separate GossipSub, Kademlia and Transport graph metric images: degree, non-leaf denominator degree, diameter, shortest paths, clustering, five centralities, assortativity, modularity and connected-pair fraction.
+- All-group GossipSub degree PDF/CDF and weighted Student-t fit; these belong to the GossipSub category.
 - Propagation/duplicate cumulative curves, linear/log time, combined panels, hop distributions, per-message FRT/reachability/DRC and estimated eager/lazy and unclassified paths.
 - Control RPCs, entries, message-ID references, mesh transitions and reciprocal logical edges.
 - Total and per-protocol sent/received stream throughput and cumulative bytes. These measure libp2p stream use, not link capacity, IP/TCP framing, retransmissions or management traffic.
