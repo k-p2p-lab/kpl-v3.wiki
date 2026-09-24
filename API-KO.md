@@ -170,7 +170,7 @@ ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 
 | 상태 필드 | 의미 |
 |---|---|
 | `id`, `runId` | 분석 시도 ID와 원본 실행 ID. 재시도·갱신으로 새 시도가 생길 수 있음 |
-| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `3`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
+| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `4`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
 | `phase`, `processedBytes`, `totalBytes`, `progress` | 현재 단계와 로그 읽기 바이트 진행률(0–100). 읽기 100% 뒤에도 그래프·전파 계산과 저장이 남으므로 `state: completed`를 확인 |
 | `createdAt`, `startedAt`, `updatedAt`, `finishedAt` | 작업 시각. 아직 도달하지 않은 단계의 시각에는 의미가 없음 |
 | `snapshotAt` | POST 접수 시점이 아니라 worker가 분석 슬롯을 얻은 뒤 잡은 원본 경계 |
@@ -182,6 +182,8 @@ ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 
 
 완료 후 `GET` 또는 `HEAD` `/api/v1/analysis-jobs/{id}/result?jobId={jobId}`는 전체 JSON, `/summary?jobId={jobId}`는 비교용 자료를 반환합니다. `jobId`를 지정하면 다른 분석 시도를 내려받지 않도록 확인하며 생략하면 현재 완료 시도를 선택합니다. 미완료·시도 불일치는 `409`, 실행 부재는 `404`, 잘못되거나 읽을 수 없는 저장 자료는 보통 `422`입니다. 경량 응답은 `observations`, `timeline`, `bandwidthTimeline`, `research.messages`를 빈 배열로 두고 `messageCount`·지표·집계·분포·적합 결과를 유지합니다. 개별 메시지 경로나 원본 시계열 용도로 사용할 수 없습니다. 두 응답 모두 `analysisId`, `analysisVersion`, 원본 경계 `asOf`를 포함합니다.
 
+`research.receiverGroups`는 수신 피어 그룹(`group`; 빈 문자열은 정보 누락·충돌), 수신 대상 수, 메시지 수, 요약 통계, 경량 `overview`, 전파·중복·홉·eager/lazy 곡선과 기본 `latencyCDF`/`latencyHistogram`을 제공합니다. 지연 분포는 기본 지표 정의를, 나머지 그룹 곡선은 연구 지표 정의를 유지합니다. 그룹 자료는 배치 경량화 후에도 보존됩니다. 새 TraceEvent에는 선택 필드 `group`이 포함되며, 과거 분석은 화면용 다운샘플링 전에 전체 저장 그래프에서 그룹을 복원합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#수신-그룹별-집계)을 참고하십시오.
+
 `GET /api/v1/experiments/{id}/analysis`는 2분 요청 제한의 동기 호환 경로입니다. 보존되는 백그라운드 작업을 만들지 않고 응답을 계산합니다. 긴 분석과 나중 다운로드에는 job API를 사용하십시오. 연구 정의는 [지표 가이드](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#저장-결과-연구-지표), 보존 파일은 [모니터링](https://github.com/k-p2p-lab/v3/wiki/Results-KO#분석-파일과-이미지-보존), 브라우저 조작은 [시각화](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO)에서 관리합니다.
 
 ## 반복 실험 통합 분석
@@ -190,7 +192,7 @@ ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 
 
 상태의 배치 식별자는 `batchId`이며 `runId`는 비어 있습니다. 선택한 `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, 구성원 서명 `membership`도 제공합니다. `progress`는 run별 동일 가중 진행률이고 바이트 필드는 현재 처리 중인 run에 해당합니다. `snapshotAt`은 가장 최근에 캡처한 run의 경계이며 결과의 각 `runs[].asOf`로 개별 경계를 확인합니다. 구성원·완료 상태 변경 시 상태 조회는 기존 완료 캐시를 `idle`로 표시하고 새 POST가 재계산합니다. 로그 내용만 변경되면 `?refresh=1`을 사용합니다. 계산·저장 중 배치 구성원이 바뀌면 이전 구성으로 완료 결과를 게시하지 않고 작업을 실패 처리합니다. 현재 구성원으로 다시 분석하려면 재시도하십시오.
 
-결과는 `version: 1`, `analysisVersion: 3`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)을 참고하십시오.
+결과는 `version: 1`, `analysisVersion: 4`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)을 참고하십시오.
 
 완료 파일은 `<data-dir>/batch-analyses/{batchId}/job.json`, `result.json`에 저장됩니다. 창 종료와 서버 재시작 후 재사용할 수 있습니다. 명시적인 `jobId` 다운로드는 해당 완료 스냅샷에 고정되며 다른 시도로 교체됐으면 `409`입니다. 개별 원본 삭제는 기존 통합 스냅샷 파일을 지우지 않습니다. 변경된 구성으로 다시 분석하면 현재 파일을 교체하므로 이전 결과가 필요하면 먼저 다운로드하십시오.
 

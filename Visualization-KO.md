@@ -10,6 +10,8 @@
 
 선택한 분류 안에서 **Search Metrics**로 이름·키워드·지표 ID를 대소문자 구분 없이 검색합니다. **Metric Type**은 Nodes & Peers, Topology, Delivery & Propagation, Control Traffic, Peer Scores, Bandwidth 등의 종류별 그룹을 필터링합니다. **Sort Within Groups**는 기본 순서, A–Z, Z–A를 지원하며 현재 조건에 맞는 지표 수를 표시합니다. **Clear Filters**는 검색과 종류 조건을 초기화합니다. 검색·정렬·분류를 바꿨다가 돌아와도 펼친 차트를 유지하며 준비된 이미지를 재사용합니다. 지표 제목은 단어 첫 글자의 대문자 표기를 통일하고 GossipSub·PageRank·FRT·ms 등 고유 표기와 단위를 유지합니다.
 
+Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/도달률/DRC·eager/lazy 추정을 All Peers와 수신 피어 그룹별로 함께 봅니다. 배치 평균과 PNG·CSV에도 같은 그룹 구분을 유지하며 과거 그룹 정보가 없으면 Unknown Group으로 표시합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/v3/wiki/Experiment-Metrics-KO#수신-그룹별-집계)을 참고하십시오.
+
 **Download all PNG + CSV (ZIP)**에는 검색·종류 필터·펼침 상태와 관계없이 모든 분류를 포함합니다. 개별 결과와 배치 결과에 같은 구성을 적용합니다. 배치 요약 표도 Common과 GossipSub를 구분하며, 저장된 `research.node_count` 통계는 기존 GossipSub 모집단을 유지하므로 **GossipSub Node Count**로 명시합니다.
 
 창이나 브라우저를 닫아도 접수한 서버 분석은 계속됩니다. 같은 실행의 중복 요청은 기존 작업을 재사용하며, 최대 32개의 대기·실행 작업을 접수하며 한 번에 하나씩 계산합니다. 읽기 100% 이후에도 그래프 계산과 저장이 남을 수 있습니다. 완료 데이터는 Controller 재시작 후에도 보존됩니다. 진행 중 재시작한 작업은 `interrupted`가 되며 **Retry**로 다시 시작합니다. 네트워크 요청만 실패한 경우 Retry는 기존 작업에 연결합니다. PNG 변환과 비교 수식 계산은 창을 열었을 때 브라우저에서 수행합니다.
