@@ -36,6 +36,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` | `/api/v1/result-storage` | 로컬 여유 공간·시작 기준과 캐시된 NAS 보관 상태. 요청 중 NAS를 조회하지 않음 |
 | `GET` | `/api/v1/results` | 이전 Controller 실행에서 저장한 실험을 포함하는 결과 목록 |
 | `GET` / `PUT` | `/api/v1/results/{id}/note` | 실행별 공유 메모 조회·저장. revision으로 동시 수정 충돌 감지 |
+| `GET` / `PUT` | `/api/v1/result-batches/{batchId}/note` | 개별 Run 메모와 독립적인 그룹 메모 조회·저장. revision으로 동시 수정 충돌 감지 |
 | `DELETE` | `/api/v1/results/{id}` | 비활성 저장 결과 삭제. 진행 중 배치·다운로드 보호 |
 | `DELETE` | `/api/v1/result-batches/{batchId}` | 그룹의 모든 저장 run과 평균 분석 삭제. 전체 구성원의 활성 상태·다운로드를 먼저 검사 |
 | `POST` | `/api/v1/result-batches/{batchId}/resume` | 실패 또는 시작 후 interrupted 회차를 제외하고 미시작 회차만 재개. 배치·회차 ID 유지. 첫 queued run과 `202`, 진행 중·재개 불가 시 `409`, 없는 배치면 `404`. 로그인 세션과 `X-KPL-Request: dashboard` 필요. |
@@ -175,7 +176,11 @@ ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 
 
 본문은 디코딩된 UTF-8 기준 최대 16,384바이트입니다. 공백만 입력하면 메모를 비우고, 그 외에는 공백과 줄바꿈을 보존합니다. 필수 필드 누락/null, 알 수 없는 필드, 후행 JSON과 본문 용량 초과는 `400`입니다. JSON 이스케이프와 메타데이터를 고려해 요청 전체는 `6 * 16,384 + 4,096`바이트까지 허용하며 초과 시 `413`입니다. 잘못되거나 없거나 삭제된 run ID는 `404`입니다. 저장소 오류는 `500`이며 읽을 수 없는 기존 메모를 임의로 교체하지 않습니다. 내용이 같으면 revision과 저장 시각을 유지합니다.
 
-Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-run/<run-id>/note.json`을 원자적으로 교체하고 `runs/<run-id>/note.json`에 비동기 반영합니다. 비운 메모도 revision을 유지하여 오래된 편집으로 내용이 복원되지 않게 합니다. 기존 결과를 마이그레이션할 필요가 없고 실험 메타데이터나 분석 캐시를 다시 쓰지 않습니다. 실행·다운로드 도중에도 수정할 수 있으며 이미 캡처한 ZIP은 당시 메모 버전을 유지합니다. `GET /api/v1/results`는 비어 있지 않은 메모에 선택적 `note: {preview, updatedAt}`를 추가합니다. 미리보기는 공백을 정리하고 Unicode 코드 포인트 160개와 말줄임표로 제한하므로 전체 본문은 개별 메모 API로 조회하십시오. 대시보드 SSE에는 메모가 들어가지 않습니다.
+Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-run/<run-id>/note.json`을 원자적으로 교체합니다. 보관 작업자는 이 잠금 밖에서 `runs/<run-id>/note.json`에 비동기 반영합니다. 비운 메모도 revision을 유지하여 오래된 편집으로 내용이 복원되지 않게 합니다. 기존 결과를 마이그레이션할 필요가 없고 실험 메타데이터나 분석 캐시를 다시 쓰지 않습니다. 실행·다운로드 도중에도 수정할 수 있으며 이미 캡처한 ZIP은 당시 메모 버전을 유지합니다. `GET /api/v1/results`는 비어 있지 않은 메모에 선택적 `note: {preview, updatedAt}`를 추가합니다. 미리보기는 공백을 정리하고 Unicode 코드 포인트 160개와 말줄임표로 제한하므로 전체 본문은 개별 메모 API로 조회하십시오. 대시보드 SSE에는 메모가 들어가지 않습니다.
+
+`GET` / `PUT /api/v1/result-batches/{batchId}/note`는 같은 크기 제한·revision·상태 코드·로그인/CSRF 규칙을 적용하며 `{batchId, text, revision, updatedAt?}`를 반환합니다. 저장된 구성원이나 기존 그룹 메타데이터 디렉터리가 있어야 합니다. Group 메모는 로컬 `result-groups/<batchId>/note.json`에 저장하여 재시도·개별 Run 삭제·분석 갱신으로 덮어쓰지 않습니다. 그룹 전체 삭제는 모든 구성원 삭제가 성공한 뒤 메모를 제거하며, 구성원이 모두 삭제된 메모도 그룹 삭제 API로 정리할 수 있습니다. 오래된 편집창에서 저장해도 삭제된 그룹을 재생성하지 않습니다.
+
+목록 응답은 같은 내용을 반복하지 않도록 그룹 구성원 중 최대 하나에 `groupNote: {preview, updatedAt}`를 포함합니다. 클라이언트는 `batchId`로 묶은 뒤 표시해야 합니다. 전체 Group 메모는 편집 시에만 조회하고 SSE와 개별 Run ZIP에 포함하지 않습니다. NAS Run 보관소에는 반영하지 않으므로 `result-groups/`를 로컬 Controller 데이터와 함께 백업하십시오.
 
 ## 백그라운드 분석
 

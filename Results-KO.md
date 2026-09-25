@@ -20,6 +20,8 @@
 
 반복 실험의 이전 시도를 포함해 run ID마다 별도 메모를 보관합니다. 실험 재시도는 새 run ID를 만들므로 이전 시도의 메모를 복사하거나 덮어쓰지 않습니다. 메모는 `current-run/<run-id>/note.json`에 따로 저장하고 NAS 보관본에 반영하여 Controller 재시작과 실험 종료 처리 이후에도 유지합니다. 한 번 저장한 메모 파일은 결과 ZIP에 포함하고, 비운 경우에도 오래된 편집의 덮어쓰기를 막는 빈 기록을 남깁니다. 결과 삭제 시 메모도 삭제되며 백업에는 로컬 반영 대기 메모와 NAS 보관본을 함께 포함해야 합니다.
 
+그룹 헤더의 **Add group note** 또는 **Edit group note**로 반복 배치 전체의 메모를 편집합니다. 그룹을 펼치지 않아도 사용할 수 있으며 편집기와 충돌 보호는 개별 메모와 같습니다. Group 메모와 Run 메모는 서로 독립적이고, 재시도나 개별 Run 삭제 이후에도 같은 배치 ID에 연결해 보존합니다. **Delete group**은 모든 구성원 삭제가 성공한 뒤 그룹 메모도 제거합니다. 그룹 메모는 로컬 `result-groups/<batch-id>/note.json`에 보관하므로 Controller 백업에 이 디렉터리를 포함하십시오. NAS가 끊겨도 편집할 수 있으며 개별 Run ZIP에는 포함하지 않습니다.
+
 다른 창에서 메모를 바꾸면 저장 충돌을 알리고 작성 중인 내용을 유지합니다. **Review latest note**로 최신 저장본을 초안과 함께 확인한 뒤 필요에 따라 편집하고 다시 저장하여 교체할 수 있습니다. 저장 오류가 발생해도 초안을 유지합니다. 목록에는 길이를 제한한 미리보기만 전달하며 전체 메모는 편집창을 열 때 조회합니다. 대시보드 SSE에는 메모를 추가하지 않습니다. 자세한 규약은 [메모 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#결과-메모)를 참고하십시오.
 
 ## 실험 결과 다운로드
@@ -78,13 +80,13 @@ curl --fail -b "${KPL_COOKIE_JAR:?Log in first}" --output run-results.zip \
 
 완료 분석은 데이터 볼륨에 보존되어 Controller 재시작 후에도 사용할 수 있습니다. 새 시도는 현재 캐시를 대체하므로 이전 분석 경계를 보존하려면 먼저 다운로드하십시오. 접수한 서버 계산은 브라우저를 닫아도 계속되고 이미지 변환·비교 계산은 화면을 다시 열거나 구성하여 수행합니다. 브라우저 다운로드는 서버가 미리 만든 이미지 보관소가 아닙니다. 실패·중단·취소 작업은 [백그라운드 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#백그라운드-분석)에 따라 재시도합니다. 삭제 가능한 저장 실행을 지우면 분석 파일도 원본과 함께 제거됩니다.
 
-반복 실험의 **Analyze batch mean** 작업은 `<data-dir>/batch-analyses/{batchId}/job.json`과 `result.json`에 별도로 보존합니다. 결과에는 run별 동일 가중 평균·표본 SD·유효 수와 평균 개요 재현용 경량 입력이 들어갑니다. 개별 원본을 삭제해도 기존 통합 스냅샷 파일은 남으며, 구성원이 바뀐 뒤 재분석하면 현재 통합 파일을 교체합니다. **Download analysis JSON** 또는 평균 PNG/CSV ZIP을 내려받고, 서버 백업에는 `current-run`, `runs`, `batch-analyses`를 함께 포함하십시오. 통합 작업의 실패·제외 기준과 표본 수 해석은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)에 정리되어 있습니다.
+반복 실험의 **Analyze batch mean** 작업은 `<data-dir>/batch-analyses/{batchId}/job.json`과 `result.json`에 별도로 보존합니다. 결과에는 run별 동일 가중 평균·표본 SD·유효 수와 평균 개요 재현용 경량 입력이 들어갑니다. 개별 원본을 삭제해도 기존 통합 스냅샷 파일은 남으며, 구성원이 바뀐 뒤 재분석하면 현재 통합 파일을 교체합니다. **Download analysis JSON** 또는 평균 PNG/CSV ZIP을 내려받고, 서버 백업에는 `current-run`, `runs`, `batch-analyses`, `result-groups`를 함께 포함하십시오. 통합 작업의 실패·제외 기준과 표본 수 해석은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)에 정리되어 있습니다.
 
 ## 로컬 기록과 NAS 보관
 
 Controller는 `runs/`를 느릴 수 있는 외부 저장소로 취급합니다. 새 실험의 시나리오·상태·telemetry·관측·메모는 **로컬 `<data-dir>/current-run/<run-id>/`**에 기록합니다. NAS에는 `runs/`만 마운트하고 데이터 디렉터리 자체와 `current-run/`은 로컬 영구 저장소에 두십시오. 기존 NAS 결과는 시작 시와 약 1분 간격으로 백그라운드에서 발견하며 큰 로그를 로컬로 다시 복사하지 않습니다. 최초 발견에는 시간이 걸릴 수 있고 화면의 저장소 상태에서 검색 중 여부를 구분합니다.
 
-하나의 보관 작업자가 결과를 `runs/`에 복사하고 동기화·SHA-256 검증·보관 manifest 게시를 마친 뒤 복사된 로컬 로그와 큰 개별 분석 파일을 제거합니다. 최초 보관은 숨김 `.incoming-<run-id>` 디렉터리에서 준비한 후 확정합니다. `current-run/`에는 시나리오, 실험 메타데이터, 메모, 분석 작업 상태와 `.kpl-archive.json`으로 이루어진 작은 인덱스를 남깁니다. 이 메타데이터를 유지하여 NAS 응답과 관계없이 목록·메모·삭제·복구 판단을 처리합니다. 메모는 즉시 로컬에 저장하고 나중에 NAS에 반영합니다.
+하나의 보관 작업자가 결과를 `runs/`에 복사하고 동기화·SHA-256 검증·보관 manifest 게시를 마친 뒤 복사된 로컬 로그와 큰 개별 분석 파일을 제거합니다. 최초 보관은 숨김 `.incoming-<run-id>` 디렉터리에서 준비한 후 확정합니다. `current-run/`에는 시나리오, 실험 메타데이터, 메모, 분석 작업 상태와 `.kpl-archive.json`으로 이루어진 작은 인덱스를 남깁니다. 이 메타데이터를 유지하여 NAS 응답과 관계없이 목록·메모·삭제·복구 판단을 처리합니다. Run 메모는 즉시 로컬에 저장하고 나중에 NAS에 반영합니다. Group 메모는 별도의 로컬 `result-groups/` 디렉터리에 유지합니다.
 
 활성·대기 실행, 살아 있는 Peer가 확인되는 실행과 분석 작업 진행 중인 결과는 로컬에 둡니다. 열려 있는 로그의 마지막 기록 후 5초를 기다리고, 실험이 실행 중이면 64 KiB 청크 사이에서 복사와 검증을 대기합니다. 백그라운드 복사·검증은 8 MiB/s로 제한합니다. 이미 발행한 파일시스템 작업은 취소되지 않을 수 있고 명시적 다운로드·분석도 NAS 통신을 발생시키므로 NAS와 실험이 같은 NIC를 사용할 때 물리적인 네트워크 격리를 보장하지는 않습니다.
 
@@ -109,6 +111,7 @@ Swarm에서 `KPL_STACK_NAME=kpl`이면 control 노드의 `kpl_controller-data` v
 | `.archive-store-id` | 로컬 보관 대상 식별자. 짝인 `runs/.kpl-store-id`와 함께 보존 |
 | `.archived-deletions/` | 완료된 NAS 삭제 작업 기록 |
 | `scenarios/` | 재사용 시나리오 라이브러리 |
+| `result-groups/` | 개별 시도·분석과 독립적인 로컬 Group 메모 |
 | `batch-analyses/` | 저장된 반복 평균 |
 | `agent-capacities.json` | Agent ID별 용량 예외 |
 | `.deleted-results/` | 늦은 telemetry가 삭제 결과를 재생성하지 못하게 하는 표식 |
