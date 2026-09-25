@@ -14,6 +14,14 @@
 
 **Saved results**의 반복 실행 그룹 내부는 queued 및 재시도 항목을 포함해 **Run n of M**의 숫자 순서(1, 2, …, 10)로 정렬합니다. queued 항목이 실행을 시작해도 순서를 유지합니다. 이전 시도는 별도 표에 남으며, 유효한 회차 번호가 없는 항목은 마지막에 표시합니다. 배치 그룹 자체는 기존 결과 목록 위치를 유지합니다.
 
+## 실험 결과별 메모
+
+**Saved results**에서 실행 이름 옆의 **Add note** 또는 **Edit note**로 메모를 작성·수정합니다. 행에는 짧은 미리보기를 표시하고 편집창에서는 전체 일반 텍스트와 마지막 저장 시각을 확인할 수 있습니다. 메모는 로그인한 사용자에게 공유되며 대기·실행·종료 상태 모두에서 작성할 수 있습니다. 최대 **UTF-8 16 KiB**를 지원합니다. **Save note**로 저장하고, 비운 뒤 저장하면 메모를 지웁니다. **Cancel**은 작성 중인 변경을 버립니다.
+
+반복 실험의 이전 시도를 포함해 run ID마다 별도 메모를 보관합니다. 실험 재시도는 새 run ID를 만들므로 이전 시도의 메모를 복사하거나 덮어쓰지 않습니다. 메모는 `runs/<run-id>/note.json`에 따로 저장하여 Controller 재시작과 실험 종료 처리 이후에도 유지합니다. 한 번 저장한 메모 파일은 결과 ZIP에 포함하고, 비운 경우에도 오래된 편집의 덮어쓰기를 막는 빈 기록을 남깁니다. 결과 삭제 시 메모도 삭제되며 `runs/` 백업에 함께 보존됩니다.
+
+다른 창에서 메모를 바꾸면 저장 충돌을 알리고 작성 중인 내용을 유지합니다. **Review latest note**로 최신 저장본을 초안과 함께 확인한 뒤 필요에 따라 편집하고 다시 저장하여 교체할 수 있습니다. 저장 오류가 발생해도 초안을 유지합니다. 목록에는 길이를 제한한 미리보기만 전달하며 전체 메모는 편집창을 열 때 조회합니다. 대시보드 SSE에는 메모를 추가하지 않습니다. 자세한 규약은 [메모 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#결과-메모)를 참고하십시오.
+
 ## 실험 결과 다운로드
 
 대시보드의 실험 항목이나 **Saved results**에서 **Download results**를 선택합니다. 반복 run은 [시리즈 헤더](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)를 펼쳐 각 run의 다운로드·분석·삭제를 사용합니다. 저장 목록은 Controller의 데이터 디렉터리를 읽으므로 Controller 재시작 후에도 결과에 접근할 수 있습니다. 백업 파일을 복원한 뒤에는 **Refresh**로 목록을 갱신합니다. 실행 중 실험에는 **Download snapshot**이 표시됩니다. 용량은 마지막 목록 조회 시점의 압축 전 원본 파일 합계인 **Source**로 바로 표시합니다. 실행·대기 중 결과도 **Live source**로 표시하며 새로고침하면 갱신됩니다. ZIP 다운로드 크기와는 다를 수 있습니다.
@@ -26,6 +34,7 @@ ZIP에는 다음 파일이 들어 있습니다.
 | `experiment.json` | 저장된 실험 메타데이터·상태·seed·job 카운터 원문 |
 | `events.jsonl` | 내보내기 기준 시점까지 저장된 전체 이벤트. 한 줄에 JSON 하나이며, 기록된 이벤트가 없으면 빈 파일 |
 | `observations.jsonl` | 실행 중 약 5초마다 저장한 그룹 상태·차수·clustering·점수와 이용 가능한 프로토콜별 노드·간선 표본. 과거 결과에는 파일이나 간선이 없을 수 있음 |
+| `note.json` | 선택적 결과 메모, run ID, revision과 마지막 저장 시각. 동일한 내보내기 경계의 파일을 포함 |
 | `metrics.json` | 동일 이벤트 로그 경계에서 재계산한 세션 기간 도달률 범위, 발행 시점 대상 결과, coverage, pending/unknown, 첫 원격 지연, 관측 중복, control 내역과 수집된 대역폭 누적량·품질. 과거 정의는 legacy 유지 |
 | `export.json` | 내보내기 시각, 실험 상태, active/partial 여부와 원본 파일의 캡처된 크기 |
 
@@ -47,7 +56,7 @@ curl --fail -b "${KPL_COOKIE_JAR:?Log in first}" --output run-results.zip \
 
 ## 저장 결과 삭제
 
-**Saved results → Delete**는 확인 후 선택한 run의 시나리오·메타데이터·이벤트와 실시간 지표 인덱스를 영구 삭제합니다. 실행·대기 중 실험, 활성 배치 구성원, 다운로드 중 결과는 보호합니다. API는 로그인 세션을 사용하는 `DELETE /api/v1/results/{id}`입니다. Peer를 종료하지 않으며 기존 Prometheus/Grafana 시계열은 유지합니다. 삭제 표식은 지연 telemetry의 결과 재생성을 막으므로 백업·이전 때 Controller 데이터와 함께 보존하십시오. 상태 코드와 다운로드 header는 [REST API 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO)를 참고하십시오.
+**Saved results → Delete**는 확인 후 선택한 run의 시나리오·메타데이터·메모·이벤트와 실시간 지표 인덱스를 영구 삭제합니다. 실행·대기 중 실험, 활성 배치 구성원, 다운로드 중 결과는 보호합니다. API는 로그인 세션을 사용하는 `DELETE /api/v1/results/{id}`입니다. Peer를 종료하지 않으며 기존 Prometheus/Grafana 시계열은 유지합니다. 삭제 표식은 지연 telemetry의 결과 재생성을 막으므로 백업·이전 때 Controller 데이터와 함께 보존하십시오. 상태 코드와 다운로드 header는 [REST API 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO)를 참고하십시오.
 
 직접 요청한 ZIP 크기 조회(`HEAD`)와 목록 조회는 삭제를 막지 않습니다. 실제 ZIP 다운로드(`GET`)는 요청이 끝날 때까지 결과를 보호합니다. 삭제 요청은 브라우저에서 30초 제한 시간을 적용하며, 시간 초과 후에도 Controller에서 완료될 수 있으므로 목록을 갱신하거나 같은 결과의 삭제를 재시도할 수 있습니다. 후속 목록 갱신이 느려도 삭제창 버튼은 다시 사용할 수 있습니다.
 
@@ -79,7 +88,7 @@ Swarm에서 `KPL_STACK_NAME=kpl`이면 control 노드의 `kpl_controller-data` v
 
 | 내용 | 보존하는 항목 |
 | --- | --- |
-| `runs/` | 실행에 제출한 시나리오, 메타데이터, 로그, 관측과 개별 분석 |
+| `runs/` | 실행에 제출한 시나리오, 메타데이터, 로그, 관측, 메모와 개별 분석 |
 | `scenarios/` | 재사용 시나리오 라이브러리 |
 | `batch-analyses/` | 저장된 반복 평균 |
 | `agent-capacities.json` | Agent ID별 용량 예외 |

@@ -14,6 +14,14 @@ The displayed count is the number of visible saved runs. Filters stay selected w
 
 Within a repeated-run group in **Saved results**, rows are ordered by numeric **Run n of M** (1, 2, …, 10), including queued runs and retries. The order stays stable when a queued run starts; previous attempts remain in their separate table and entries without a valid iteration appear last. Batch groups keep their archive position.
 
+## Notes for individual results
+
+Choose **Add note** or **Edit note** beside a run's name in **Saved results**. A short preview appears in its row; the editor shows the complete plain-text note and its last saved time. Notes are shared by logged-in viewers, work for queued/running/finished results, and support up to **16 KiB of UTF-8 text**. Select **Save note** to persist changes, or leave the text empty and save to clear it. **Cancel** discards the current draft.
+
+Each run ID has its own note, including previous attempts in a repeated-run group. Retrying an experiment creates a new run ID and does not copy or overwrite the old attempt's note. Notes survive Controller restarts and are saved separately in `runs/<run-id>/note.json`, so experiment finalization cannot replace them. The result ZIP includes that file once a note has been saved; clearing keeps an empty record to protect against stale edits. Result deletion also deletes its note, and backups of `runs/` preserve notes.
+
+If another window changes the note, saving reports a conflict and keeps your draft. Choose **Review latest note** to display the current saved version alongside your draft, then edit and save again if you want to replace it. Storage errors also keep the draft open. Lists carry only a bounded preview; full notes load when the editor opens and are not added to the dashboard SSE stream. See the [note API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#result-notes).
+
 ## Download experiment results
 
 In the Dashboard, choose **Download results** on an experiment or in **Saved results**. For repeated runs, expand the [series header](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) to access each run's download, analysis and deletion controls. The saved list reads the Controller's data directory, so results remain accessible after a Controller restart. Use **Refresh** after restoring files from a backup. Running experiments offer **Download snapshot**. Sizes immediately show **Source**, the sum of uncompressed original files at the last list refresh. Running and queued results show **Live source**; refresh the list to update it. This value can differ from the downloaded ZIP size.
@@ -26,6 +34,7 @@ Each ZIP contains:
 | `experiment.json` | Original saved experiment metadata, state, seed, and job counters |
 | `events.jsonl` | All event records saved at the export boundary; one JSON object per line, or an empty file when no events have been recorded |
 | `observations.jsonl` | Group state/degree/clustering/scores and available protocol node/edge samples recorded about every five seconds during a run; older results can lack the file or edges |
+| `note.json` | Optional shared result note, run ID, revision, and last saved timestamp; captured at the same export boundary |
 | `metrics.json` | Session-window delivery bounds, starting-cohort results, coverage, pending/unknown counts, first remote latency, observed duplicates, control breakdown and recorded bandwidth totals/quality rebuilt from the same event-log prefix; historical definitions stay legacy |
 | `export.json` | Export time, run state, active/partial flags, and the captured source file sizes |
 
@@ -47,7 +56,7 @@ Exports contain collected telemetry, including subscription-session start/checkp
 
 ## Delete saved results
 
-**Saved results → Delete** permanently deletes the selected run's scenario, metadata, events, and live metric index after confirmation. Running/queued experiments, members of an active batch, and results being downloaded are protected. The deletion API is `DELETE /api/v1/results/{id}` with the login session. It does not stop Peers; previously scraped Prometheus/Grafana history remains. Deletion markers prevent late telemetry from recreating a deleted result; preserve them with Controller data in backups and migrations. See the [REST API guide](https://github.com/k-p2p-lab/kpl-v3/wiki/API) for status codes and download headers.
+**Saved results → Delete** permanently deletes the selected run's scenario, metadata, notes, events, and live metric index after confirmation. Running/queued experiments, members of an active batch, and results being downloaded are protected. The deletion API is `DELETE /api/v1/results/{id}` with the login session. It does not stop Peers; previously scraped Prometheus/Grafana history remains. Deletion markers prevent late telemetry from recreating a deleted result; preserve them with Controller data in backups and migrations. See the [REST API guide](https://github.com/k-p2p-lab/kpl-v3/wiki/API) for status codes and download headers.
 
 Explicit ZIP size requests (`HEAD`) and list inspections do not block deletion. Actual ZIP downloads (`GET`) protect their captured result until the request finishes. The delete request has a 30-second browser timeout; on timeout the Controller may still finish, so refresh or retry the same result. A slow follow-up list refresh does not keep the dialog controls disabled.
 
@@ -79,7 +88,7 @@ Preserve the entire Controller data directory, including hidden entries:
 
 | Content | What it preserves |
 | --- | --- |
-| `runs/` | Scenarios submitted to runs, metadata, logs, observations, and per-run analysis |
+| `runs/` | Scenarios submitted to runs, metadata, logs, observations, notes, and per-run analysis |
 | `scenarios/` | Reusable scenario library |
 | `batch-analyses/` | Saved repetition means |
 | `agent-capacities.json` | Per-Agent capacity overrides keyed by Agent ID |

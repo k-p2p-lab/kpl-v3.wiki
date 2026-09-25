@@ -34,6 +34,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `POST` | `/api/v1/scenarios/validate` | Validate raw YAML without saving or running; requires login |
 | `GET` / `PUT` / `DELETE` | `/api/v1/scenarios/{id}` | Load, update, or delete one saved scenario |
 | `GET` | `/api/v1/results` | Saved experiment results, including runs from previous Controller sessions |
+| `GET` / `PUT` | `/api/v1/results/{id}/note` | Load or save a shared per-run note with revision conflict detection |
 | `DELETE` | `/api/v1/results/{id}` | Delete an inactive saved result; active batches and downloads are protected |
 | `DELETE` | `/api/v1/result-batches/{batchId}` | Delete all saved runs in one group and its mean analysis; preflight all members for activity/downloads |
 | `POST` | `/api/v1/result-batches/{batchId}/resume` | Continue only never-started runs after a failed/interrupted attempt; preserves the batch and iteration IDs. Returns `202` with the first queued run, `409` if busy or ineligible, and `404` for an unknown batch. Uses the login session and `X-KPL-Request: dashboard`. |
@@ -44,7 +45,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `GET` / `HEAD` | `/api/v1/analysis-jobs/{id}/summary?jobId={jobId}` | Compact comparison artifact with aggregates, distributions and fits; omits per-message paths and source timelines |
 | `GET` / `POST` | `/api/v1/batch-analysis-jobs/{batchId}` | Inspect / submit equal-run batch analysis; `?refresh=1` regenerates from current logs |
 | `GET` / `HEAD` | `/api/v1/batch-analysis-jobs/{batchId}/result?jobId={jobId}` | Download persisted means and compact per-run overview inputs |
-| `GET` / `HEAD` | `/api/v1/experiments/{id}/download` | Download the scenario, metadata, events, optional observations and derived metrics as ZIP, or measure its size without a response body |
+| `GET` / `HEAD` | `/api/v1/experiments/{id}/download` | Download the scenario, metadata, events, optional observations/notes and derived metrics as ZIP, or measure its size without a response body |
 | `POST` | `/api/v1/experiments` | Run YAML once, or JSON `{scenario, repetitions}` for 1–100 sequential runs |
 | `POST` | `/api/v1/experiments/{id}/stop` | Cancel a running experiment, then perform bounded job shutdown and generation-fenced Peer cleanup |
 
@@ -145,7 +146,7 @@ Raw events, including typed bandwidth samples, are stored at `<data-dir>/runs/<r
 
 Use **Download results** in the Dashboard to export a run as ZIP. **Saved results** also lists files retained from previous Controller sessions; **Refresh** reloads that list. Running experiments offer **Download snapshot**, which contains the records saved when the download starts. These exports include the full saved event log, independently of the 300-event recent buffer. See [result downloads](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#download-experiment-results) for archive contents and collection limits.
 
-`GET /api/v1/results` exposes saved records. The list field `sourceBytes` sums the sizes of currently present regular source files: `scenario.yaml`, `experiment.json`, `events.jsonl`, and `observations.jsonl`. It uses file metadata without reading log contents, reconstructing metrics, or compressing data, so large results remain quick to size. Generated analysis caches/images, the export-time `metrics.json` and `export.json`, and filesystem allocation overhead are excluded. Unreadable experiment metadata can still have a source size. If the source files cannot be statted safely, the field is omitted and the UI shows **Source · —**.
+`GET /api/v1/results` exposes saved records. The list field `sourceBytes` sums the sizes of currently present regular source files: `scenario.yaml`, `experiment.json`, `events.jsonl`, `observations.jsonl`, and optional `note.json`. It uses file metadata without reading log contents, reconstructing metrics, or compressing data, so large results remain quick to size. Generated analysis caches/images, the export-time `metrics.json` and `export.json`, and filesystem allocation overhead are excluded. Unreadable experiment metadata can still have a source size. If the source files cannot be statted safely, the field is omitted and the UI shows **Source · —**.
 
 `DELETE /api/v1/results/{id}` returns `204` on deletion, `404` if the result is absent, and `409` while the run/batch is active or an actual `GET` download holds it. Explicit `HEAD` size calculations and list reads do not cause a download conflict.
 
@@ -158,6 +159,14 @@ When no publication is pending, an unchanged file/state version keeps the measur
 The first HEAD after Controller startup or a source/state change must read the captured files and rebuild metrics; pending results repeat that work after their short cache expires. HTTP request cancellation is checked while waiting for a measurement slot, reading source logs, and aggregating the reconstructed metrics; canceled requests stop without producing a server-error response. Large saved event logs can therefore take longer to measure. This work occurs only for explicitly requested HEADs and actual downloads; displaying source sizes does not require it.
 
 Reconstructing ZIP metrics uses memory proportional to distinct event IDs and message/receiver pairs; the raw file copy itself is streamed.
+
+## Result notes
+
+`GET /api/v1/results/{id}/note` returns `{runId, text, revision, updatedAt?}` with `Cache-Control: no-store`. A run with no note returns empty `text`, revision `"0"`, and no timestamp. Both reading and writing require a login session. `PUT` also requires `X-KPL-Request: dashboard` and JSON `{text, revision}` using the revision returned by the last read. On success it returns `200` with the saved record and a new opaque revision when the text changes. `updatedAt` is a UTC RFC 3339 timestamp. A stale revision returns `409`; fetch again and review the current text before resubmitting. Notes are shared, not private to a session.
+
+Text is limited to 16,384 decoded UTF-8 bytes. Whitespace-only text clears the note; otherwise whitespace and line breaks are preserved. Missing/null fields, unknown fields, trailing JSON and oversized decoded text return `400`. The JSON envelope permits `6 * 16,384 + 4,096` bytes to accommodate escaped text and metadata; larger requests return `413`. Invalid or absent run IDs, including deleted results, return `404`. Storage errors return `500` without silently replacing an unreadable note. An unchanged save keeps the revision and timestamp.
+
+The Controller atomically replaces `runs/<run-id>/note.json` under the same persistence lock as run deletion. A cleared note retains its revision to prevent stale edits from restoring removed text. Existing results need no migration, and no experiment metadata or analysis cache is rewritten. Notes can be edited during runs or downloads; an already captured ZIP retains its captured note version. `GET /api/v1/results` includes optional `note: {preview, updatedAt}` for nonempty notes, with whitespace collapsed and the preview limited to 160 Unicode code points plus an ellipsis. Fetch the note endpoint for the full text. Notes are absent from dashboard SSE.
 
 ## Background analysis
 

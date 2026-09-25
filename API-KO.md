@@ -34,6 +34,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `POST` | `/api/v1/scenarios/validate` | 원본 YAML을 저장·실행 없이 검증. 로그인 필요 |
 | `GET` / `PUT` / `DELETE` | `/api/v1/scenarios/{id}` | 저장 시나리오 하나를 불러오기, 갱신 또는 삭제 |
 | `GET` | `/api/v1/results` | 이전 Controller 실행에서 저장한 실험을 포함하는 결과 목록 |
+| `GET` / `PUT` | `/api/v1/results/{id}/note` | 실행별 공유 메모 조회·저장. revision으로 동시 수정 충돌 감지 |
 | `DELETE` | `/api/v1/results/{id}` | 비활성 저장 결과 삭제. 진행 중 배치·다운로드 보호 |
 | `DELETE` | `/api/v1/result-batches/{batchId}` | 그룹의 모든 저장 run과 평균 분석 삭제. 전체 구성원의 활성 상태·다운로드를 먼저 검사 |
 | `POST` | `/api/v1/result-batches/{batchId}/resume` | 실패 또는 시작 후 interrupted 회차를 제외하고 미시작 회차만 재개. 배치·회차 ID 유지. 첫 queued run과 `202`, 진행 중·재개 불가 시 `409`, 없는 배치면 `404`. 로그인 세션과 `X-KPL-Request: dashboard` 필요. |
@@ -145,7 +146,7 @@ typed 대역폭 표본을 포함한 원시 이벤트는 `<data-dir>/runs/<run-id
 
 대시보드의 **Download results**로 실험 결과를 ZIP으로 받을 수 있습니다. **Saved results**에는 이전 Controller 실행에서 보존된 결과도 표시되며, **Refresh**로 목록을 다시 읽습니다. 실행 중 실험의 **Download snapshot**은 다운로드 시작 시점까지 저장된 기록을 담습니다. 최근 300개 이벤트 버퍼와 별개로 저장된 전체 이벤트 로그를 내보냅니다. 파일 구성과 수집 한계는 [실험 결과 다운로드](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#실험-결과-다운로드)를 참고하십시오.
 
-`GET /api/v1/results`는 저장 기록을 반환합니다. 결과 목록의 `sourceBytes`는 `scenario.yaml`, `experiment.json`, `events.jsonl`, `observations.jsonl` 중 현재 존재하는 일반 파일의 크기를 합산한 바이트 수입니다. 로그 본문을 읽거나 분석·압축하지 않고 파일 통계만 조회하므로 큰 결과도 용량을 빠르게 표시합니다. 생성된 분석 캐시·이미지, 다운로드 시 생성하는 `metrics.json`·`export.json`, 파일시스템 할당 오버헤드는 제외합니다. 메타데이터가 손상되어도 원본 파일 크기를 조회할 수 있으면 용량을 표시합니다. 원본 파일 자체의 통계를 읽을 수 없으면 `sourceBytes`를 생략하고 화면에는 **Source · —**로 표시합니다.
+`GET /api/v1/results`는 저장 기록을 반환합니다. 결과 목록의 `sourceBytes`는 `scenario.yaml`, `experiment.json`, `events.jsonl`, `observations.jsonl`, 선택적 `note.json` 중 현재 존재하는 일반 파일의 크기를 합산한 바이트 수입니다. 로그 본문을 읽거나 분석·압축하지 않고 파일 통계만 조회하므로 큰 결과도 용량을 빠르게 표시합니다. 생성된 분석 캐시·이미지, 다운로드 시 생성하는 `metrics.json`·`export.json`, 파일시스템 할당 오버헤드는 제외합니다. 메타데이터가 손상되어도 원본 파일 크기를 조회할 수 있으면 용량을 표시합니다. 원본 파일 자체의 통계를 읽을 수 없으면 `sourceBytes`를 생략하고 화면에는 **Source · —**로 표시합니다.
 
 `DELETE /api/v1/results/{id}`는 삭제 성공 시 `204`, 결과가 없으면 `404`, 실행·배치가 활성 상태이거나 실제 `GET` 다운로드가 결과를 사용 중이면 `409`를 반환합니다. 직접 요청한 `HEAD` 크기 계산과 목록 조회는 다운로드 충돌로 처리하지 않습니다.
 
@@ -158,6 +159,14 @@ Pending publication이 없으면 파일과 상태가 같은 동안 측정한 바
 Controller 시작 후 첫 HEAD나 원본 파일·상태 변경 뒤에는 캡처한 파일을 읽고 지표를 다시 구성해야 하며, pending 결과는 짧은 cache가 만료된 뒤 이 작업을 반복합니다. 측정 slot 대기, 원본 로그 읽기와 재구성한 지표 집계 단계에서 HTTP 요청 취소를 확인하며, 취소된 요청은 server error 응답 없이 중단합니다. 저장한 이벤트 로그가 크면 측정 시간이 길어질 수 있습니다. 이 비용은 직접 요청한 HEAD나 실제 다운로드에만 발생하며, 화면의 원본 용량 표시에는 필요하지 않습니다.
 
 ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 ID·메시지/수신 쌍에 비례한 메모리가 필요합니다.
+
+## 결과 메모
+
+`GET /api/v1/results/{id}/note`는 `Cache-Control: no-store`와 `{runId, text, revision, updatedAt?}`를 반환합니다. 메모가 없으면 `text`는 빈 문자열, revision은 `"0"`이며 시각은 생략합니다. 조회·저장 모두 로그인 세션이 필요합니다. `PUT`은 `X-KPL-Request: dashboard`와 마지막 조회에서 받은 revision을 포함한 JSON `{text, revision}`을 요구합니다. 성공하면 `200`과 저장 레코드를 반환하며 내용이 바뀌면 새 불투명 revision을 발급합니다. `updatedAt`은 UTC RFC 3339 시각입니다. 오래된 revision은 `409`를 반환하므로 최신 내용을 조회·검토한 후 다시 제출하십시오. 메모는 세션별 비공개 데이터가 아닌 공유 기록입니다.
+
+본문은 디코딩된 UTF-8 기준 최대 16,384바이트입니다. 공백만 입력하면 메모를 비우고, 그 외에는 공백과 줄바꿈을 보존합니다. 필수 필드 누락/null, 알 수 없는 필드, 후행 JSON과 본문 용량 초과는 `400`입니다. JSON 이스케이프와 메타데이터를 고려해 요청 전체는 `6 * 16,384 + 4,096`바이트까지 허용하며 초과 시 `413`입니다. 잘못되거나 없거나 삭제된 run ID는 `404`입니다. 저장소 오류는 `500`이며 읽을 수 없는 기존 메모를 임의로 교체하지 않습니다. 내용이 같으면 revision과 저장 시각을 유지합니다.
+
+Controller는 결과 삭제와 동일한 저장 잠금 아래 `runs/<run-id>/note.json`을 원자적으로 교체합니다. 비운 메모도 revision을 유지하여 오래된 편집으로 내용이 복원되지 않게 합니다. 기존 결과를 마이그레이션할 필요가 없고 실험 메타데이터나 분석 캐시를 다시 쓰지 않습니다. 실행·다운로드 도중에도 수정할 수 있으며 이미 캡처한 ZIP은 당시 메모 버전을 유지합니다. `GET /api/v1/results`는 비어 있지 않은 메모에 선택적 `note: {preview, updatedAt}`를 추가합니다. 미리보기는 공백을 정리하고 Unicode 코드 포인트 160개와 말줄임표로 제한하므로 전체 본문은 개별 메모 API로 조회하십시오. 대시보드 SSE에는 메모가 들어가지 않습니다.
 
 ## 백그라운드 분석
 
