@@ -41,6 +41,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `DELETE` | `/api/v1/result-batches/{batchId}` | 그룹의 모든 저장 run과 평균 분석 삭제. 전체 구성원의 활성 상태·다운로드를 먼저 검사 |
 | `POST` | `/api/v1/result-batches/{batchId}/resume` | 실패 또는 시작 후 interrupted 회차를 제외하고 미시작 회차만 재개. 배치·회차 ID 유지. 첫 queued run과 `202`, 진행 중·재개 불가 시 `409`, 없는 배치면 `404`. 로그인 세션과 `X-KPL-Request: dashboard` 필요. |
 | `POST` | `/api/v1/result-batches/{batchId}/retry` | 이전 Peer를 정리한 뒤 저장된 미완료 회차를 첫 phase부터 재실행. 완료 회차·배치 ID·회차 번호·seed 유지, 새 run ID 사용. 실패·중단·취소, 단일 실험과 마지막 회차 실패 포함. 첫 queued run과 `202`, 진행 중·재개 불가 시 `409`, 없는 배치면 `404`. 로그인 세션과 `X-KPL-Request: dashboard` 필요. |
+| `POST` | `/api/v1/result-batches/{batchId}/append` | 완료 그룹에 `{additionalRuns, expectedRepetitions}`로 회차 추가. 첫 새 queued run과 `202` 반환 |
 | `GET` | `/api/v1/experiments/{id}/analysis` | 저장 이벤트·관측치를 분석한 그래프 데이터와 집계 JSON |
 | `GET` / `POST` | `/api/v1/analysis-jobs/{id}` | 백그라운드 분석 상태 조회 / 접수. 중복 요청 재사용, `?refresh=1`로 새 snapshot 분석 |
 | `GET` / `HEAD` | `/api/v1/analysis-jobs/{id}/result?jobId={jobId}` | 서버에 보관된 완료 분석 JSON 다운로드. 작업 미완료·다른 attempt는 `409` |
@@ -139,6 +140,14 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 ```
 
 시나리오 라이브러리 endpoint는 재사용할 편집기 입력을 실험 결과와 별도로 저장합니다. 목록에서는 YAML을 제외하고, 개별 GET·POST·PUT 응답에는 포함합니다. UI 사용 순서와 저장 위치는 [시나리오 라이브러리 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO), payload와 검증 제한은 [라이브러리 API](#시나리오-라이브러리)를 참고하십시오.
+
+### 완료 그룹 확장
+
+`POST /api/v1/result-batches/{batchId}/append`는 로그인 세션, `X-KPL-Request: dashboard`, JSON `{"additionalRuns":10,"expectedRepetitions":10}`을 요구합니다. 두 필드는 양의 정수이며 추가 후 총합은 100 이하여야 합니다. 성공하면 첫 새 대기 Run과 `202`를 반환합니다. 예시에서는 `iteration: 11`, `repetitions: 20`이며 기존 배치 ID와 완료 결과를 유지합니다. 실행은 Controller 수명에 연결하여 요청·브라우저 종료로 취소되지 않습니다.
+
+접수 잠금 아래 현재 그룹 총합이 `expectedRepetitions`와 일치해야 합니다. 동시·오래된 중복 요청은 다시 추가하지 않고 `409`를 반환합니다. 누락·미완료·불일치 회차, 서로 다른 저장 시나리오, 활성 배치·다운로드·분석도 `409`입니다. 잘못된 본문·수량은 `400`, 없는 그룹은 `404`, 로컬 공간 부족은 `507`, 저장 오류는 `500`입니다. 접수 여부가 불명확하면 그룹을 새로고침한 뒤 재요청하십시오. 확정된 추가는 현재 총합과 배치 구성 서명을 바꾸므로 다음 통합 분석은 기존·추가 완료 Run을 함께 집계합니다.
+
+로컬 그룹 기록이 원자적 확정 경계입니다. 준비 중인 추가분은 숨기고 복구 시 롤백하며, 확정된 대기 파일은 기존 재시도 절차로 재개할 수 있도록 보존합니다. 목록·새 분석은 과거 원본 메타데이터를 덮어쓰지 않고 현재 총합을 적용합니다. 두 결과 저장소와 `result-groups/<batchId>/batch.json`을 함께 백업해야 합니다.
 
 ## 저장 결과와 다운로드
 

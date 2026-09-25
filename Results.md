@@ -24,6 +24,8 @@ Choose **Add group note** or **Edit group note** in a group header to annotate t
 
 If another window changes the note, saving reports a conflict and keeps your draft. Choose **Review latest note** to display the current saved version alongside your draft, then edit and save again if you want to replace it. Storage errors also keep the draft open. Lists carry only a bounded preview; full notes load when the editor opens and are not added to the dashboard SSE stream. See the [note API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#result-notes).
 
+Completed groups expose **Add runs** to append more repetitions to the same group. For example, 10 completed + 10 additional runs becomes a 20-run group, and **Analyze batch mean** recomputes statistics over all 20 after completion. See [adding runs](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments#add-runs-to-a-completed-group) for eligibility, limits, and recovery.
+
 ## Download experiment results
 
 In the Dashboard, choose **Download results** on an experiment or in **Saved results**. For repeated runs, expand the [series header](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) to access each run's download, analysis and deletion controls. The saved list reads the Controller's data directory, so results remain accessible after a Controller restart. Use **Refresh** after restoring files from a backup. Running experiments offer **Download snapshot**. Sizes immediately show **Source**, the sum of uncompressed original files at the last list refresh. Running and queued results show **Live source**; refresh the list to update it. This value can differ from the downloaded ZIP size.
@@ -111,7 +113,7 @@ Preserve the entire Controller data directory, including hidden entries:
 | `.archive-store-id` | Local archive destination identity; retain the matching `runs/.kpl-store-id` |
 | `.archived-deletions/` | Completed archive deletion bookkeeping |
 | `scenarios/` | Reusable scenario library |
-| `result-groups/` | Local group notes, independent of run attempts and analysis files |
+| `result-groups/` | Local group notes and committed extension totals/reservation journals |
 | `batch-analyses/` | Saved repetition means |
 | `agent-capacities.json` | Per-Agent capacity overrides keyed by Agent ID |
 | `.deleted-results/` | Deletion markers that prevent late telemetry recreating removed runs |

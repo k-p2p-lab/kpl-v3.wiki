@@ -41,6 +41,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `DELETE` | `/api/v1/result-batches/{batchId}` | Delete all saved runs in one group and its mean analysis; preflight all members for activity/downloads |
 | `POST` | `/api/v1/result-batches/{batchId}/resume` | Continue only never-started runs after a failed/interrupted attempt; preserves the batch and iteration IDs. Returns `202` with the first queued run, `409` if busy or ineligible, and `404` for an unknown batch. Uses the login session and `X-KPL-Request: dashboard`. |
 | `POST` | `/api/v1/result-batches/{batchId}/retry` | Clean up previous Peers, then restart saved unfinished iterations from their first phase. Keeps completed iterations, batch ID, iteration numbers and seeds; uses fresh run IDs. Includes failed/interrupted/canceled runs, single runs and last-iteration failures. Returns `202` with the first queued run, `409` if busy/ineligible, `404` if absent. Uses the login session and `X-KPL-Request: dashboard`. |
+| `POST` | `/api/v1/result-batches/{batchId}/append` | Add runs to a completed group with `{additionalRuns, expectedRepetitions}`; returns `202` with the first new queued run |
 | `GET` | `/api/v1/experiments/{id}/analysis` | Chart distributions, timelines and metrics from saved events and observations |
 | `GET` / `POST` | `/api/v1/analysis-jobs/{id}` | Inspect / submit background analysis. Duplicate requests reuse work; `?refresh=1` requests a new snapshot |
 | `GET` / `HEAD` | `/api/v1/analysis-jobs/{id}/result?jobId={jobId}` | Download persisted analysis JSON. Unfinished or mismatched attempts return `409` |
@@ -140,6 +141,14 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 
 The scenario library endpoints store reusable editor inputs independently of experiment results. The list omits YAML, while individual GET, POST, and PUT responses include it. See the [scenario library guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library) for the UI workflow and storage location, and [scenario library API](#scenario-library) for payloads and validation limits.
 
+### Append to a completed group
+
+`POST /api/v1/result-batches/{batchId}/append` requires the login session, `X-KPL-Request: dashboard`, and JSON `{"additionalRuns":10,"expectedRepetitions":10}`. Both fields are positive integers; the resulting total may not exceed 100. A successful response is `202` with the first queued run (`iteration: 11`, `repetitions: 20` in this example). The original batch ID and completed results are retained. Admission uses the Controller lifetime, so closing the request/browser does not cancel execution.
+
+`expectedRepetitions` must match the complete current group under the admission lock. Concurrent/stale duplicates return `409` instead of appending again. Missing/unfinished/inconsistent iterations, different saved scenarios, active batches, downloads, or analysis also return `409`. Invalid bodies/counts return `400`, unknown groups `404`, insufficient local space `507`, and storage errors `500`. After an uncertain response, refresh the group before retrying. A committed extension changes the current total and invalidates the old batch membership signature; subsequent batch analysis captures old and new completed runs together.
+
+The local group record is the atomic commit boundary. Pending reservations are hidden and rolled back on recovery; committed queued files remain available for the existing retry workflow. Lists and fresh analysis project the current total without rewriting historical source metadata. Backups must include `result-groups/<batchId>/batch.json` alongside both result stores.
+
 ## Saved results and downloads
 
 The results API keeps newest-started-first ordering, with batch/iteration/ID tie breaks for equal start times such as queued runs.
@@ -211,7 +220,7 @@ After completion, `GET` or `HEAD` `/api/v1/analysis-jobs/{id}/result?jobId={jobI
 
 ## Repetition batch analysis
 
-`POST /api/v1/batch-analysis-jobs/{batchId}` analyzes completed runs from the exact submission batch. All batch members must finish execution/cleanup and at least two must be completed. Active batches return `409`; insufficient completed runs or inconsistent metadata return `422`; an unknown batch returns `404`. Authentication, duplicate admission, retry and restart behavior follow individual analysis. Individual and batch jobs share the 32-job admission bound; up to 100 repetitions are processed sequentially within one batch job.
+`POST /api/v1/batch-analysis-jobs/{batchId}` analyzes completed runs from the same batch, including appended runs. All batch members must finish execution/cleanup and at least two must be completed. Active batches return `409`; insufficient completed runs or inconsistent metadata return `422`; an unknown batch returns `404`. Authentication, duplicate admission, retry and restart behavior follow individual analysis. Individual and batch jobs share the 32-job admission bound; up to 100 repetitions are processed sequentially within one batch job.
 
 Status identifies the batch with `batchId` (`runId` is empty) and adds selected `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, and a `membership` signature. `progress` weights each run equally; byte fields describe the current run. `snapshotAt` is the most recently captured run boundary; `runs[].asOf` records each source boundary in the artifact. Membership/state changes make status GET expose the previous completed cache as `idle`, and a new POST recomputes it. Log-only changes require `?refresh=1`. If batch membership changes during calculation or saving, the job fails instead of publishing a completed result with the old selection; retry to capture the current members.
 

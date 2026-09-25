@@ -24,6 +24,8 @@
 
 다른 창에서 메모를 바꾸면 저장 충돌을 알리고 작성 중인 내용을 유지합니다. **Review latest note**로 최신 저장본을 초안과 함께 확인한 뒤 필요에 따라 편집하고 다시 저장하여 교체할 수 있습니다. 저장 오류가 발생해도 초안을 유지합니다. 목록에는 길이를 제한한 미리보기만 전달하며 전체 메모는 편집창을 열 때 조회합니다. 대시보드 SSE에는 메모를 추가하지 않습니다. 자세한 규약은 [메모 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#결과-메모)를 참고하십시오.
 
+완료 그룹의 **Add runs**로 같은 그룹에 반복 회차를 추가할 수 있습니다. 예를 들어 10회 완료 + 10회 추가는 20회 그룹이 되며, 완료 후 **Analyze batch mean**이 전체 20회를 다시 집계합니다. 허용 조건·한도·복구는 [완료 그룹 확장](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO#완료-그룹에-run-추가)을 참고하십시오.
+
 ## 실험 결과 다운로드
 
 대시보드의 실험 항목이나 **Saved results**에서 **Download results**를 선택합니다. 반복 run은 [시리즈 헤더](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)를 펼쳐 각 run의 다운로드·분석·삭제를 사용합니다. 저장 목록은 Controller의 데이터 디렉터리를 읽으므로 Controller 재시작 후에도 결과에 접근할 수 있습니다. 백업 파일을 복원한 뒤에는 **Refresh**로 목록을 갱신합니다. 실행 중 실험에는 **Download snapshot**이 표시됩니다. 용량은 마지막 목록 조회 시점의 압축 전 원본 파일 합계인 **Source**로 바로 표시합니다. 실행·대기 중 결과도 **Live source**로 표시하며 새로고침하면 갱신됩니다. ZIP 다운로드 크기와는 다를 수 있습니다.
@@ -111,7 +113,7 @@ Swarm에서 `KPL_STACK_NAME=kpl`이면 control 노드의 `kpl_controller-data` v
 | `.archive-store-id` | 로컬 보관 대상 식별자. 짝인 `runs/.kpl-store-id`와 함께 보존 |
 | `.archived-deletions/` | 완료된 NAS 삭제 작업 기록 |
 | `scenarios/` | 재사용 시나리오 라이브러리 |
-| `result-groups/` | 개별 시도·분석과 독립적인 로컬 Group 메모 |
+| `result-groups/` | 로컬 Group 메모와 확정된 확장 총합·추가 예약 기록 |
 | `batch-analyses/` | 저장된 반복 평균 |
 | `agent-capacities.json` | Agent ID별 용량 예외 |
 | `.deleted-results/` | 늦은 telemetry가 삭제 결과를 재생성하지 못하게 하는 표식 |

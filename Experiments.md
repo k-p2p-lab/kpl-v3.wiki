@@ -22,6 +22,16 @@ The scenario YAML is unchanged in every iteration. An explicit nonzero `seed` is
 
 For automation, see [run submission](https://github.com/k-p2p-lab/kpl-v3/wiki/API#submit-stop-and-observe-runs).
 
+## Add runs to a completed group
+
+In **Saved results**, choose **Add runs** on a completed group, enter **Additional runs**, review the new total, then select **Add and start**. A group with 10 completed runs plus 10 additions keeps its batch ID and starts **Run 11 of 20** through **Run 20 of 20**. The saved YAML and seed policy are reused; original results, individual notes and the group note remain available. A completed single run can also be expanded into a group. The total group limit remains **100 runs**.
+
+Every current iteration must be present and completed. Active execution/finalization, downloads, and run/batch analysis block admission; unfinished groups should use the existing retry/continuation controls first. The Controller cleans up previous Peers before the new sequence and applies the local free-space guard. Stop or failure cancels the new remainder; **Retry from run** retries unfinished additions without repeating completed iterations. Closing the browser does not stop accepted work.
+
+After all additions finish, choose **Analyze batch mean** to recompute statistics over the entire group. Adding runs invalidates the previous membership cache: 10 + 10 yields 20 contributing runs for metrics defined in all 20 results, with equal weight per run. Previous attempts remain excluded. When adding from the **Completed** filter, the UI switches status to **All** so the extended group stays visible.
+
+Extension admission uses a local `result-groups/<batch-id>/batch.json` record. Preparation interrupted before commit is rolled back; committed runs survive a restart as interrupted and can be retried. Refresh results before repeating a failed/timed-out request. Include `result-groups/` in backups. Original `experiment.json` files and old analysis snapshots retain their historical totals; the current results list and fresh batch analysis use the committed group total.
+
 ## Stop a run or batch
 
 Use the active experiment’s stop control or **Stop batch** for a repetition group. Accepted cancellation displays **Stopping…** while jobs and Peers are cleaned up. Wait for the live state to settle; repeated clicks are not required. Stopping an active batch cancels its running and queued members. A Controller shutdown or crash has separate cleanup limits; see [failures and shutdown](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#failures-updates-and-shutdown).
