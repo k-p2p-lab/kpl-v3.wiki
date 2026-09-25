@@ -84,6 +84,14 @@ Completed analysis survives Controller restart in the data volume. A new attempt
 
 Repetition **Analyze batch mean** jobs are stored separately in `<data-dir>/batch-analyses/{batchId}/job.json` and `result.json`. Their artifacts contain equal-run means, sample SDs, valid counts and compact inputs for reproducing overview charts. Individual-source deletion leaves an existing batch snapshot on disk; reanalysis after membership changes replaces the current batch files. Download analysis JSON or the mean PNG/CSV ZIP, and include `current-run`, `runs`, `batch-analyses`, and `result-groups` in server backups. See [batch means](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) for eligibility, exclusions and sample-count semantics.
 
+### Source changes and reliability
+
+Late telemetry or changed run metadata marks old analyses as stale using a source revision. **Images · Update** and **Batch mean · Update** recompute when opened; **Analyze latest snapshot** also forces a refresh. Notes do not invalidate analyses. An individual completed snapshot remains downloadable with `stale: true`; a stale batch is shown as `idle` until resubmitted. Preserve a needed old snapshot before requesting its replacement.
+
+**Mean metrics and contributing run counts** includes started attempts, failures, cancellations, interruptions and retries, as well as warnings about incomplete evidence and changed execution environments. Failure rate is failed attempts divided by all recorded started attempts; never-started queued records are excluded. The success-only mean still uses current completed iterations. Deleting a known attempt retains its outcome in group metadata; outcomes deleted before this accounting existed are reported as unknown.
+
+Environment groups retain Controller/Agent build identity, actual Peer image identity when available, Agent instances and capacities. Legacy missing records are explicit. These records do not capture all host-load or network changes, so inspect differing environments before combining results.
+
 ## Local recording and archive storage
 
 The Controller treats `runs/` as potentially slow external storage. New runs record scenario, state, telemetry, observations and notes in **`<data-dir>/current-run/<run-id>/` on local storage**. Only mount `runs/` on the NAS; keep the data directory itself and `current-run/` local and persistent. Existing NAS results are discovered in the background at startup and approximately once per minute, without copying their large logs back onto local storage. Initial discovery can take time; the storage status line distinguishes discovery from an empty archive.
@@ -96,7 +104,9 @@ Logs are sealed into immutable segments before transfer. Late telemetry is alway
 
 **Local**, **Archive pending**, **Archiving** and **Archived** describe storage separately from experimental success/failure. A NAS outage preserves local data and does not stop local recording or metadata operations. Archived source downloads and analyses still need the NAS. A blocked mount can occupy the single archive worker or either of two bounded NAS readers, but no NAS filesystem operation holds the Controller's experiment persistence lock. Unfinished transfers are retried after restart; a restarted experiment itself remains interrupted and requires the existing continuation/retry workflow.
 
-The CLI and Swarm deployment default to requiring **1 GiB free locally before starting a run**. Set `--run-min-free-bytes` or `KPL_RUN_MIN_FREE_BYTES` (for example `sh scripts/swarm.sh configure KPL_RUN_MIN_FREE_BYTES=2147483648`), then redeploy; `0` disables this admission guard. A new submission below the threshold receives `507`. A repetition batch waits before its next run and remains cancelable; archival can free space while it waits. This is an admission threshold, not a reservation or a per-run size limit: provision enough local space for the largest run, analysis output, and any NAS outage backlog.
+During a run, local space and recording failures are checked about once per second. Falling below the threshold or a log/metadata write error fails the active run, triggers cleanup and cancels its queued remainder. Incomplete data is explicitly marked; failed metadata writes are retried once storage recovers. This is a guard, not a hard quota: a burst can fill the disk between checks, and filesystem I/O can still stall. The next run waits for enough local space.
+
+The CLI and Swarm deployment default to requiring **1 GiB free locally before starting a run**. Set `--run-min-free-bytes` or `KPL_RUN_MIN_FREE_BYTES` (for example `sh scripts/swarm.sh configure KPL_RUN_MIN_FREE_BYTES=2147483648`), then redeploy; `0` disables free-space checks. A new submission below the threshold receives `507`. A repetition batch waits before its next run and remains cancelable; archival can free space while it waits. This is an admission threshold, not a reservation or a per-run size limit: provision enough local space for the largest run, analysis output, and any NAS outage backlog.
 
 After the first successful connection, `.archive-store-id` locally and `runs/.kpl-store-id` identify the archive destination. If the mount disappears or a different destination appears, copying is deferred instead of filling the directory beneath a missing mount. Ensure the intended NAS is mounted before the first initialization, and preserve both identifiers in backups. Changing archive destinations requires an intentional storage migration, not deleting these markers while the Controller is running.
 
@@ -113,7 +123,9 @@ Preserve the entire Controller data directory, including hidden entries:
 | `.archive-store-id` | Local archive destination identity; retain the matching `runs/.kpl-store-id` |
 | `.archived-deletions/` | Completed archive deletion bookkeeping |
 | `scenarios/` | Reusable scenario library |
-| `result-groups/` | Local group notes and committed extension totals/reservation journals |
+| `result-groups/` | Group notes, committed totals, admission journals, current-attempt ownership and deleted-attempt outcomes |
+| `run-ownership/` | Durable Agent ownership used for Peer cleanup after restart or attempt deletion |
+| `run-submissions/` | Initial submission receipts used to prevent duplicate execution |
 | `batch-analyses/` | Saved repetition means |
 | `agent-capacities.json` | Per-Agent capacity overrides keyed by Agent ID |
 | `.deleted-results/` | Deletion markers that prevent late telemetry recreating removed runs |

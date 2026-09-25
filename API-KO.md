@@ -50,7 +50,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` / `HEAD` | `/api/v1/batch-analysis-jobs/{batchId}/result?jobId={jobId}` | 저장된 통합 평균과 개요용 run별 입력 다운로드 |
 | `GET` / `HEAD` | `/api/v1/experiments/{id}/download` | 시나리오·메타데이터·이벤트·선택적 관측 파일·파생 지표를 ZIP으로 다운로드하거나 응답 본문 없이 크기 계산 |
 | `POST` | `/api/v1/experiments` | YAML 1회 실행 또는 JSON `{scenario, repetitions}`로 1~100회 순차 실행 |
-| `POST` | `/api/v1/experiments/{id}/stop` | 실행을 취소한 뒤 제한 시간 내 job 종료와 generation-fenced Peer cleanup 수행 |
+| `POST` | `/api/v1/experiments/{id}/stop` | `X-KPL-Execution`으로 지정한 실행을 취소한 뒤 제한 시간 내 job 종료와 generation-fenced Peer cleanup 수행. 누락·과거 실행 ID는 `409` |
 
 `/api/v1/bootstrap`의 `runId` query parameter는 필수입니다. registry는 해당 run에서 준비 상태이고 유효한 identity와 address 정보가 있는 `boot` 노드만 반환하므로 동시에 실행되는 실험끼리 bootstrap peer를 발견하지 않습니다. `/api/v1/discovery`에는 표시된 query 세 개가 모두 필요하며 요청자 자신을 제외하고 실제 전달·mesh 결과가 아닌 설정상 topic 참가자를 반환합니다. `/api/v1/prometheus/agent-targets`는 기본 Swarm Prometheus 설정이 사용하는 읽기 전용 운영 endpoint이며 offline Agent와 유효한 metrics URL이 없는 Agent는 제외합니다.
 
@@ -114,17 +114,25 @@ JSON
 
 `POST /api/v1/experiments`는 첫 run의 experiment 객체와 `202`를 반환합니다. `{scenario, repetitions}`를 제출하려면 `Content-Type: application/json`을 사용하십시오. `scenario`는 YAML 문자열이며 `repetitions`를 생략하면 기본값은 `1`입니다. 다른 content type은 원시 YAML로 처리합니다. 원시 YAML과 JSON에서 해석한 `scenario` 문자열의 한도는 각각 1 MiB입니다. JSON 요청 본문은 escape를 고려해 `6 * 1 MiB + 64 KiB`까지 허용합니다. 요청 본문 자체가 한도를 넘으면 `413`, 해석한 YAML 문자열이 한도를 넘거나 scenario/repetition이 유효하지 않으면 `400`입니다.
 
+`Idempotency-Key`는 호환성을 위해 선택 사항이지만 자동화에서는 고유 키(최대 128바이트)를 지정하고 응답이 불확실하면 같은 시나리오·반복 수로 재사용하십시오. UI는 session storage로 자동 처리합니다. 중복 요청은 Controller 재시작 후에도 기존 접수 Run을 반환하며 재실행하지 않습니다. 같은 키에 다른 입력은 `409`, 원래 결과가 삭제된 키는 `410`입니다. 키를 생략하면 성공한 요청마다 새 그룹을 만듭니다. `run-submissions/`를 백업하십시오.
+
+최초 제출·재시도·이어하기·추가 실행마다 새 `executionId`를 부여합니다. 현재 Run 객체의 값을 `X-KPL-Execution: <executionId>`에 넣어 `POST /api/v1/experiments/{id}/stop`을 호출하십시오. 로그인과 `X-KPL-Request: dashboard`도 필요합니다. 실행 ID 누락·불일치와 과거 구성원 중지는 `409`입니다. 같은 실행에 대해 접수된 중지를 반복해도 안전하며 SSE의 `stopRequested`로 새로고침 후에도 취소 진행을 확인합니다.
+
 3회 반복 JSON 요청 본문 예제:
 
 ```json
 {"scenario":"version: 1\nname: repeat-example\nphases:\n  - action: wait\n    duration: 1s\n","repetitions":3}
 ```
 
-반복 제출은 매 iteration에 별도 run ID와 결과 기록을 예약하고 `batchId`, `iteration`, `repetitions`를 공유합니다. 순차 실행하며 실패하거나 취소된 iteration은 대기 중인 나머지 실행도 취소합니다. 반복 배치가 진행 중일 때 구성원 하나를 중지하면 해당 배치를 취소합니다. `repetitions > 1`에서는 마지막을 포함한 매 iteration이 최종 상태를 기록하기 전에 Peer를 fence하고 제거합니다. 자연스럽게 성공한 단일 실행만 YAML에 `stop-all`이 없을 때 Peer를 남겨둘 수 있습니다.
+반복 제출은 매 iteration에 별도 run ID와 결과 기록을 예약하고 `batchId`, `iteration`, `repetitions`를 공유합니다. 순차 실행하며 실패하거나 취소된 iteration은 대기 중인 나머지 실행도 취소합니다. 현재 실행 묶음이 진행 중일 때 해당 묶음의 구성원을 중지하면 그 실행 묶음을 취소합니다. `repetitions > 1`에서는 마지막을 포함한 매 iteration이 최종 상태를 기록하기 전에 Peer를 fence하고 제거합니다. 자연스럽게 성공한 단일 실행은 시나리오 종료 시 실행 중인 Peer를 유지할 수 있습니다.
 
 `POST /api/v1/result-batches/{batchId}/retry`는 저장된 미완료 회차를 회차 순서대로 수동 재실행합니다. 예를 들어 10회 중 4회차가 실패했다면 완료된 1~3회차는 유지하고 4~10회차를 각 회차의 첫 phase부터 다시 실행합니다. 뒤쪽 회차 중 이미 완료된 회차도 유지합니다. 실패·중단(재시작 후 미시작으로 남은 기록 포함)·취소 기록을 대상으로 합니다. 시나리오와 seed를 유지하면서 새 run ID를 부여하며 experiment/result 메타데이터의 `previousRunIds`에 이전 시도 ID를 기록합니다. 기존 로그는 **Previous attempts**에서 다운로드할 수 있고, 회차별 가장 최근의 저장된 시도만 배치 진행률과 평균에 반영합니다. 기존 `/resume`은 시도한 회차를 건너뛰고 미시작 잔여 회차만 재개합니다.
 
+`result-groups/{batchId}/batch.json`은 모든 접수 모드의 확정 경계이며 ID를 재사용하는 이어하기의 이전 메타데이터도 보존합니다. 확정 전 중단은 부분 예약을 롤백하고 확정된 미완료 작업은 interrupted로 남깁니다. `superseded`로 최신 결과를 삭제해도 이전 시도를 진행률에 다시 포함하지 않습니다. 손상된 그룹 기록은 해당 그룹을 차단하고 오류를 기록하되 다른 그룹의 Controller 시작은 계속합니다.
+
 두 이어하기 모드는 접수한 HTTP 요청과 독립적으로 Controller에서 실행합니다. 새 회차 실행 전에 이전 Peer를 fence·제거하고 Agent 상태를 갱신합니다. 정리가 실패하거나 정리 중 사용자가 정지하면 대기 회차를 `canceled`로 기록하고 experiment 메타데이터에 이유를 남기며 새 회차는 시작하지 않습니다. Agent·정리 오류를 해결한 뒤 다시 이어하기를 실행할 수 있습니다. 실행·최종 정리·다운로드·개별 및 배치 분석이 진행 중이면 접수를 거절하며, 완료된 회차 기록은 덮어쓰지 않습니다.
+
+`cleanupState`(`pending`, `running`, `complete`, `failed`, `retained`)와 `dataState`(`pending`, `collecting`, `complete`, `incomplete`, `unverified`)는 실행 `state`와 별개이며 `cleanupError`, `integrityError`에 문제를 보존합니다. 새 Agent는 `runDrain`을 알리고 과거 Agent를 사용한 Run은 unverified입니다. 상세 결과의 `agents`, `controllerVersion`은 실행 환경이며 SSE에서는 큰 환경 배열을 제외합니다. `run-ownership/`는 create RPC 전에 참여 Agent를 기록하여 Agent 재등록 전에도 정리 대상을 유지합니다.
 
 `GET /api/v1/experiments`, Dashboard snapshot/SSE와 최초 제출 응답의 실시간 experiment 객체에는 `timing`이 포함될 수 있습니다. 필드는 `estimatedFinishAt`(UTC), 음수가 아닌 `remainingSeconds`, `basis`(`scenario` 또는 `observed-runs`), `observedRuns`, `overdue`입니다. 진행 중인 반복 Run에는 `batchEstimatedFinishAt`, `batchRemainingSeconds`, `batchOverdue`도 포함됩니다(0·false인 선택 필드는 생략 가능). 대기 Run의 종료 시각에는 같은 배치의 선행 Run 시간이 포함됩니다. 완료·실패·취소된 Run이나 시간 정보가 부족한 경우 `timing`을 생략하며 결과 manifest에 저장하지 않습니다. 계산 방식과 불확실성은 [예상 종료 시각](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO#예상-종료-시각)을 참고하십시오.
 
@@ -177,7 +185,7 @@ ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 
 
 결과 행에는 `local`, `pending`, `archiving`, `archived` 중 하나인 `storage: {state, error?, updatedAt}`를 포함합니다. 저장 상태는 실험 상태나 배치 평균 구성을 바꾸지 않습니다. `sourceBytes`는 NAS 로그 조각과 로컬 후속 기록을 각각 한 번만 셉니다. 보관한 원본 다운로드·분석에는 NAS 응답이 필요하지만 목록·메모는 로컬 인덱스를 사용합니다. 기존 NAS 결과는 시작 시·주기적 백그라운드 인덱스가 발견하면서 화면에 나타납니다.
 
-새 `POST /api/v1/experiments` 요청은 로컬 여유가 설정 기준보다 작으면 `507`입니다. 반복·재개 배치는 다음 Run 전에 `phaseName: "Waiting for local result storage"`인 대기 상태가 될 수 있으며 취소할 수 있습니다. 표준 CLI 기본값은 `--run-min-free-bytes` / `KPL_RUN_MIN_FREE_BYTES`의 1 GiB이고 0이면 시작 검사를 끕니다. 이 기준은 크기가 정해지지 않은 활성 Run의 전체 공간을 예약하지는 않습니다.
+새 `POST /api/v1/experiments` 요청은 로컬 여유가 설정 기준보다 작으면 `507`입니다. 반복·재개 배치는 다음 Run 전에 `phaseName: "Waiting for local result storage"`인 대기 상태가 될 수 있으며 취소할 수 있습니다. 표준 CLI 기본값은 `--run-min-free-bytes` / `KPL_RUN_MIN_FREE_BYTES`의 1 GiB이고 0이면 여유 공간 검사를 끕니다. 활성 Run에서도 약 1초마다 공간·기록 오류를 확인하며 문제 발생 시 데이터 불완전을 표시하고 실행·대기 회차를 중단합니다. 이 기준은 크기가 정해지지 않은 활성 Run의 전체 공간을 예약하지는 않습니다.
 
 ## 결과 메모
 
@@ -202,7 +210,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | 상태 필드 | 의미 |
 |---|---|
 | `id`, `runId` | 분석 시도 ID와 원본 실행 ID. 재시도·갱신으로 새 시도가 생길 수 있음 |
-| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `4`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
+| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `5`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
 | `phase`, `processedBytes`, `totalBytes`, `progress` | 현재 단계와 로그 읽기 바이트 진행률(0–100). 읽기 100% 뒤에도 그래프·전파 계산과 저장이 남으므로 `state: completed`를 확인 |
 | `createdAt`, `startedAt`, `updatedAt`, `finishedAt` | 작업 시각. 아직 도달하지 않은 단계의 시각에는 의미가 없음 |
 | `snapshotAt` | POST 접수 시점이 아니라 worker가 분석 슬롯을 얻은 뒤 잡은 원본 경계 |
@@ -210,7 +218,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 단일·통합 분석은 `phase: saving` 동안에도 `running` 상태이며, 결과 파일을 저장하는 중에 상태 조회·실험 이벤트 수신·중단 요청 처리를 계속할 수 있습니다. 완료 결과를 게시하기 전에 현재 분석 시도인지와 취소 여부를 다시 확인하고, 개별 분석은 원본 삭제 여부도 확인합니다.
 
-기존 대기·실행 작업은 `?refresh=1`이어도 재사용합니다. 현재 버전의 완료 결과는 refresh 때 새로 계산하고, 오래된 `analysisVersion`의 완료 결과는 POST 때 재생성합니다. GET 상태 조회만으로는 갱신하지 않습니다. **Images**가 이 버전 검사를 자동 수행합니다. 새 분석은 새 경계를 사용하며 과거에 없던 메타정보는 여전히 복원되지 않습니다.
+기존 대기·실행 작업은 `?refresh=1`이어도 재사용합니다. 완료 결과는 `analysisVersion`과 `sourceRevision`이 모두 같을 때 재사용합니다. 원본이 바뀌면 GET은 기존 스냅샷을 보존한 채 `completed`, `stale: true`를 반환하고 새 POST는 stale·과거 버전 결과를 다시 계산합니다. GET만으로 재계산하지 않으며 **Images**가 이 검사를 자동 수행합니다. 새 분석은 새 경계를 사용하며 과거에 없던 메타정보는 여전히 복원되지 않습니다.
 
 완료 후 `GET` 또는 `HEAD` `/api/v1/analysis-jobs/{id}/result?jobId={jobId}`는 전체 JSON, `/summary?jobId={jobId}`는 비교용 자료를 반환합니다. `jobId`를 지정하면 다른 분석 시도를 내려받지 않도록 확인하며 생략하면 현재 완료 시도를 선택합니다. 미완료·시도 불일치는 `409`, 실행 부재는 `404`, 잘못되거나 읽을 수 없는 저장 자료는 보통 `422`입니다. 경량 응답은 `observations`, `timeline`, `bandwidthTimeline`, `research.messages`를 빈 배열로 두고 `messageCount`·지표·집계·분포·적합 결과를 유지합니다. 개별 메시지 경로나 원본 시계열 용도로 사용할 수 없습니다. 두 응답 모두 `analysisId`, `analysisVersion`, 원본 경계 `asOf`를 포함합니다.
 
@@ -222,9 +230,11 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 `POST /api/v1/batch-analysis-jobs/{batchId}`는 실행 제출에 기록된 동일 배치의 완료 run을 분석합니다. 모든 배치 구성원의 실행·정리 완료와 최소 2개의 완료 run이 필요하며, 실행 중이면 `409`, 유효 완료 run 부족·메타데이터 불일치는 `422`, 배치가 없으면 `404`입니다. 인증·중복 접수·재시도·재시작 처리는 개별 분석과 같고, 개별·배치 작업이 합쳐서 최대 32개의 대기·실행 작업을 공유합니다. 최대 100회 반복을 하나의 배치 작업으로 순차 처리합니다.
 
-상태의 배치 식별자는 `batchId`이며 `runId`는 비어 있습니다. 선택한 `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, 구성원 서명 `membership`도 제공합니다. `progress`는 run별 동일 가중 진행률이고 바이트 필드는 현재 처리 중인 run에 해당합니다. `snapshotAt`은 가장 최근에 캡처한 run의 경계이며 결과의 각 `runs[].asOf`로 개별 경계를 확인합니다. 구성원·완료 상태 변경 시 상태 조회는 기존 완료 캐시를 `idle`로 표시하고 새 POST가 재계산합니다. 로그 내용만 변경되면 `?refresh=1`을 사용합니다. 계산·저장 중 배치 구성원이 바뀌면 이전 구성으로 완료 결과를 게시하지 않고 작업을 실패 처리합니다. 현재 구성원으로 다시 분석하려면 재시도하십시오.
+상태의 배치 식별자는 `batchId`이며 `runId`는 비어 있습니다. 선택한 `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, 구성원 서명 `membership`도 제공합니다. `progress`는 run별 동일 가중 진행률이고 바이트 필드는 현재 처리 중인 run에 해당합니다. `snapshotAt`은 가장 최근에 캡처한 run의 경계이며 결과의 각 `runs[].asOf`로 개별 경계를 확인합니다. 구성원·완료 상태·원본 revision 변경 시 기존 캐시를 `idle`, `stale: true`로 표시하고 새 POST가 재계산합니다. 늦게 추가된 로그도 자동 감지합니다. 원본 revision은 NAS 본문을 읽지 않고 논리 파일 크기와 수정 시각으로 계산하므로 두 값을 모두 유지하는 수동 수정은 `?refresh=1`이 필요합니다. 계산·저장 중 배치 구성원이 바뀌면 이전 구성으로 완료 결과를 게시하지 않고 작업을 실패 처리합니다. 현재 구성원으로 다시 분석하려면 재시도하십시오.
 
-결과는 `version: 1`, `analysisVersion: 4`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)을 참고하십시오.
+통합 결과의 `reliability`는 `attempts`, `failed`, `canceled`, `interrupted`, `retries`, `failedAttemptRate`, `unknownAttempts`, `unverifiedRuns`, `incompleteRuns`, `environments`, `environmentChanged`, `warnings`를 제공합니다. 실제 시작한 시도와 삭제 후 보존된 시도 이력을 집계하며 미시작 대기 기록은 제외합니다. 실패율은 `failed / attempts`이고 지표 평균은 계속 최신 완료 회차만 사용합니다. 환경별 fingerprint, Run ID, Agent 스냅샷과 Controller 빌드 정보를 제공하지만 호스트 부하·미기록 네트워크 차이는 fingerprint 범위 밖입니다.
+
+결과는 `version: 1`, `analysisVersion: 5`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)을 참고하십시오.
 
 완료 파일은 `<data-dir>/batch-analyses/{batchId}/job.json`, `result.json`에 저장됩니다. 창 종료와 서버 재시작 후 재사용할 수 있습니다. 명시적인 `jobId` 다운로드는 해당 완료 스냅샷에 고정되며 다른 시도로 교체됐으면 `409`입니다. 개별 원본 삭제는 기존 통합 스냅샷 파일을 지우지 않습니다. 변경된 구성으로 다시 분석하면 현재 파일을 교체하므로 이전 결과가 필요하면 먼저 다운로드하십시오.
 
@@ -250,6 +260,8 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 telemetry 요청은 이벤트 5000개와 JSON 본문 10 MiB로 제한됩니다. Peer와 Agent는 이스케이프와 envelope를 포함한 인코딩 바이트 수로 batch를 나누며, 재시도에도 원본 순서와 이벤트 식별자를 유지합니다. 수락된 앞부분은 제거한 후 나머지를 전송합니다. 두 수신자는 admission 전에 모든 이벤트를 검사합니다. 단일 이벤트가 인코딩된 10 MiB batch에 들어갈 수 없으면 `413`을 반환하며 해당 요청의 이벤트는 하나도 수락하지 않습니다. Agent는 자신의 식별자로 정규화한 뒤 검사합니다. Controller에 직접 제출한 이벤트도 이 검사를 거치므로 저장 분석에서 읽을 수 없는 과대 로그 행을 만들지 않습니다.
 
+Agent는 수신 확인 전에 `<agent-data-dir>/telemetry-spool/`에 telemetry batch를 영구 저장합니다. 확인된 앞부분의 cursor를 저장하여 재시작 시 나머지를 재전송하고 Controller도 로컬 이벤트 batch를 디스크에 동기화한 뒤 수신 확인합니다. Agent 교체 시 데이터 volume을 유지해야 합니다. 최소 한 번 전달 방식이므로 재전송 때 이벤트 ID를 유지하며, Peer에서 수락하지 못한 이벤트나 잃어버린 volume의 자료는 복원하지 못합니다.
+
 Agent 정상 종료 또는 `DELETE /api/v1/nodes`의 telemetry drain은 마지막 Peer 이벤트를 포함해 대기 큐와 이미 전송 중인 batch 모두 Controller의 수신 확인을 받을 때까지 기다립니다. 실패한 batch는 순서를 유지해 재시도하며, 제한 시간 내 수신 확인을 완료하지 못하면 drain 실패를 보고합니다.
 
 JSON 본문에는 값 하나만 있어야 합니다. 본문 한도 내의 후행 공백은 허용하며, 두 번째 JSON 값·후행 쓰레기 데이터·디코더 본문 한도 초과는 `400`을 반환합니다. Controller/Agent의 일반 JSON handler는 10 MiB, Peer `/publish`는 1 MiB 한도를 사용합니다. 시나리오 요청 envelope에는 위에서 설명한 별도 한도가 적용됩니다. Peer 내부에서 생성된 이벤트가 JSON으로 인코딩되지 않거나 단일 batch 한도를 넘으면 로그와 `telemetry_drop`에 유실 수를 남기고, 소스 sequence의 빈 번호를 유지한 채 후속 이벤트를 전송합니다. 네트워크 실패 시에는 대기 중인 batch를 보존해 재시도합니다.
@@ -260,6 +272,7 @@ Agent는 Controller가 cleanup에 사용하는 다음 endpoint도 제공합니�
 
 | Method | Agent path | 설명 |
 |---|---|---|
+| `POST` | `/api/v1/runs/{runId}/drain` | 해당 Run의 대기·전송 중 telemetry가 Controller에 수신 확인될 때까지 최대 30초 대기. 성공 `204`, 실패 `503`. 다른 Run의 전송은 기다리지 않음. |
 | `DELETE` | `/api/v1/runs/{runId}/nodes?generation=N` | unsigned `generation`이 필수이며, run fence를 N까지 원자적으로 높이고 이후 generation N 이하의 create를 거부하며 해당 generation의 기존 노드를 종료한 뒤 `202 Accepted`를 반환합니다. |
 
 내부 endpoint는 운영자 API와 별개로 변경될 수 있습니다. 요청과 snapshot의 필드 정의는 [`internal/model/model.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/model.go), 대역폭 타입은 [`internal/model/bandwidth.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/bandwidth.go), handler는 [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go)와 [`internal/agent/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/api.go)에 있습니다.

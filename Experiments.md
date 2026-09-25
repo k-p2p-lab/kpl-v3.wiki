@@ -30,11 +30,19 @@ Every current iteration must be present and completed. Active execution/finaliza
 
 After all additions finish, choose **Analyze batch mean** to recompute statistics over the entire group. Adding runs invalidates the previous membership cache: 10 + 10 yields 20 contributing runs for metrics defined in all 20 results, with equal weight per run. Previous attempts remain excluded. When adding from the **Completed** filter, the UI switches status to **All** so the extended group stays visible.
 
-Extension admission uses a local `result-groups/<batch-id>/batch.json` record. Preparation interrupted before commit is rolled back; committed runs survive a restart as interrupted and can be retried. Refresh results before repeating a failed/timed-out request. Include `result-groups/` in backups. Original `experiment.json` files and old analysis snapshots retain their historical totals; the current results list and fresh batch analysis use the committed group total.
+Initial submissions, retries, continuations and extensions all use a local `result-groups/<batch-id>/batch.json` record. Preparation interrupted before commit is rolled back; committed runs survive a restart as interrupted and can be retried. Refresh results before repeating a failed/timed-out request. Include `result-groups/` in backups. Original `experiment.json` files and old analysis snapshots retain their historical totals; the current results list and fresh batch analysis use the committed group total.
+
+The browser retains an initial submission key until a successful response. Retrying the same input after a lost response reuses the accepted group rather than creating another one. For automation, supply and reuse `Idempotency-Key` as described in the API guide.
+
+Current-attempt ownership also survives individual result deletion. Deleting the newest retry leaves a missing iteration; an older failed attempt stays under **Previous attempts** and cannot silently become current again. Repair or restore the missing result before extending that group. A corrupt group journal makes that group unavailable and is reported in Controller logs, while other groups remain usable.
 
 ## Stop a run or batch
 
 Use the active experiment’s stop control or **Stop batch** for a repetition group. Accepted cancellation displays **Stopping…** while jobs and Peers are cleaned up. Wait for the live state to settle; repeated clicks are not required. Stopping an active batch cancels its running and queued members. A Controller shutdown or crash has separate cleanup limits; see [failures and shutdown](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#failures-updates-and-shutdown).
+
+Each accepted sequence has a new `executionId`, including continuation that reuses run IDs. The UI sends that identity with a stop request and keeps **Stopping…** across dashboard refreshes. A delayed stop for an earlier execution cannot cancel a later retry or extension; API clients must also send `X-KPL-Execution`.
+
+Execution state, Peer cleanup and data collection are separate. `canceled` does not prove cleanup succeeded. Saved results show cleanup errors and incomplete/unverified telemetry. A successfully retained single-run network has `cleanupState: retained` and `dataState: collecting`; its logs may continue to change.
 
 ## Recover saved work
 
@@ -53,7 +61,7 @@ These are manual recovery operations, not phase checkpoints or automatic failove
 
 In **Saved results**, use **Continue remaining (N)** on a stopped series to resume its never-started runs. Previously completed, failed, and otherwise attempted runs are preserved and are not repeated. The original batch ID, run IDs, iteration numbers, total repetitions, saved YAML, and per-run seeds are retained; for example, a failure at Run 2 of 5 continues with Runs 3–5. This does not add replacement runs to reach five successes. Batch means continue to include only completed runs.
 
-Continuation also works from saved results after a Controller restart. It requires a failed run, or an interrupted run that had started, and retained unstarted members. The Controller retries cleanup of previous unsuccessful runs on its registered Agents before starting the remainder. If cleanup fails, no remaining run starts; its error is shown and **Continue remaining** can be retried. A later experiment failure stops the remainder again. Concurrent continuation requests, active batches, downloads, and running analysis jobs block admission. **Stop batch** also cancels a continuation during cleanup. Closing the browser does not cancel accepted work.
+Continuation also works from saved results after a Controller restart. It requires a failed run, or an interrupted run that had started, and retained unstarted members. The Controller retries cleanup on the Agents recorded as owners before starting the remainder, even before they re-register after a Controller restart. An unreachable owner blocks new work. Legacy results without ownership records use currently registered Agents and cannot establish cleanup on unknown hosts. If cleanup fails, no remaining run starts; its error is shown and **Continue remaining** can be retried. A later experiment failure stops the remainder again. Concurrent continuation requests, active batches, downloads, and running analysis jobs block admission. **Stop batch** also cancels a continuation during cleanup. Closing the browser does not cancel accepted work.
 
 ### Retry unfinished iterations
 

@@ -84,6 +84,14 @@ curl --fail -b "${KPL_COOKIE_JAR:?Log in first}" --output run-results.zip \
 
 반복 실험의 **Analyze batch mean** 작업은 `<data-dir>/batch-analyses/{batchId}/job.json`과 `result.json`에 별도로 보존합니다. 결과에는 run별 동일 가중 평균·표본 SD·유효 수와 평균 개요 재현용 경량 입력이 들어갑니다. 개별 원본을 삭제해도 기존 통합 스냅샷 파일은 남으며, 구성원이 바뀐 뒤 재분석하면 현재 통합 파일을 교체합니다. **Download analysis JSON** 또는 평균 PNG/CSV ZIP을 내려받고, 서버 백업에는 `current-run`, `runs`, `batch-analyses`, `result-groups`를 함께 포함하십시오. 통합 작업의 실패·제외 기준과 표본 수 해석은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)에 정리되어 있습니다.
 
+### 원본 변경과 신뢰성 표시
+
+늦게 도착한 telemetry나 실행 메타데이터 변경은 원본 revision을 바꾸어 기존 분석을 stale로 표시합니다. **Images · Update**, **Batch mean · Update**를 열면 다시 계산하며 **Analyze latest snapshot**으로 강제 갱신할 수도 있습니다. 메모 변경은 분석을 무효화하지 않습니다. 개별 완료 스냅샷은 `stale: true`인 채 다운로드할 수 있고 통합 분석은 재접수 전까지 `idle`로 표시합니다. 이전 스냅샷을 보존하려면 교체 요청 전에 다운로드하십시오.
+
+**Mean metrics and contributing run counts**에는 실제 시작한 시도, 실패·취소·중단·재시도 수와 데이터 불완전·실행 환경 변경 경고를 함께 표시합니다. 실패율은 기록된 전체 시작 시도 중 실패한 비율이며 시작하지 않은 대기 기록은 분모에서 제외합니다. 평균은 계속 최신 완료 회차만 사용합니다. 개별 시도를 삭제해도 결과 이력은 그룹 메타데이터에 남기며, 이 기록을 도입하기 전에 삭제한 과거 시도의 결과는 unknown으로 표시합니다.
+
+환경 그룹에는 Controller/Agent 빌드, 확인 가능한 실제 Peer 이미지, Agent 실행 인스턴스와 용량을 보존합니다. 과거 기록의 누락도 표시합니다. 호스트 부하·네트워크 변화 전체를 기록하는 것은 아니므로 서로 다른 환경을 하나의 평균으로 해석하기 전에 확인하십시오.
+
 ## 로컬 기록과 NAS 보관
 
 Controller는 `runs/`를 느릴 수 있는 외부 저장소로 취급합니다. 새 실험의 시나리오·상태·telemetry·관측·메모는 **로컬 `<data-dir>/current-run/<run-id>/`**에 기록합니다. NAS에는 `runs/`만 마운트하고 데이터 디렉터리 자체와 `current-run/`은 로컬 영구 저장소에 두십시오. 기존 NAS 결과는 시작 시와 약 1분 간격으로 백그라운드에서 발견하며 큰 로그를 로컬로 다시 복사하지 않습니다. 최초 발견에는 시간이 걸릴 수 있고 화면의 저장소 상태에서 검색 중 여부를 구분합니다.
@@ -96,7 +104,9 @@ Controller는 `runs/`를 느릴 수 있는 외부 저장소로 취급합니다. 
 
 **Local**, **Archive pending**, **Archiving**, **Archived**는 실험 성공·실패와 별도의 저장 상태입니다. NAS 장애 시 로컬 데이터를 유지하며 로컬 기록과 메타데이터 작업은 계속합니다. NAS로 옮긴 원본의 다운로드·분석에는 NAS 연결이 필요합니다. 멈춘 마운트가 하나의 보관 작업자나 최대 두 개의 NAS 읽기를 붙잡을 수 있지만 NAS 파일 작업이 실험의 저장 잠금을 잡지는 않습니다. 재시작하면 미완료 보관을 재시도합니다. 실험 자체는 여전히 중단 상태이며 기존 이어하기·재시도 절차로 재개합니다.
 
-CLI와 Swarm의 기본값은 **실험 시작 전 로컬 여유 1 GiB**입니다. `--run-min-free-bytes` 또는 `KPL_RUN_MIN_FREE_BYTES`로 변경합니다. 예를 들어 `sh scripts/swarm.sh configure KPL_RUN_MIN_FREE_BYTES=2147483648` 후 재배포하면 2 GiB를 요구하며 `0`은 이 시작 검사를 끕니다. 공간이 부족하면 새 제출은 `507`을 반환합니다. 반복 배치는 다음 Run을 시작하기 전에 대기하고 취소할 수 있으며, 대기 중 보관으로 공간을 확보할 수 있습니다. 이 값은 공간 예약이나 Run별 크기 제한이 아니므로 가장 큰 Run, 분석 출력과 NAS 장애 동안 쌓일 분량을 수용할 로컬 공간이 필요합니다.
+실행 중에도 약 1초마다 로컬 여유 공간과 기록 오류를 확인합니다. 기준 미달 또는 로그·메타데이터 쓰기 실패가 발생하면 활성 Run을 실패 처리하고 Peer 정리와 대기 회차 취소를 수행합니다. 데이터 불완전을 표시하고 공간이 회복되면 실패 상태 저장도 재시도합니다. 엄격한 용량 할당은 아니므로 검사 사이에 디스크가 찰 수 있고 파일시스템 자체의 응답 지연도 가능합니다. 다음 Run은 공간이 확보될 때까지 대기합니다.
+
+CLI와 Swarm의 기본값은 **실험 시작 전 로컬 여유 1 GiB**입니다. `--run-min-free-bytes` 또는 `KPL_RUN_MIN_FREE_BYTES`로 변경합니다. 예를 들어 `sh scripts/swarm.sh configure KPL_RUN_MIN_FREE_BYTES=2147483648` 후 재배포하면 2 GiB를 요구하며 `0`은 여유 공간 검사를 끕니다. 공간이 부족하면 새 제출은 `507`을 반환합니다. 반복 배치는 다음 Run을 시작하기 전에 대기하고 취소할 수 있으며, 대기 중 보관으로 공간을 확보할 수 있습니다. 이 값은 공간 예약이나 Run별 크기 제한이 아니므로 가장 큰 Run, 분석 출력과 NAS 장애 동안 쌓일 분량을 수용할 로컬 공간이 필요합니다.
 
 처음 정상 연결한 뒤 로컬 `.archive-store-id`와 `runs/.kpl-store-id`로 보관 대상을 식별합니다. 마운트가 사라지거나 다른 저장소로 바뀌면 아래의 빈 디렉터리에 복사하지 않고 보관을 대기합니다. 최초 초기화 전에 의도한 NAS가 마운트되어 있어야 하며 두 식별 파일을 백업에 포함하십시오. 대상 변경은 저장소 이전 절차로 처리하고 실행 중 식별 파일만 삭제해서 우회하지 마십시오.
 
@@ -113,7 +123,9 @@ Swarm에서 `KPL_STACK_NAME=kpl`이면 control 노드의 `kpl_controller-data` v
 | `.archive-store-id` | 로컬 보관 대상 식별자. 짝인 `runs/.kpl-store-id`와 함께 보존 |
 | `.archived-deletions/` | 완료된 NAS 삭제 작업 기록 |
 | `scenarios/` | 재사용 시나리오 라이브러리 |
-| `result-groups/` | 로컬 Group 메모와 확정된 확장 총합·추가 예약 기록 |
+| `result-groups/` | Group 메모, 확정 총합, 접수 예약, 최신 시도와 삭제한 시도의 결과 이력 |
+| `run-ownership/` | 재시작·시도 삭제 후 Peer 정리에 사용하는 Agent 소유 정보 |
+| `run-submissions/` | 최초 제출의 중복 실행을 막는 접수 기록 |
 | `batch-analyses/` | 저장된 반복 평균 |
 | `agent-capacities.json` | Agent ID별 용량 예외 |
 | `.deleted-results/` | 늦은 telemetry가 삭제 결과를 재생성하지 못하게 하는 표식 |
