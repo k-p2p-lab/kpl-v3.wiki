@@ -92,6 +92,8 @@ Late telemetry or changed run metadata marks old analyses as stale using a sourc
 
 Environment groups retain Controller/Agent build identity, actual Peer image identity when available, Agent instances and capacities. Legacy missing records are explicit. These records do not capture all host-load or network changes, so inspect differing environments before combining results.
 
+During an active run, **Recording experiment data…** and **Cleaning up Peers and collecting final logs…** use neutral text. Queued runs do not show a redundant cleanup-pending warning. A completed single run that retains Peers shows **Peers retained · Recording experiment data…**. Cleanup failures, incomplete or unverified data, and interrupted collection still use warnings; fully collected and cleaned runs omit the extra line.
+
 ## Local recording and archive storage
 
 The Controller treats `runs/` as potentially slow external storage. New runs record scenario, state, telemetry, observations and notes in **`<data-dir>/current-run/<run-id>/` on local storage**. Only mount `runs/` on the NAS; keep the data directory itself and `current-run/` local and persistent. Existing NAS results are discovered in the background at startup and approximately once per minute, without copying their large logs back onto local storage. Initial discovery can take time; the storage status line distinguishes discovery from an empty archive.
@@ -103,6 +105,8 @@ The worker leaves active/queued runs, runs with known live Peers, and active ana
 Logs are sealed into immutable segments before transfer. Late telemetry is always appended locally, even after the earlier log was archived. Result downloads and analysis read the archived segments plus the captured local tail as one logical log, without double counting a segment left behind by an interrupted cleanup. **Use the download/analysis API for a complete result**: after late telemetry, the NAS `events.jsonl` alone may be only the first segment. Preserve `.kpl-archive.json` and all segment/object files when copying archive directories manually.
 
 **Local**, **Archive pending**, **Archiving** and **Archived** describe storage separately from experimental success/failure. A NAS outage preserves local data and does not stop local recording or metadata operations. Archived source downloads and analyses still need the NAS. A blocked mount can occupy the single archive worker or either of two bounded NAS readers, but no NAS filesystem operation holds the Controller's experiment persistence lock. Unfinished transfers are retried after restart; a restarted experiment itself remains interrupted and requires the existing continuation/retry workflow.
+
+The storage status line distinguishes copying, verification, finalization, archive discovery/deletion and **Archiving paused while experiments are running**. These are normal activity states. It warns when an archive I/O step has no reported progress for over 15 seconds, rather than when the entire worker cycle takes 15 seconds. Existing transfer limits and experiment pauses still apply.
 
 During a run, local space and recording failures are checked about once per second. Falling below the threshold or a log/metadata write error fails the active run, triggers cleanup and cancels its queued remainder. Incomplete data is explicitly marked; failed metadata writes are retried once storage recovers. This is a guard, not a hard quota: a burst can fill the disk between checks, and filesystem I/O can still stall. The next run waits for enough local space.
 

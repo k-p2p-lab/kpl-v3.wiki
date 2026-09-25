@@ -181,7 +181,7 @@ ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 
 
 ## 결과 저장소 상태
 
-로그인이 필요한 `GET /api/v1/result-storage`는 `localDirectory`, `archiveDirectory`, `availableBytes`, `minFreeBytes`, `checking`, `checkStartedAt`, `lastCheckedAt`, 선택적 `error`를 반환합니다. 공간은 Controller의 로컬 데이터 파일시스템에서 측정하고 NAS 상태는 최근 백그라운드 작업 결과이므로 요청이 NAS 조회를 기다리지 않습니다. 오래 지속되는 `checking`은 파일시스템 작업이 막힌 상황일 수 있습니다. 대시보드는 화면이 보일 때 SSE와 별도로 이 작은 endpoint를 15초마다 조회합니다.
+로그인이 필요한 `GET /api/v1/result-storage`는 `localDirectory`, `archiveDirectory`, `availableBytes`, `minFreeBytes`, `checking`, `checkStartedAt`, `lastCheckedAt`, `phase`, `lastProgressAt`, `stalled`, 선택적 `error`를 반환합니다. 공간은 Controller의 로컬 데이터 파일시스템에서 측정하고 NAS 상태는 최근 백그라운드 작업 결과이므로 요청이 NAS 조회를 기다리지 않습니다. `phase`는 `preparing`, `discovering`, `copying`, `verifying`, `publishing`, `deleting`, 실험 중 대기인 `paused`, `idle`을 구분합니다. 서버는 아카이브 I/O 단계에서 진행 기록이 15초 넘게 갱신되지 않을 때만 `stalled`를 설정합니다. 전체 작업 시간, 로컬 준비, 의도적인 실험 대기는 지연 판정에서 제외합니다. 복사·검증은 청크 완료마다 진행 시각을 갱신하고 대기 후 재개할 때 타이머를 새로 시작합니다. UI는 서버 판정을 사용하므로 브라우저 시계 차이로 경고가 발생하지 않습니다. 진행 지연 표시이며 NAS 성능 측정이나 자동 작업 취소를 의미하지 않습니다. 대시보드는 화면이 보일 때 SSE와 별도로 이 작은 endpoint를 15초마다 조회합니다.
 
 결과 행에는 `local`, `pending`, `archiving`, `archived` 중 하나인 `storage: {state, error?, updatedAt}`를 포함합니다. 저장 상태는 실험 상태나 배치 평균 구성을 바꾸지 않습니다. `sourceBytes`는 NAS 로그 조각과 로컬 후속 기록을 각각 한 번만 셉니다. 보관한 원본 다운로드·분석에는 NAS 응답이 필요하지만 목록·메모는 로컬 인덱스를 사용합니다. 기존 NAS 결과는 시작 시·주기적 백그라운드 인덱스가 발견하면서 화면에 나타납니다.
 
