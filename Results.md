@@ -10,7 +10,7 @@ This guide owns saved source files, downloads, deletion, and backup boundaries. 
 
 **Saved results** supports searching by experiment name, batch ID, or run ID, together with **In progress**, **Completed**, and **Needs attention** status filters. A matching run keeps its whole batch visible, including previous attempts, so progress and batch actions remain available. Status filters use current attempts: **Completed** requires every current run in the group to be complete; **Needs attention** includes failed, interrupted, canceled, or unreadable results.
 
-The displayed count is the number of visible saved runs. Filters stay selected while the result list refreshes; **Clear filters** restores the full list. On mobile, result rows become cards with labeled times and wrapping action buttons. The Agent table remains horizontally scrollable.
+The displayed count is the number of visible saved runs. Filters stay selected while the result list refreshes. Choose a status directly in the selection bar; **All** removes only the status filter. The search field’s **Clear search** button removes only the search text. To restore the full list, clear the search and choose **All**. The status choices stay visible, in two rows on narrow screens, and support keyboard arrow keys. On mobile, result rows become cards with labeled times and wrapping action buttons. The Agent table remains horizontally scrollable.
 
 Within a repeated-run group in **Saved results**, rows are ordered by numeric **Run n of M** (1, 2, …, 10), including queued runs and retries. The order stays stable when a queued run starts; previous attempts remain in their separate table and entries without a valid iteration appear last. Batch groups keep their archive position.
 
