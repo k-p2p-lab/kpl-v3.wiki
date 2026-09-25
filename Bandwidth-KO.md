@@ -29,7 +29,7 @@ received bit/s = 8 × (receivedBytes_now - receivedBytes_previous) / elapsed_sec
 
 ## 저장과 품질
 
-`runs/<id>/events.jsonl`의 `type: "bandwidth"` 이벤트는 기존 `runId`, `agentId`, `nodeId`, `sessionId`, `sequence`, `timestamp`와 다음 typed 필드를 포함합니다.
+로컬 `current-run/<id>/`에 기록한 뒤 `runs/<id>/`에 보관하고 결과 내보내기의 `events.jsonl`로 합치는 `type: "bandwidth"` 이벤트는 기존 `runId`, `agentId`, `nodeId`, `sessionId`, `sequence`, `timestamp`와 다음 typed 필드를 포함합니다.
 
 ```json
 {"bandwidth":{"elapsedNs":5000000000,"receivedBytes":1000,"sentBytes":2000,"protocols":[{"protocol":"/meshsub/1.2.0","receivedBytes":1000,"sentBytes":2000}],"final":false}}

@@ -18,7 +18,7 @@ Within a repeated-run group in **Saved results**, rows are ordered by numeric **
 
 Choose **Add note** or **Edit note** beside a run's name in **Saved results**. A short preview appears in its row; the editor shows the complete plain-text note and its last saved time. Notes are shared by logged-in viewers, work for queued/running/finished results, and support up to **16 KiB of UTF-8 text**. Select **Save note** to persist changes, or leave the text empty and save to clear it. **Cancel** discards the current draft.
 
-Each run ID has its own note, including previous attempts in a repeated-run group. Retrying an experiment creates a new run ID and does not copy or overwrite the old attempt's note. Notes survive Controller restarts and are saved separately in `runs/<run-id>/note.json`, so experiment finalization cannot replace them. The result ZIP includes that file once a note has been saved; clearing keeps an empty record to protect against stale edits. Result deletion also deletes its note, and backups of `runs/` preserve notes.
+Each run ID has its own note, including previous attempts in a repeated-run group. Retrying an experiment creates a new run ID and does not copy or overwrite the old attempt's note. Notes survive Controller restarts and are saved separately in `current-run/<run-id>/note.json` and mirrored to the archive, so experiment finalization cannot replace them. The result ZIP includes that file once a note has been saved; clearing keeps an empty record to protect against stale edits. Result deletion also deletes its note, and backups must include local pending notes as well as archived copies.
 
 If another window changes the note, saving reports a conflict and keeps your draft. Choose **Review latest note** to display the current saved version alongside your draft, then edit and save again if you want to replace it. Storage errors also keep the draft open. Lists carry only a bounded preview; full notes load when the editor opens and are not added to the dashboard SSE stream. See the [note API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#result-notes).
 
@@ -38,7 +38,7 @@ Each ZIP contains:
 | `metrics.json` | Session-window delivery bounds, starting-cohort results, coverage, pending/unknown counts, first remote latency, observed duplicates, control breakdown and recorded bandwidth totals/quality rebuilt from the same event-log prefix; historical definitions stay legacy |
 | `export.json` | Export time, run state, active/partial flags, and the captured source file sizes |
 
-The export captures file sizes under the Controller's persistence lock and streams the ZIP after releasing that lock. Events appended later are excluded, so a slow download does not hold up telemetry writes. A completed run can still receive delayed telemetry: download again after collection has settled if you need those later records. `partial: false` indicates a terminal recorded run state, not a guarantee that no telemetry was lost. The archive does not contain message payloads, PCAP files, or the Prometheus/Grafana databases.
+The export captures local file boundaries and immutable archive references under the Controller's persistence lock and streams the ZIP after releasing that lock. Events appended later are excluded, so a slow download does not hold up telemetry writes. A completed run can still receive delayed telemetry: download again after collection has settled if you need those later records. `partial: false` indicates a terminal recorded run state, not a guarantee that no telemetry was lost. The archive does not contain message payloads, PCAP files, or the Prometheus/Grafana databases.
 
 **Source / Live source** excludes analysis caches, generated images, export-time derived files, and filesystem overhead. The Dashboard does not measure ZIP size automatically. [Download API details](https://github.com/k-p2p-lab/kpl-v3/wiki/API#saved-results-and-downloads) define `sourceBytes`, explicit HEAD requests, and cache headers.
 
@@ -56,9 +56,9 @@ Exports contain collected telemetry, including subscription-session start/checkp
 
 ## Delete saved results
 
-**Saved results → Delete** permanently deletes the selected run's scenario, metadata, notes, events, and live metric index after confirmation. Running/queued experiments, members of an active batch, and results being downloaded are protected. The deletion API is `DELETE /api/v1/results/{id}` with the login session. It does not stop Peers; previously scraped Prometheus/Grafana history remains. Deletion markers prevent late telemetry from recreating a deleted result; preserve them with Controller data in backups and migrations. See the [REST API guide](https://github.com/k-p2p-lab/kpl-v3/wiki/API) for status codes and download headers.
+**Saved results → Delete** permanently deletes the selected run's scenario, metadata, notes, events, and live metric index after confirmation. Running/queued experiments, members of an active batch, and results being downloaded are protected. Deletion first removes local records and persists a tombstone; the archive worker removes NAS files afterward, retrying if unavailable. The deletion API is `DELETE /api/v1/results/{id}` with the login session. It does not stop Peers; previously scraped Prometheus/Grafana history remains. Deletion markers prevent late telemetry from recreating a deleted result; preserve them with Controller data in backups and migrations. See the [REST API guide](https://github.com/k-p2p-lab/kpl-v3/wiki/API) for status codes and download headers.
 
-Explicit ZIP size requests (`HEAD`) and list inspections do not block deletion. Actual ZIP downloads (`GET`) protect their captured result until the request finishes. The delete request has a 30-second browser timeout; on timeout the Controller may still finish, so refresh or retry the same result. A slow follow-up list refresh does not keep the dialog controls disabled.
+List inspections do not block deletion. An explicit ZIP size request (`HEAD`) briefly protects an archived run while opening NAS source files; deletion can return `409` during that step. After capture, size calculation does not retain the deletion guard. Actual ZIP downloads (`GET`) protect their captured result until the request finishes. The delete request has a 30-second browser timeout; on timeout the Controller may still finish, so refresh or retry the same result. A slow follow-up list refresh does not keep the dialog controls disabled.
 
 The series header's **Delete group** confirms the saved-run count and deletes the entire batch through `DELETE /api/v1/result-batches/{batchId}`. Unlike individual-source deletion, this also removes the separate `batch-analyses/{batchId}` mean files and cancels pending analyses. All members are checked for activity/downloads before deletion starts. A storage error can leave partial progress; refresh and retry after resolving the error. Existing Prometheus/Grafana history remains.
 
@@ -80,15 +80,34 @@ Completed analysis survives Controller restart in the data volume. A new attempt
 
 Repetition **Analyze batch mean** jobs are stored separately in `<data-dir>/batch-analyses/{batchId}/job.json` and `result.json`. Their artifacts contain equal-run means, sample SDs, valid counts and compact inputs for reproducing overview charts. Individual-source deletion leaves an existing batch snapshot on disk; reanalysis after membership changes replaces the current batch files. Download analysis JSON or the mean PNG/CSV ZIP, and include both `runs` and `batch-analyses` in server backups. See [batch means](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization#batch-mean-for-repetitions-of-one-experiment) for eligibility, exclusions and sample-count semantics.
 
+## Local recording and archive storage
+
+The Controller treats `runs/` as potentially slow external storage. New runs record scenario, state, telemetry, observations and notes in **`<data-dir>/current-run/<run-id>/` on local storage**. Only mount `runs/` on the NAS; keep the data directory itself and `current-run/` local and persistent. Existing NAS results are discovered in the background at startup and approximately once per minute, without copying their large logs back onto local storage. Initial discovery can take time; the storage status line distinguishes discovery from an empty archive.
+
+A single archive worker copies eligible results to `runs/`, synchronizes and checks their SHA-256 digests, publishes an archive manifest, and then removes copied local logs and large per-run analysis files. Initial archives use a hidden `.incoming-<run-id>` directory before publication. A small local index remains in `current-run/`: scenario, experiment metadata, note, analysis job status, and `.kpl-archive.json`. This intentional metadata retention makes lists, notes, deletion and recovery decisions independent of NAS latency. Notes are saved locally immediately and mirrored later.
+
+The worker leaves active/queued runs, runs with known live Peers, and active analysis jobs local. It waits for a five-second quiet period on open logs and pauses copying and verification between 64 KiB chunks while an experiment is running. Background transfer/verification is limited to 8 MiB/s. Already issued filesystem operations cannot necessarily be canceled, and explicit downloads/analysis can still generate NAS traffic; this does not provide physical network isolation when the NAS and experiment share a NIC.
+
+Logs are sealed into immutable segments before transfer. Late telemetry is always appended locally, even after the earlier log was archived. Result downloads and analysis read the archived segments plus the captured local tail as one logical log, without double counting a segment left behind by an interrupted cleanup. **Use the download/analysis API for a complete result**: after late telemetry, the NAS `events.jsonl` alone may be only the first segment. Preserve `.kpl-archive.json` and all segment/object files when copying archive directories manually.
+
+**Local**, **Archive pending**, **Archiving** and **Archived** describe storage separately from experimental success/failure. A NAS outage preserves local data and does not stop local recording or metadata operations. Archived source downloads and analyses still need the NAS. A blocked mount can occupy the single archive worker or either of two bounded NAS readers, but no NAS filesystem operation holds the Controller's experiment persistence lock. Unfinished transfers are retried after restart; a restarted experiment itself remains interrupted and requires the existing continuation/retry workflow.
+
+The CLI and Swarm deployment default to requiring **1 GiB free locally before starting a run**. Set `--run-min-free-bytes` or `KPL_RUN_MIN_FREE_BYTES` (for example `sh scripts/swarm.sh configure KPL_RUN_MIN_FREE_BYTES=2147483648`), then redeploy; `0` disables this admission guard. A new submission below the threshold receives `507`. A repetition batch waits before its next run and remains cancelable; archival can free space while it waits. This is an admission threshold, not a reservation or a per-run size limit: provision enough local space for the largest run, analysis output, and any NAS outage backlog.
+
+After the first successful connection, `.archive-store-id` locally and `runs/.kpl-store-id` identify the archive destination. If the mount disappears or a different destination appears, copying is deferred instead of filling the directory beneath a missing mount. Ensure the intended NAS is mounted before the first initialization, and preserve both identifiers in backups. Changing archive destinations requires an intentional storage migration, not deleting these markers while the Controller is running.
+
 ## Storage and backups
 
-In Swarm with `KPL_STACK_NAME=kpl`, the `kpl_controller-data` volume on the control node is mounted at `/var/lib/kpl/data`. Run files are under `runs/<run-id>`. Ordinary service recreation and `swarm.sh remove` preserve the volume. There is no automatic raw-event retention limit or cross-node replication.
+In Swarm with `KPL_STACK_NAME=kpl`, the `kpl_controller-data` volume on the control node is mounted at `/var/lib/kpl/data`. Live files and the retained metadata index are under `current-run/<run-id>`; archived objects are under `runs/<run-id>`. Ordinary service recreation and `swarm.sh remove` preserve the volume. There is no automatic raw-event retention limit or cross-node replication.
 
 Preserve the entire Controller data directory, including hidden entries:
 
 | Content | What it preserves |
 | --- | --- |
-| `runs/` | Scenarios submitted to runs, metadata, logs, observations, notes, and per-run analysis |
+| `current-run/` | Local run files, unarchived telemetry, current notes/metadata, and the retained archive index |
+| `runs/` | NAS/local archive, including all hidden manifests, immutable segments and analysis objects |
+| `.archive-store-id` | Local archive destination identity; retain the matching `runs/.kpl-store-id` |
+| `.archived-deletions/` | Completed archive deletion bookkeeping |
 | `scenarios/` | Reusable scenario library |
 | `batch-analyses/` | Saved repetition means |
 | `agent-capacities.json` | Per-Agent capacity overrides keyed by Agent ID |

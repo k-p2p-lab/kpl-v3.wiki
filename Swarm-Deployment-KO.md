@@ -305,6 +305,10 @@ Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, �
 
 Controller 기록, Prometheus 시계열과 Grafana 데이터는 `KPL_CONTROL_NODE_ID`의 별도 named volume에 저장됩니다. 일반 서비스 재생성과 `swarm.sh remove`는 이 volume을 보존합니다. 시나리오, 실행 기록과 삭제 표식을 유지하려면 Controller 데이터 디렉터리 전체를 보존하고 Prometheus 이력과 Grafana 설정이 필요하면 별도로 백업하십시오. Volume 삭제는 일반 종료 절차에 포함되지 않습니다. 사용자 지정 저장소나 bind mount를 사용하면 컨테이너 UID/GID의 쓰기 권한을 확인하고 경로가 Docker daemon 호스트에서 해석됨을 고려하십시오.
 
+Controller 데이터 volume은 로컬에 유지하고 필요하면 `/var/lib/kpl/data/runs` 하위 디렉터리만 NAS에 마운트하십시오. 실행 중 기록과 작은 보관 인덱스는 `/var/lib/kpl/data/current-run`을 사용합니다. NAS 복사·검증·삭제는 실험 저장과 독립적으로 처리하며 미보관 파일은 서비스 재생성 후에도 유지합니다. 두 디렉터리와 숨김 저장·삭제 manifest를 함께 백업해야 합니다. 기존 NAS 결과는 재시작 후 비동기 인덱스로 발견합니다. [결과 저장소](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#로컬-기록과-nas-보관)를 참고하십시오.
+
+`KPL_RUN_MIN_FREE_BYTES` 기본값은 `1073741824`(1 GiB)이며 `swarm.sh configure`로 보존합니다. NAS 용량이 아닌 Run 시작에 필요한 로컬 여유 공간을 지정합니다. 기준보다 작으면 배치는 Run 사이에서 대기하며 `0`이면 검사를 끕니다. 설정 변경은 정상 배포 절차로 반영하십시오. NAS 장애 동안 미보관 결과가 로컬에 쌓일 수 있으므로 가장 큰 Run과 예상 대기 분량을 수용하도록 로컬 volume을 준비해야 합니다.
+
 Controller 데이터 디렉터리에 쓸 수 없으면 시작이 실패합니다. 실행 메타데이터는 임시 파일에 쓴 뒤 같은 파일시스템에서 rename하여 부분 JSON 읽기를 방지하며 이벤트 로그는 append로 기록합니다. 쓰기마다 강제로 디스크에 동기화하지 않으므로 전원 장애 때 최근 기록을 잃을 수 있습니다. 재시작 후 보존 결과에 접근할 수 있지만 실시간 실행과 counter는 복원하지 않습니다.
 
 백그라운드 분석의 상태·완료 JSON·비교 요약도 Controller 볼륨에 보존됩니다. 완료 결과는 재시작 후 재사용하며 미완료·취소 작업은 다시 접수합니다. 일반 실행 ZIP에는 이 분석 캐시가 포함되지 않으므로 보존 경계는 [분석 파일과 이미지](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#분석-파일과-이미지-보존)를 참고하십시오.

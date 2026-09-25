@@ -33,6 +33,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` / `POST` | `/api/v1/scenarios` | 시나리오 요약 목록 조회 또는 검증한 `{name, yaml}` 저장 |
 | `POST` | `/api/v1/scenarios/validate` | 원본 YAML을 저장·실행 없이 검증. 로그인 필요 |
 | `GET` / `PUT` / `DELETE` | `/api/v1/scenarios/{id}` | 저장 시나리오 하나를 불러오기, 갱신 또는 삭제 |
+| `GET` | `/api/v1/result-storage` | 로컬 여유 공간·시작 기준과 캐시된 NAS 보관 상태. 요청 중 NAS를 조회하지 않음 |
 | `GET` | `/api/v1/results` | 이전 Controller 실행에서 저장한 실험을 포함하는 결과 목록 |
 | `GET` / `PUT` | `/api/v1/results/{id}/note` | 실행별 공유 메모 조회·저장. revision으로 동시 수정 충돌 감지 |
 | `DELETE` | `/api/v1/results/{id}` | 비활성 저장 결과 삭제. 진행 중 배치·다운로드 보호 |
@@ -142,13 +143,13 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 
 결과 API는 시작 시각 최신순을 유지하되 queued처럼 시작 시각이 같으면 배치·회차·ID 순서로 정렬합니다.
 
-typed 대역폭 표본을 포함한 원시 이벤트는 `<data-dir>/runs/<run-id>/events.jsonl`, 실행 입력은 같은 디렉터리의 `scenario.yaml`, 실험 메타데이터는 `experiment.json`, 수집한 그래프 표본·토폴로지·점수 요약은 선택적 `observations.jsonl`에 저장됩니다. 로컬 Controller의 기본 data 디렉터리는 `data`입니다. Swarm에서는 영구 `controller-data` 볼륨을 `/var/lib/kpl/data`에 마운트하며, 실험별 파일은 그 아래 `runs/<run-id>`에 저장됩니다.
+원시 이벤트와 관측은 로컬 `<data-dir>/current-run/<run-id>/`에 기록합니다. 보관 작업자는 검증한 로그 조각과 큰 개별 분석 파일을 `<data-dir>/runs/<run-id>/`로 옮기고 작은 로컬 메타데이터 인덱스를 유지합니다. 기본 로컬 data 디렉터리는 `data`이며 Swarm은 `/var/lib/kpl/data`에 마운트합니다. NAS에는 `runs/`만 둘 수 있습니다. 복사·늦은 로그·복구·백업 규칙은 [로컬 기록과 NAS 보관](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#로컬-기록과-nas-보관)을 참고하십시오.
 
 대시보드의 **Download results**로 실험 결과를 ZIP으로 받을 수 있습니다. **Saved results**에는 이전 Controller 실행에서 보존된 결과도 표시되며, **Refresh**로 목록을 다시 읽습니다. 실행 중 실험의 **Download snapshot**은 다운로드 시작 시점까지 저장된 기록을 담습니다. 최근 300개 이벤트 버퍼와 별개로 저장된 전체 이벤트 로그를 내보냅니다. 파일 구성과 수집 한계는 [실험 결과 다운로드](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#실험-결과-다운로드)를 참고하십시오.
 
-`GET /api/v1/results`는 저장 기록을 반환합니다. 결과 목록의 `sourceBytes`는 `scenario.yaml`, `experiment.json`, `events.jsonl`, `observations.jsonl`, 선택적 `note.json` 중 현재 존재하는 일반 파일의 크기를 합산한 바이트 수입니다. 로그 본문을 읽거나 분석·압축하지 않고 파일 통계만 조회하므로 큰 결과도 용량을 빠르게 표시합니다. 생성된 분석 캐시·이미지, 다운로드 시 생성하는 `metrics.json`·`export.json`, 파일시스템 할당 오버헤드는 제외합니다. 메타데이터가 손상되어도 원본 파일 크기를 조회할 수 있으면 용량을 표시합니다. 원본 파일 자체의 통계를 읽을 수 없으면 `sourceBytes`를 생략하고 화면에는 **Source · —**로 표시합니다.
+`GET /api/v1/results`는 저장 기록을 반환합니다. 결과 목록의 `sourceBytes`는 `scenario.yaml`, `experiment.json`, `events.jsonl`, `observations.jsonl`, 선택적 `note.json` 의 로컬 파일과 인덱스에 등록된 NAS 객체를 합한 논리 크기입니다. NAS에 접속하거나 로그 본문을 읽고 분석·압축하지 않고 로컬 파일 통계와 보관 인덱스만 조회하므로 큰 결과도 용량을 빠르게 표시합니다. 생성된 분석 캐시·이미지, 다운로드 시 생성하는 `metrics.json`·`export.json`, 파일시스템 할당 오버헤드는 제외합니다. 메타데이터가 손상되어도 원본 파일 크기를 조회할 수 있으면 용량을 표시합니다. 원본 파일 자체의 통계를 읽을 수 없으면 `sourceBytes`를 생략하고 화면에는 **Source · —**로 표시합니다.
 
-`DELETE /api/v1/results/{id}`는 삭제 성공 시 `204`, 결과가 없으면 `404`, 실행·배치가 활성 상태이거나 실제 `GET` 다운로드가 결과를 사용 중이면 `409`를 반환합니다. 직접 요청한 `HEAD` 크기 계산과 목록 조회는 다운로드 충돌로 처리하지 않습니다.
+`DELETE /api/v1/results/{id}`는 로컬 삭제와 삭제 표식 저장 성공 시 `204`(NAS 파일은 비동기 삭제), 결과가 없으면 `404`, 실행·배치가 활성 상태이거나 실제 `GET` 다운로드가 결과를 사용 중이면 `409`를 반환합니다. 목록 조회는 다운로드 충돌로 처리하지 않습니다. NAS 파일 descriptor를 여는 짧은 보호 구간에는 `409`가 가능하며 HEAD는 descriptor 캡처 후 이 보호를 해제합니다.
 
 `DELETE /api/v1/result-batches/{batchId}`는 로그인 세션과 정확한 배치 ID를 사용합니다. 파일을 삭제하기 전에 전체 구성원을 검사하며 실행·정리 중인 run이나 구성원의 ZIP 다운로드가 있으면 `409`를 반환합니다. 실패·취소 run을 포함한 모든 저장 구성원, 개별 분석, 별도 통합 평균을 제거합니다. 성공 시 `200`과 `{"deletedIds":["run-id", "..."]}`를 반환하며 그룹이 없으면 `404`입니다. 원본 없이 남은 통합 평균도 제거할 수 있습니다. 저장 장치 오류는 `500`이며 일부 삭제가 끝났을 수 있으므로 목록을 갱신하고 저장 오류를 해결한 뒤 재시도하십시오. 브라우저는 요청에 30초 제한 시간을 적용하며 그 이후에도 Controller에서 완료될 수 있습니다.
 
@@ -160,13 +161,21 @@ Controller 시작 후 첫 HEAD나 원본 파일·상태 변경 뒤에는 캡처�
 
 ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 ID·메시지/수신 쌍에 비례한 메모리가 필요합니다.
 
+## 결과 저장소 상태
+
+로그인이 필요한 `GET /api/v1/result-storage`는 `localDirectory`, `archiveDirectory`, `availableBytes`, `minFreeBytes`, `checking`, `checkStartedAt`, `lastCheckedAt`, 선택적 `error`를 반환합니다. 공간은 Controller의 로컬 데이터 파일시스템에서 측정하고 NAS 상태는 최근 백그라운드 작업 결과이므로 요청이 NAS 조회를 기다리지 않습니다. 오래 지속되는 `checking`은 파일시스템 작업이 막힌 상황일 수 있습니다. 대시보드는 화면이 보일 때 SSE와 별도로 이 작은 endpoint를 15초마다 조회합니다.
+
+결과 행에는 `local`, `pending`, `archiving`, `archived` 중 하나인 `storage: {state, error?, updatedAt}`를 포함합니다. 저장 상태는 실험 상태나 배치 평균 구성을 바꾸지 않습니다. `sourceBytes`는 NAS 로그 조각과 로컬 후속 기록을 각각 한 번만 셉니다. 보관한 원본 다운로드·분석에는 NAS 응답이 필요하지만 목록·메모는 로컬 인덱스를 사용합니다. 기존 NAS 결과는 시작 시·주기적 백그라운드 인덱스가 발견하면서 화면에 나타납니다.
+
+새 `POST /api/v1/experiments` 요청은 로컬 여유가 설정 기준보다 작으면 `507`입니다. 반복·재개 배치는 다음 Run 전에 `phaseName: "Waiting for local result storage"`인 대기 상태가 될 수 있으며 취소할 수 있습니다. 표준 CLI 기본값은 `--run-min-free-bytes` / `KPL_RUN_MIN_FREE_BYTES`의 1 GiB이고 0이면 시작 검사를 끕니다. 이 기준은 크기가 정해지지 않은 활성 Run의 전체 공간을 예약하지는 않습니다.
+
 ## 결과 메모
 
 `GET /api/v1/results/{id}/note`는 `Cache-Control: no-store`와 `{runId, text, revision, updatedAt?}`를 반환합니다. 메모가 없으면 `text`는 빈 문자열, revision은 `"0"`이며 시각은 생략합니다. 조회·저장 모두 로그인 세션이 필요합니다. `PUT`은 `X-KPL-Request: dashboard`와 마지막 조회에서 받은 revision을 포함한 JSON `{text, revision}`을 요구합니다. 성공하면 `200`과 저장 레코드를 반환하며 내용이 바뀌면 새 불투명 revision을 발급합니다. `updatedAt`은 UTC RFC 3339 시각입니다. 오래된 revision은 `409`를 반환하므로 최신 내용을 조회·검토한 후 다시 제출하십시오. 메모는 세션별 비공개 데이터가 아닌 공유 기록입니다.
 
 본문은 디코딩된 UTF-8 기준 최대 16,384바이트입니다. 공백만 입력하면 메모를 비우고, 그 외에는 공백과 줄바꿈을 보존합니다. 필수 필드 누락/null, 알 수 없는 필드, 후행 JSON과 본문 용량 초과는 `400`입니다. JSON 이스케이프와 메타데이터를 고려해 요청 전체는 `6 * 16,384 + 4,096`바이트까지 허용하며 초과 시 `413`입니다. 잘못되거나 없거나 삭제된 run ID는 `404`입니다. 저장소 오류는 `500`이며 읽을 수 없는 기존 메모를 임의로 교체하지 않습니다. 내용이 같으면 revision과 저장 시각을 유지합니다.
 
-Controller는 결과 삭제와 동일한 저장 잠금 아래 `runs/<run-id>/note.json`을 원자적으로 교체합니다. 비운 메모도 revision을 유지하여 오래된 편집으로 내용이 복원되지 않게 합니다. 기존 결과를 마이그레이션할 필요가 없고 실험 메타데이터나 분석 캐시를 다시 쓰지 않습니다. 실행·다운로드 도중에도 수정할 수 있으며 이미 캡처한 ZIP은 당시 메모 버전을 유지합니다. `GET /api/v1/results`는 비어 있지 않은 메모에 선택적 `note: {preview, updatedAt}`를 추가합니다. 미리보기는 공백을 정리하고 Unicode 코드 포인트 160개와 말줄임표로 제한하므로 전체 본문은 개별 메모 API로 조회하십시오. 대시보드 SSE에는 메모가 들어가지 않습니다.
+Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-run/<run-id>/note.json`을 원자적으로 교체하고 `runs/<run-id>/note.json`에 비동기 반영합니다. 비운 메모도 revision을 유지하여 오래된 편집으로 내용이 복원되지 않게 합니다. 기존 결과를 마이그레이션할 필요가 없고 실험 메타데이터나 분석 캐시를 다시 쓰지 않습니다. 실행·다운로드 도중에도 수정할 수 있으며 이미 캡처한 ZIP은 당시 메모 버전을 유지합니다. `GET /api/v1/results`는 비어 있지 않은 메모에 선택적 `note: {preview, updatedAt}`를 추가합니다. 미리보기는 공백을 정리하고 Unicode 코드 포인트 160개와 말줄임표로 제한하므로 전체 본문은 개별 메모 API로 조회하십시오. 대시보드 SSE에는 메모가 들어가지 않습니다.
 
 ## 백그라운드 분석
 

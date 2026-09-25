@@ -23,7 +23,7 @@ Counters start at host creation. Sampling starts after the initial Controller cl
 
 ## Persistence and quality
 
-`type: "bandwidth"` events in `runs/<id>/events.jsonl` contain `bandwidth: {elapsedNs, receivedBytes, sentBytes, protocols: [{protocol, receivedBytes, sentBytes}], final}` and the usual `runId`, `agentId`, `nodeId`, `sessionId`, `sequence` and `timestamp` fields. For example:
+`type: "bandwidth"` events in the exported `events.jsonl` (recorded in local `current-run/<id>/` and later archived in `runs/<id>/`) contain `bandwidth: {elapsedNs, receivedBytes, sentBytes, protocols: [{protocol, receivedBytes, sentBytes}], final}` and the usual `runId`, `agentId`, `nodeId`, `sessionId`, `sequence` and `timestamp` fields. For example:
 
 ```json
 {"bandwidth":{"elapsedNs":5000000000,"receivedBytes":1000,"sentBytes":2000,"protocols":[{"protocol":"/meshsub/1.2.0","receivedBytes":1000,"sentBytes":2000}],"final":false}}
