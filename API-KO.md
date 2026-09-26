@@ -22,6 +22,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` | `/api/v1/prometheus/agent-targets` | metrics URL을 알린 online Agent의 Prometheus HTTP service-discovery group |
 | `GET` | `/api/v1/snapshot` | 노드 `peerScores`를 포함한 대시보드 전체 snapshot |
 | `GET` | `/api/v1/agents` | Agent 상태 |
+| `POST` | `/api/v1/agents/refresh` | Offline을 포함한 등록 Agent·Peer 상태 조회; Agent별 실패 정보 반환 |
 | `PUT` | `/api/v1/agents/{agentID}/capacity` | `{capacity: 100}`으로 Agent별 예외값 지정, `{capacity: null}`로 CLI 기본값 복원 |
 | `GET` | `/api/v1/nodes` | inspection으로 수집한 `peerScores`를 포함한 Peer 상태 |
 | `GET` | `/api/v1/network` | `peerScores`가 포함된 Peer, 연결 edge와 전파 지표 |
@@ -57,6 +58,10 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 Bootstrap 응답은 `{nodeId, peerId, addresses}` 항목 배열이며 비어 있으면 `null`입니다. Discovery와 달리 bootstrap은 Agent online 상태로 필터링하지 않습니다. Discovery는 후보가 없을 때 빈 배열을 반환하며 각 항목에는 `subscribed` flag도 포함합니다. 조건에 맞는 전체 후보를 반환하고, 요청하는 Peer가 [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO#bootstrap과-topic-discovery)에 설명한 rendezvous 순위, connection budget과 retry를 적용합니다.
 
 `/api/v1/prometheus/controller-targets`는 Controller의 `--metrics-url` (`KPL_CONTROLLER_METRICS_URL`)을 광고하며 미설정 시 `[]`를 반환합니다. 인증 없이 조회하는 읽기 전용 endpoint입니다. URL은 HTTP(S)의 `/metrics` 경로여야 하며 인증정보·query·fragment·loopback/unspecified 주소를 허용하지 않습니다. Swarm helper가 control 노드 주소와 `KPL_HTTP_PORT`로 자동 설정합니다.
+
+## Agent 새로고침
+
+`POST /api/v1/agents/refresh`는 로그인 세션과 `X-KPL-Request: dashboard`를 요구합니다. Offline 기록을 포함한 등록된 모든 Agent에서 최신 Agent·Peer 상태를 조회합니다. 최대 4개를 동시에 조회하며 전체 제한 시간은 15초입니다. 응답은 `200`과 `{agents, requested, refreshed, failures}`이며 각 실패 항목에는 `{id, name, error}`가 포함됩니다. 일부 조회가 실패해도 해당 Agent 기록과 다른 Agent의 성공한 갱신을 유지합니다. Offline 판정에는 기존 heartbeat 만료 기준을 적용합니다. 이미 새로고침 중이면 `409`를 반환합니다. Agent를 재시작하거나 현재 Controller에 한 번도 등록되지 않은 호스트를 탐색하는 동작은 아닙니다.
 
 ## Agent 용량 설정
 

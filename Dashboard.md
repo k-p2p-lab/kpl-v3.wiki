@@ -40,6 +40,8 @@ Click or tap a tab to open its full-width workspace. With a tab focused, use Lef
 
 The URL records the selected tab (`#network`, `#experiments`, `#agents`, `#events`, or `#results`), so reload, direct links, and browser Back/Forward restore that view. Without a tab in the URL, Network Overview opens first. Submitting a run from the scenario editor, or continuing/retrying a saved batch, opens Exp Progress.
 
+**Agent status → Refresh Agents** queries registered Agents again, including offline ones, and updates their Agent/Peer state. The button shows progress and reports how many Agents refreshed; unavailable Agents are named while the existing list stays visible. This checks current status without restarting running Peers. Agents that have never registered must first connect to the Controller.
+
 Experiments, background analysis, and live updates continue across tab changes. Leaving Network Overview stops layout animation; returning displays the latest topology while preserving filters, selection when the Peer still exists, and the Pause motion preference. The metrics row and its live values are shared across all tabs; switching tabs also preserves an expanded metric card.
 
 ## Login and live updates

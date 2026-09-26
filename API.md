@@ -22,6 +22,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `GET` | `/api/v1/prometheus/agent-targets` | Prometheus HTTP service-discovery groups for online Agents with advertised metrics URLs |
 | `GET` | `/api/v1/snapshot` | Full dashboard snapshot, including node `peerScores` |
 | `GET` | `/api/v1/agents` | Agent state |
+| `POST` | `/api/v1/agents/refresh` | Refresh registered Agent/Peer status, including offline Agents; returns per-Agent failures |
 | `PUT` | `/api/v1/agents/{agentID}/capacity` | Set an Agent capacity override with `{capacity: 100}`; `{capacity: null}` restores its CLI default |
 | `GET` | `/api/v1/nodes` | Peer state, including inspected `peerScores` |
 | `GET` | `/api/v1/network` | Peers with `peerScores`, connection edges, and propagation metrics |
@@ -57,6 +58,10 @@ The `runId` query parameter on `/api/v1/bootstrap` is required. The registry ret
 The bootstrap response is an array of `{nodeId, peerId, addresses}` records (or `null` when empty). Unlike discovery, bootstrap does not filter on Agent online status. Discovery returns an array, empty when no candidates match, with an additional `subscribed` flag. It returns the full eligible candidate set; the requesting Peer applies rendezvous ranking, connection budgets, and retries as described in [topology](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology#bootstrap-and-topic-discovery).
 
 `/api/v1/prometheus/controller-targets` advertises the Controller `--metrics-url` (`KPL_CONTROLLER_METRICS_URL`) and returns `[]` when it is unset. It is a public, read-only endpoint; the URL must be HTTP(S), end in `/metrics`, and have no credentials, query, fragment, or loopback/unspecified address. The Swarm helper supplies the control node address and `KPL_HTTP_PORT` automatically.
+
+## Agent refresh
+
+`POST /api/v1/agents/refresh` requires a logged-in session and `X-KPL-Request: dashboard`. It polls all registered Agents, including offline records, for their current Agent/Peer status. At most four checks run concurrently, with a 15-second overall deadline. It returns `200` with `{agents, requested, refreshed, failures}`; each failure contains `{id, name, error}`. Partial failures retain the Agent records and do not discard successful updates. Normal heartbeat expiry still determines offline state. A concurrent refresh returns `409`. This operation does not restart Agents or discover hosts that have never registered with the current Controller.
 
 ## Agent capacity settings
 

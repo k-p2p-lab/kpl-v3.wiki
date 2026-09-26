@@ -151,6 +151,14 @@ helper는 `.env.swarm`의 허용된 `KEY=VALUE` 항목을 **문자 그대로** �
 
 Agent는 배치된 노드의 로컬 Docker socket만 사용하며 manager API 접근이 필요 없습니다. `{{.Service.Name}}-{{.Node.ID}}`로 ID를 만들고 자신의 task가 연결된 Peer overlay IPv4를 `advertise-url`과 `self-url`로 사용합니다. 해당 daemon의 Swarm `NodeAddr`를 읽어 host-mode 포트를 통한 별도 metrics URL도 알립니다. control API는 overlay 내부 TCP 8090에 유지되고 게시되지 않으며 Peer control 및 libp2p 포트도 게시하지 않습니다. 서비스 VIP나 공통 DNSRR 주소는 개별 Agent를 안정적으로 식별할 수 없습니다. Agent는 시작 시 실제 로컬 image ID를 확인하여 Peer 생성에 사용하므로 같은 노드의 Agent·Peer 바이너리가 일치합니다. [Swarm global 서비스와 템플릿](https://docs.docker.com/engine/swarm/services/)
 
+### Agent 시작과 재연결
+
+Swarm 진입 스크립트는 task 주소, 노드 주소, 이미지 조회를 2초 간격으로 최대 5회 시도합니다. 각 Docker 조회에는 5초 제한과 이후 1초의 강제 종료 유예를 적용합니다. 아직 비어 있는 메타데이터는 재시도하고, 잘못된 주소나 포트 설정은 명시적으로 실패합니다. 이후 Agent가 runtime을 검사하고 자신의 Agent·network 소유 범위에 남은 Peer를 최대 4개씩 병렬 정리합니다. 정리에 성공해야 Controller에 등록합니다.
+
+선택한 노드가 **Agent status**에 없다면 `sh scripts/swarm.sh logs agent`를 확인하십시오. `Waiting for ...`는 지연 중인 Docker 조회 단계를 나타냅니다. Agent는 `agent startup checking Docker runtime`, `agent startup cleaning previous Peer containers`, 소요 시간이 포함된 `agent startup cleanup complete`, `agent registered`를 차례로 기록합니다. task가 실행 중이어도 마지막 등록 로그가 없다면 아직 Controller에서 사용할 수 없습니다. Peer 정리에 실패하면 오류를 유지하며 남은 컨테이너를 빈 용량으로 처리하지 않습니다.
+
+일시적인 heartbeat 통신 오류나 HTTP 5xx 응답은 이미 전달한 Peer 이력의 확인 상태를 유지한 채 heartbeat를 재시도합니다. Controller 재시작 등으로 등록 충돌 응답(HTTP 409)을 받으면 재등록하고 Peer 목록을 다시 전송합니다. 일시 장애 때마다 종료된 Peer 전체를 반복 업로드하지 않으면서 Controller의 등록 정보 유실에도 복구할 수 있습니다.
+
 ## 동일 태그로 이미지 업데이트
 
 `kpl-v3` 소스 저장소를 갱신한 뒤 진행 중 실험을 마치고 실행하십시오.

@@ -151,6 +151,14 @@ For `publish`, keep a custom configuration outside the repository or in a root `
 
 Agents use only their local node's Docker socket and do not require access to the manager API. Each Agent derives its ID from `{{.Service.Name}}-{{.Node.ID}}` and uses its own task's Peer overlay IPv4 for `advertise-url` and `self-url`. It reads that daemon's Swarm `NodeAddr` to advertise a separate metrics URL through the host-mode port. The control API remains on TCP 8090 inside the overlays and is not published; Peer control and libp2p ports are not published either. A service VIP or shared DNSRR address cannot identify an individual Agent reliably. At startup, an Agent resolves its actual local image ID for Peer creation, keeping Agent and Peer binaries identical on that node. [Swarm global services and templates](https://docs.docker.com/engine/swarm/services/)
 
+### Agent startup and reconnection
+
+The Swarm entrypoint retries task address, node address and image discovery up to five times, waiting two seconds between attempts. Each Docker query has a five-second timeout followed by a one-second kill grace period. Empty metadata is retried; invalid addresses and port settings fail explicitly. The Agent then validates the runtime and removes leftover Peers in its own Agent/network ownership scope, with at most four removals in parallel. It registers only after that cleanup succeeds.
+
+Inspect `sh scripts/swarm.sh logs agent` when a selected node is missing from **Agent status**. `Waiting for ...` identifies the Docker discovery stage. The Agent logs `agent startup checking Docker runtime`, `agent startup cleaning previous Peer containers`, `agent startup cleanup complete` (with elapsed time), then `agent registered`. A running task without the final registration message is not yet available to the Controller. Cleanup failures remain errors rather than exposing leftover containers as free capacity.
+
+Temporary heartbeat transport errors or HTTP 5xx responses retry heartbeat without resetting acknowledged Peer history. A registration conflict (HTTP 409, including after a Controller restart) triggers registration and inventory replay. This keeps a transient outage from repeatedly uploading all stopped Peers while retaining recovery after Controller state loss.
+
 ## Update an image using the same tag
 
 After updating the `kpl-v3` source repository, finish active experiments, then run:
