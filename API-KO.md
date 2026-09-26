@@ -34,7 +34,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` / `POST` | `/api/v1/scenarios` | 시나리오 요약 목록 조회 또는 검증한 `{name, yaml}` 저장 |
 | `POST` | `/api/v1/scenarios/validate` | 원본 YAML을 저장·실행 없이 검증. 로그인 필요 |
 | `GET` / `PUT` / `DELETE` | `/api/v1/scenarios/{id}` | 저장 시나리오 하나를 불러오기, 갱신 또는 삭제 |
-| `GET` | `/api/v1/result-storage` | 로컬 여유 공간·시작 기준과 캐시된 NAS 보관 상태. 요청 중 NAS를 조회하지 않음 |
+| `GET` | `/api/v1/result-storage` | 로컬 여유 공간·시작 기준과 캐시된 NAS 보관 상태. 요청 중 NAS를 조회하지 않음 저장 상태 변경 시에만 로컬 결과 목록을 갱신할 수 있는 `resultsRevision` 문자열을 포함합니다. 숫자로 변환하지 않고 토큰으로 비교하십시오. |
 | `GET` | `/api/v1/results` | 이전 Controller 실행에서 저장한 실험을 포함하는 결과 목록 |
 | `GET` / `PUT` | `/api/v1/results/{id}/note` | 실행별 공유 메모 조회·저장. revision으로 동시 수정 충돌 감지 |
 | `GET` / `PUT` | `/api/v1/result-batches/{batchId}/note` | 개별 Run 메모와 독립적인 그룹 메모 조회·저장. revision으로 동시 수정 충돌 감지 |
