@@ -116,6 +116,20 @@ Agent Status의 **Interval measurement**에서 **Start measurement**로 Controll
 
 Swarm은 `KPL_SWARM_TASK_NAME`의 task 이름으로 Agent 자신을 식별하고 기존 Docker socket mount에서 읽기 전용 조회를 수행합니다. 별도 실행에서는 `--self-container <container-name>`, `--docker-socket <socket-path>`를 지정할 수 있습니다. 식별자나 socket이 없으면 Peer만 합산해 표시하지 않고 KPL 측정을 사용할 수 없다고 알립니다. Controller의 이력 조회 주소는 `--prometheus-url` / `KPL_PROMETHEUS_URL`이며 stack은 `http://prometheus:9090`, 별도 Controller의 기본값은 `http://127.0.0.1:9090`입니다. Prometheus가 없어도 현재값은 표시합니다. 이력 다운로드는 대시보드 로그인을 사용하며 동시 요청 2개·15초·응답 16 MiB·250,000개 표본으로 제한하므로 큰 요청은 기간을 줄이십시오. 수집을 적용하려면 Controller·Agent를 재빌드·재배포하고 버전이 붙은 Grafana dashboard config도 반영해야 합니다. 과거에 수집하지 않은 값은 소급 생성할 수 없습니다.
 
+### Controller 및 관리 서비스
+
+**Agent Status → Controller & services**는 Agent 목록 위에 Controller, Prometheus, Grafana와 자원 수집기의 상태를 별도로 표시합니다. 각 카드에는 서비스명과 Docker 호스트, 컨테이너 실행 상태, 호스트 전체를 100%로 계산한 CPU, working-set 메모리, 측정/대상 컨테이너 수가 표시되며 Controller 가동 시간도 제공합니다. Running은 Docker 컨테이너의 실행 상태이며 애플리케이션 준비 완료를 보장하지 않습니다. 서비스 중단, 인벤토리 조회 실패, 오래된 수집기 보고를 CPU·메모리 0으로 기록하지 않습니다. 일부만 측정되면 성공한 컨테이너 값을 표시하고, 30초가 지난 보고는 stale로 처리합니다.
+
+스택은 대상 Linux Swarm 노드마다 `resource-monitor` 태스크를 하나 배포합니다. Agent 배치 라벨이나 UI의 Agent 활성화 설정과 독립적으로 동작합니다. 기존 Docker 샘플러를 재사용하여 약 10초 간격, 동시 GET 요청 최대 4개, 샘플링 제한 시간 8초로 수집하며 새 컨테이너의 CPU 카운터 준비 대기는 함께 수행합니다. 자신의 스택에 속하며 **컨테이너 라벨** `io.kpl.resource-monitor=true`가 있는 컨테이너만 선택하고 소유권을 재확인합니다. Agent와 managed Peer는 중복 집계를 피하기 위해 제외합니다. 기본 라벨 대상은 Controller·Prometheus·Grafana·수집기 자체이며 수집기 비용은 `monitor` 범위에 따로 기록합니다. 설정된 제어 노드는 처음부터 실행되지 못한 기본 서비스도 누락 상태로 보고합니다. 같은 스택의 다른 관리 서비스도 이 컨테이너 라벨로 참여할 수 있습니다. 다른 호스트의 복제본은 별도 레코드로, 같은 호스트의 복제본은 해당 호스트 CPU 분모로 합산합니다.
+
+수집기는 로컬 Docker 소켓과 클러스터 보고용 인증 정보를 사용합니다. 웹 Controller에는 Docker 소켓을 추가하지 않고 기존 사용자 권한을 유지합니다. 읽기 전용 소켓 마운트 자체가 Docker API 메서드를 제한하지는 않으며, 수집 코드에서 GET 요청만 사용합니다. 제한된 크기의 인증 보고를 monitoring 오버레이로 보내고 Controller는 노드별 최신 보고만 캐시합니다. 이력은 `runs`가 아닌 Prometheus에 남습니다. UI는 Agent 탭이 보일 때만 서비스 현재 값을 조회하며 SSE에 서비스 이력을 추가하지 않습니다. 10분 동안 보고하지 않은 호스트는 실시간 목록에서 만료되고 Prometheus 이력은 유지됩니다.
+
+Controller `/metrics`에 `kpl_service_cpu_usage_percent`, `kpl_service_cpu_usage_cores`, `kpl_service_cpu_capacity_cores`, `kpl_service_memory_working_set_bytes`, `kpl_service_memory_usage_bytes`, `kpl_service_resource_containers` (`kind=expected|measured`), `kpl_service_resource_sample_complete`, `kpl_service_resource_sample_timestamp_seconds`를 추가했습니다. 라벨은 `service`, `node_id`, `scope` (`controller`, `third_party`, `monitor`)입니다. `kpl_service_running`은 신선한 인벤토리에서 실행/부재를 1/0으로 기록하며 unknown·stale에서는 생략합니다. `kpl_service_resource_report_fresh`는 정상·신선한 보고와 실패·오래된 보고를 구분합니다. 이 지표는 Agent 비활성화 및 Grafana Agent 필터와 독립적입니다. Grafana의 **Controller and supporting services** 영역에 CPU, 두 메모리 지표, 커버리지, 실행 상태, 보고 상태 그래프가 표시됩니다.
+
+기존 **Start measurement / Stop measurement**가 저장하는 같은 구간에 서비스와 Agent/Peer 세 범위가 함께 포함됩니다. 현재 값·최근 이력·구간·요약 CSV는 기존 열을 유지하고 `entity_type`, `service`, `node_id`, `node_name`을 뒤에 추가합니다. Agent 행은 `entity_type=agent` (현재 합계는 `agent_total`), 서비스 행은 `service`이며 Agent 식별자 열은 비워 둡니다. 이력은 안정적인 노드 ID를 사용하고 `node_name`은 비워 둡니다. 유형·서비스·노드·범위를 함께 구분해야 하며 `scope=third_party`가 같다고 서로 다른 서비스를 합치거나, 다른 호스트의 CPU 백분율을 더하거나, 중복되는 Agent 세 범위를 더하면 안 됩니다. 실행·보고 상태는 단위가 `boolean`인 이력 지표이며 평균은 확보된 scrape 표본 중 1의 비율입니다. 정확한 가동률이 아니고 수집 공백은 누락으로 남습니다.
+
+KPL 이미지를 다시 빌드·게시하고 스택을 재배포하면 수집기, 서비스 컨테이너 라벨, Controller 지표, 버전이 갱신된 Grafana 설정이 함께 적용됩니다. 기존 구간은 유지되지만 서비스 이력은 업데이트 이후 scrape부터 쌓입니다. 수집기는 위 라벨이 있는 Swarm 컨테이너가 필요하며 수집기가 없는 단독·사용자 정의 배포에서는 서비스 값을 제공하지 않습니다. 로그는 `sh scripts/swarm.sh logs resource-monitor --tail 100`으로 확인합니다.
+
 ## 웹 접근·인증 로그
 
 Controller는 `<data-dir>/logs` 아래에 한 줄당 JSON 객체 하나를 자동 기록합니다. 로컬 기본 경로는 `data/logs`, Swarm에서는 영속 `controller-data` volume의 `/var/lib/kpl/data/logs`입니다.

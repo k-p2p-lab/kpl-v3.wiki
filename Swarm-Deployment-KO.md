@@ -8,6 +8,8 @@
 
 실행 가능한 배포 근거는 [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml), [`scripts/swarm.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm.sh), [`scripts/swarm-config.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm-config.sh)입니다. 실제 서비스·네트워크 대응은 [v3 아키텍처](https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture-KO)를, 개념 아키텍처는 [공통 개념](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts-KO)를 참고하십시오.
 
+스택은 Linux 노드마다 global `resource-monitor` 서비스를 함께 배포합니다. Agent 활성화와 독립적으로 Controller·Prometheus·Grafana·수집기 컨테이너 자원을 수집합니다. 웹 Controller에는 Docker 소켓을 마운트하지 않으며 수집기가 로컬 소켓을 읽고 monitoring 네트워크로 보고합니다. 이미지와 스택을 **함께** 갱신해야 서비스 라벨과 새 Grafana 설정까지 적용됩니다. 수집기 로그는 `sh scripts/swarm.sh logs resource-monitor --tail 100`으로 확인합니다. [관리 서비스 자원 측정](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#controller-및-관리-서비스)을 참고하세요.
+
 ## 배포 전 준비
 
 Linux 서버들이 이미 같은 Swarm에 가입되어 있고, rootful Docker와 userns-remap 미사용 구성을 갖춘 상태에서 시작합니다. manager에 `kpl-v3` 소스 저장소와 Docker CLI, coreutils의 `timeout`, `-f`를 지원하는 `readlink`, `awk`, 일반 POSIX 셸 유틸리티를 준비하십시오. 저장소 디렉터리에서 현재 Docker context가 가리키는 **active Swarm manager**를 대상으로 실행합니다. worker마다 저장소를 복사하거나 Agent를 수동으로 시작할 필요는 없습니다.

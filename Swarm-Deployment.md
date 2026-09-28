@@ -8,6 +8,8 @@ Deploy and manage `stack.swarm.yaml` from an active Swarm manager using `scripts
 
 The executable deployment sources are [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml), [`scripts/swarm.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm.sh), and [`scripts/swarm-config.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm-config.sh). See [v3 architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture) for actual service/network mapping and [conceptual architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) for the logical responsibilities.
 
+The stack also deploys a global `resource-monitor` service on Linux nodes. It collects Controller, Prometheus, Grafana and collector container resources independently of Agent enablement. The web Controller does not mount Docker; the collector reads its local socket and reports over the monitoring network. Apply the updated image **and** stack to enable service labels and the new Grafana config. `sh scripts/swarm.sh logs resource-monitor --tail 100` shows collector logs. See [service resource monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#controller-and-supporting-services).
+
 ## Before Deployment
 
 Start with Linux servers already joined to the same Swarm, using rootful Docker without userns-remap. Place the `kpl-v3` source repository on a manager and install the Docker CLI, coreutils `timeout`, `readlink` with `-f` support, `awk`, and the usual POSIX shell utilities. Run commands from the repository directory against the **active Swarm manager** selected by the current Docker context. Workers do not need a copy of the repository or a manually started Agent.
