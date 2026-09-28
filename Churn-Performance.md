@@ -55,11 +55,17 @@ Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-P
 
 ## Agent memory retention regression
 
-The 2026-09-28 code review found that Agent process records and run-fence maps grew with historical churn even after successful Controller acknowledgement. Cleaned failed processes also retained their last topology/score collections. The Agent now moves older acknowledged terminal records and evicted fences to local storage, releases removed-container topology, rebuilds oversized maps after draining a backlog, and clears acknowledged spool references. Live heartbeats stay independent of history writes; Controller restart history replay uses bounded pages.
+The 2026-09-28 code review found that Agent process records and run-fence maps grew with historical churn even after successful Controller acknowledgement. Cleaned failed processes also retained their last topology/score collections. The Agent now moves older acknowledged terminal records and evicted fences to local storage, releases removed-container topology, rebuilds oversized maps after draining a backlog, and retains only compact offsets for unacknowledged telemetry on disk. Live heartbeats stay independent of history writes; Controller restart history replay uses bounded pages.
 
 A synthetic regression inserts 256 terminal Peers per round, acknowledges them, and runs retirement for 12 rounds (3,072 Peers total). Retained terminal history stays at 64 after every round. The local fixture's live Go heap after explicit **test-only** GC was approximately 1.23 MiB after the first round and 1.06 MiB after the final round; these values include the test process and are not production memory limits. Additional tests cover failed delivery, failed removal, local storage failure and recovery, duplicate IDs after retirement/restart, stored generation fences, crossed admission/retirement, and bounded replay after Controller restart. Real Docker/container memory under a sustained deployed workload still requires observation after rollout.
 
 ```bash
 go test ./internal/agent -run '^TestChurnHistoryMemoryIsBoundedAndRetiredIDsRemainFenced$' -count=1 -v
 go test -race ./internal/agent ./internal/controller -run 'History|Retire|RunFenceCache|Heartbeat' -count=1
+```
+
+The disk-backlog regression enqueues 1,024 unique 32 KiB payloads (32 MiB total), reopens the spool, checks its bounded window, and drains every event in original order. On a local Go 1.27.1 run, test-only post-GC heap was 1.21 MiB before enqueue, 1.25 MiB with the full backlog on disk, and 2.52 MiB after recovery with 31 loaded events. These are synthetic test-process measurements, not deployed container RSS or a promised production memory ceiling. Additional cases cover legacy spool files, partial acknowledgment failures, byte backpressure, busy decoders, and 64 concurrent cancelable Engine waits that start no child processes.
+
+```sh
+go test ./internal/agent -run 'TestTelemetryDisk|TestTelemetryRecovery|TestTelemetryPartial|TestTelemetryDecoder|TestTelemetryByte|TestDockerEngine' -count=1 -v
 ```

@@ -61,3 +61,9 @@ kpl_local_telemetry_queue_events
 go test ./internal/agent -run '^TestChurnHistoryMemoryIsBoundedAndRetiredIDsRemainFenced$' -count=1 -v
 go test -race ./internal/agent ./internal/controller -run 'History|Retire|RunFenceCache|Heartbeat' -count=1
 ```
+
+디스크 적체 회귀는 서로 다른 32 KiB 본문 1,024개(총 32 MiB)를 수락한 뒤 spool을 다시 열어 제한된 전송 구간과 전체 이벤트 순서·전달을 검증합니다. 로컬 Go 1.27.1의 테스트 전용 GC 후 heap은 시작 1.21 MiB, 전체 디스크 적체 상태 1.25 MiB, 31개 이벤트를 적재한 재시작 복구 상태 2.52 MiB였습니다. 합성 테스트 프로세스 수치이며 운영 컨테이너 RSS나 보장된 메모리 상한은 아닙니다. 기존 spool 형식·부분 수신 확인 기록 실패·바이트 한도·디코더 포화 및 자식 프로세스 없이 동작하는 Engine 대기 64개 동시 취소도 검증합니다.
+
+```sh
+go test ./internal/agent -run 'TestTelemetryDisk|TestTelemetryRecovery|TestTelemetryPartial|TestTelemetryDecoder|TestTelemetryByte|TestDockerEngine' -count=1 -v
+```

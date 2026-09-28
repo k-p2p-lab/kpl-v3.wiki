@@ -122,6 +122,24 @@ Agent는 Peer 컨테이너 제거가 확인되면 실패한 프로세스까지 �
 
 Agent `/metrics`에서 `kpl_local_history_records{kind="peers"|"run_fences"}`, `kpl_local_history_retired_total{kind="peers"|"run_fences"}`, `kpl_local_history_cleanup_errors_total`을 제공하며 모두 `agent_id` 라벨을 사용합니다. 정상 상태에서 확인된 기록은 Peer 64개·차단 캐시 128개로 정리되고 진행 중인 확인/정리 작업만큼 일시적으로 늘 수 있습니다. `kpl_local_cleanup_pending`, `kpl_local_telemetry_queue_events`, `go_memstats_heap_alloc_bytes`, `process_resident_memory_bytes`를 함께 확인하십시오. Go의 사용 중 heap, 프로세스 RSS, 컨테이너 working set은 다른 값이므로 객체를 해제해도 RSS/working set이 즉시 떨어지지는 않을 수 있습니다. 수치를 숨기기 위한 강제 GC나 임의의 0 표시를 사용하지 않습니다. [합성 churn 회귀 검증](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance-KO#agent-메모리-보관-회귀-검증)을 참고하십시오.
 
+Peer 종료 대기는 Peer마다 `docker wait` 프로세스를 유지하는 대신 로컬 Docker Engine API 연결을 사용합니다. 자원 측정과 별도 연결 풀을 사용하고 Peer 생존 시간에 제한을 두지 않으며, 취소하면 기존 컨테이너 제거 절차를 실행합니다. `--docker-socket`은 측정과 종료 대기 양쪽에 사용하므로 Peer를 생성하는 Docker CLI와 같은 daemon을 가리켜야 합니다. 컨테이너 제거와 최종 heartbeat 확인이 끝난 Peer의 설정 파일은 최근 기록을 포함하여 history 유지보수에서 삭제합니다. 다른 파일·수명 이력·제거 실패 기록은 유지합니다. 이전 Agent 프로세스가 남긴 고아 설정 디렉터리를 소급하여 전체 삭제하지는 않습니다.
+
+수락한 telemetry 본문은 로컬 디스크 spool에 두고 메모리에는 파일 위치/Run 인덱스와 전송할 **최대 250개 / 직렬화 기준 1 MiB** 구간만 유지합니다. 개별적으로 유효한 큰 이벤트 하나는 예외적으로 이 구간을 넘을 수 있으나 기존 batch envelope 포함 10 MiB 전송 제한을 따릅니다. 이는 직렬화 데이터 한도이며 Go heap 자체의 상한은 아닙니다. 재시작 복구도 기존 spool 배열을 순차 읽고 이 구간만 적재합니다. 수신 디코딩·저장은 동시 2개로 제한하며 슬롯이 없거나 새 batch가 대기량 **50,000개 / 256 MiB**를 넘기면 `503`과 `Retry-After`로 재시도를 요청합니다. 디스크 및 전송 중 이벤트도 대기량에 포함합니다. 가득 찬 동안 새 Peer 배치도 일시 중단하여 churn으로 종료 기록이 계속 늘어나는 것을 막고, 이미 실행 중인 Peer의 최종 증거는 유지하므로 일시적으로 정상 한도를 넘을 수 있습니다. 기존 한도 초과 적체는 삭제하지 않고 전달합니다. 실험 종료 확인은 해당 Run의 디스크 대기량과 전송 중 자료까지 기다리며 재시도 시 이벤트 ID와 순서를 유지합니다.
+
+Agent 메모리 증가 원인을 구분하는 지표도 제공합니다.
+
+| 지표 | 해석 |
+|---|---|
+| `kpl_local_agent_memory_bytes{kind="…"}` (`usage`, `working_set`, `anonymous`, `file`, `inactive_file`, `kernel`, `slab`, `slab_reclaimable`, `slab_unreclaimable`, `kernel_stack`, `page_tables`, `socket`) | 기존 자원 표본의 Agent 컨테이너 cgroup 수치이며 자식 프로세스도 포함합니다. 미지원 항목은 생략합니다. 항목끼리 중복되므로 합산하지 마십시오. |
+| `kpl_local_agent_memory_sample_timestamp_seconds` | 원본 표본 시각입니다. 현재성을 확인하고 해석하십시오. 자기 컨테이너 측정이 실패하면 상세 항목을 생략합니다. |
+| `kpl_local_peer_wait_connections` | Docker CLI 프로세스를 생성하지 않는 Engine 종료 대기 연결 수입니다. |
+| `kpl_local_telemetry_backlog_bytes`, `kpl_local_telemetry_window_bytes` | 직렬화된 전체 대기량과 메모리 적재/전송 구간 크기입니다. Go heap 측정값은 아니며 전체 대기량에는 디스크 자료도 포함합니다. |
+| `kpl_local_telemetry_decoders`, `kpl_local_telemetry_decoder_rejected_total` | 현재 디코딩·저장 요청 수(최대 2개)와 디코딩 전 거부 횟수입니다. 거부된 batch는 재시도해야 합니다. |
+| `go_gc_heap_live_bytes`, `go_gc_heap_goal_bytes`, `go_gc_cycles_total_gc_cycles_total` | 마지막 GC의 live heap·다음 heap 목표·GC 횟수입니다. 기존 `go_memstats_*`, `go_gc_duration_seconds`와 함께 확인합니다. |
+| `go_cpu_classes_gc_total_cpu_seconds_total`, `go_cpu_classes_gc_mark_assist_cpu_seconds_total`, `go_memory_classes_*` | Go 런타임의 GC CPU 추정치·할당 시 GC 보조 비용·heap/metadata 구분입니다. Agent Go 프로세스를 측정합니다. |
+
+**Agent only** working set, `process_resident_memory_bytes`, Go live heap을 비교하십시오. 프로세스 RSS는 낮은데 컨테이너 수치가 크다면 cgroup file/kernel 항목을 확인해야 합니다. 강제 GC로 다른 프로세스 메모리를 해제하거나 커널 사용량 전체를 설명할 수는 없습니다. [메모리 회귀 검증](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance-KO#agent-메모리-보관-회귀-검증)은 운영 중 강제 GC 없이 큐 복구·전달 보존을 확인합니다.
+
 ### Controller 및 관리 서비스
 
 **Agent Status → Controller & services**는 Agent 목록 위에 Controller, Prometheus, Grafana와 자원 수집기의 상태를 별도로 표시합니다. 각 표 행에는 서비스명과 Docker 호스트, 컨테이너 실행 상태, 호스트 전체를 100%로 계산한 CPU, working-set 메모리, 측정/대상 컨테이너 수가 표시되며 Controller 가동 시간도 제공합니다. **Controller & services**와 **Agents & Peers** 표는 모두 맨 위에 **Total** 행을 표시합니다. 서비스 메모리는 측정값을 합산하고, 서비스 CPU는 측정된 CPU 사용량 합계를 해당 호스트들의 CPU 용량 합계로 나누며 같은 호스트의 용량을 중복 계산하지 않습니다. 측정 누락이나 부분 측정은 커버리지로 구분합니다. Agent 합계는 전체·Agent만·Peers만 구분을 유지하며 비활성 Agent를 제외합니다. Peer 수와 용량은 활성화된 온라인 Agent만 합산합니다. Running은 Docker 컨테이너의 실행 상태이며 애플리케이션 준비 완료를 보장하지 않습니다. 서비스 중단, 인벤토리 조회 실패, 오래된 수집기 보고를 CPU·메모리 0으로 기록하지 않습니다. 일부만 측정되면 성공한 컨테이너 값을 표시하고, 30초가 지난 보고는 stale로 처리합니다.
