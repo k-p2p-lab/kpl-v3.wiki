@@ -124,7 +124,13 @@ Agent `/metrics`에서 `kpl_local_history_records{kind="peers"|"run_fences"}`, `
 
 Peer 종료 대기는 Peer마다 `docker wait` 프로세스를 유지하는 대신 로컬 Docker Engine API 연결을 사용합니다. 자원 측정과 별도 연결 풀을 사용하고 Peer 생존 시간에 제한을 두지 않으며, 취소하면 기존 컨테이너 제거 절차를 실행합니다. `--docker-socket`은 측정과 종료 대기 양쪽에 사용하므로 Peer를 생성하는 Docker CLI와 같은 daemon을 가리켜야 합니다. 컨테이너 제거와 최종 heartbeat 확인이 끝난 Peer의 설정 파일은 최근 기록을 포함하여 history 유지보수에서 삭제합니다. 다른 파일·수명 이력·제거 실패 기록은 유지합니다. 이전 Agent 프로세스가 남긴 고아 설정 디렉터리를 소급하여 전체 삭제하지는 않습니다.
 
-수락한 telemetry 본문은 로컬 디스크 spool에 두고 메모리에는 파일 위치/Run 인덱스와 전송할 **최대 250개 / 직렬화 기준 1 MiB** 구간만 유지합니다. 개별적으로 유효한 큰 이벤트 하나는 예외적으로 이 구간을 넘을 수 있으나 기존 batch envelope 포함 10 MiB 전송 제한을 따릅니다. 이는 직렬화 데이터 한도이며 Go heap 자체의 상한은 아닙니다. 재시작 복구도 기존 spool 배열을 순차 읽고 이 구간만 적재합니다. 수신 디코딩·저장은 동시 2개로 제한하며 슬롯이 없거나 새 batch가 대기량 **50,000개 / 256 MiB**를 넘기면 `503`과 `Retry-After`로 재시도를 요청합니다. 디스크 및 전송 중 이벤트도 대기량에 포함합니다. 가득 찬 동안 새 Peer 배치도 일시 중단하여 churn으로 종료 기록이 계속 늘어나는 것을 막고, 이미 실행 중인 Peer의 최종 증거는 유지하므로 일시적으로 정상 한도를 넘을 수 있습니다. 기존 한도 초과 적체는 삭제하지 않고 전달합니다. 실험 종료 확인은 해당 Run의 디스크 대기량과 전송 중 자료까지 기다리며 재시도 시 이벤트 ID와 순서를 유지합니다.
+수락한 telemetry 본문은 로컬 디스크 spool에 두고 메모리에는 파일 위치/Run 인덱스와 전송할 **최대 5,000개 / 직렬화 기준 1 MiB** 구간만 유지합니다. 개별적으로 유효한 큰 이벤트 하나는 예외적으로 이 구간을 넘을 수 있으나 기존 batch envelope 포함 10 MiB 전송 제한을 따릅니다. 이는 직렬화 데이터 한도이며 Go heap 자체의 상한은 아닙니다. 재시작 복구도 기존 spool 배열을 순차 읽고 이 구간만 적재합니다. 수신 디코딩·저장은 동시 2개로 제한하고, 최대 64개 요청만 본문을 읽지 않은 채 1초까지 기다립니다. 대기열이 가득 차거나 시간이 지나거나 새 batch가 대기량 **50,000개 / 256 MiB**를 넘기면 `503`과 `Retry-After`로 재시도를 요청합니다. 디스크 및 전송 중 이벤트도 대기량에 포함합니다. 가득 찬 동안 새 Peer 배치도 일시 중단하여 churn으로 종료 기록이 계속 늘어나는 것을 막고, 이미 실행 중인 Peer의 최종 증거는 유지하므로 일시적으로 정상 한도를 넘을 수 있습니다. 기존 한도 초과 적체는 삭제하지 않고 전달합니다. 실험 종료 확인은 해당 Run의 디스크 대기량과 전송 중 자료까지 기다리며 재시도 시 이벤트 ID와 순서를 유지합니다.
+
+작은 batch는 4 MiB를 목표로 교체하는 append-only `.jsonl` 파일을 공유하고, ACK도 체크섬이 있는 journal에 추가합니다. 개별 큰 batch 하나는 기존 segment 제한 안에서 목표 크기를 넘을 수 있습니다. 전부 확인된 활성 파일 하나는 재사용하므로 대기 이벤트가 0이어도 spool 디렉터리가 비어 있지는 않을 수 있습니다. batch마다 payload·cursor 파일을 만들고 바꾸는 작업을 줄여 inode/dentry 생성 및 커널 캐시 부담을 줄입니다. 전송은 저장된 JSON을 `Fields` map으로 다시 풀지 않고 바이트 한도 내에서 직접 복사하고, 복구 시에도 파일 위치 인덱스만 유지합니다. 이벤트 수 제한을 250개에서 5,000개로 늘려 작은 이벤트도 기존 1 MiB 한도를 활용합니다.
+
+입장 전에 거절된 `503`은 Controller가 안전하게 재시도합니다. Agent 미지정 배치는 `Retry-After` 동안 해당 Agent를 제외하고 다른 가능한 Agent에 배치할 수 있으며, 특정 Agent 지정 또는 single-agent 배치는 선택한 Agent를 유지하여 기다립니다. 시나리오 context가 대기 시간을 제한하고 중지·취소하면 예약을 즉시 반환합니다. 생성 여부가 불확실한 일반 503·연결 오류·timeout은 다른 Agent에 무조건 재생성하지 않습니다. 대기는 Run/Agent ID와 함께 로그에 남으며 지속적인 과부하에서는 입장 시각이 지연될 수 있습니다.
+
+기존 `.json` spool 배열도 복구합니다. `format-v2.json`은 구버전 Agent가 롤백 때 대기 중인 `.jsonl` 자료를 무시하지 않도록 시작을 막는 형식 표식입니다. 구버전으로 돌아가려면 이 버전에서 전달을 끝내고 정상 종료하십시오. 정상 종료하면 빈 활성 파일과 표식을 제거합니다. 업데이트·복구 중에도 Agent volume은 유지해야 합니다.
 
 Agent 메모리 증가 원인을 구분하는 지표도 제공합니다.
 
@@ -134,7 +140,7 @@ Agent 메모리 증가 원인을 구분하는 지표도 제공합니다.
 | `kpl_local_agent_memory_sample_timestamp_seconds` | 원본 표본 시각입니다. 현재성을 확인하고 해석하십시오. 자기 컨테이너 측정이 실패하면 상세 항목을 생략합니다. |
 | `kpl_local_peer_wait_connections` | Docker CLI 프로세스를 생성하지 않는 Engine 종료 대기 연결 수입니다. |
 | `kpl_local_telemetry_backlog_bytes`, `kpl_local_telemetry_window_bytes` | 직렬화된 전체 대기량과 메모리 적재/전송 구간 크기입니다. Go heap 측정값은 아니며 전체 대기량에는 디스크 자료도 포함합니다. |
-| `kpl_local_telemetry_decoders`, `kpl_local_telemetry_decoder_rejected_total` | 현재 디코딩·저장 요청 수(최대 2개)와 디코딩 전 거부 횟수입니다. 거부된 batch는 재시도해야 합니다. |
+| `kpl_local_telemetry_decoders`, `kpl_local_telemetry_decoder_waiters`, `kpl_local_telemetry_decoder_rejected_total` | 현재 디코딩·저장 요청 수(최대 2개), 본문을 읽지 않은 대기 요청 수(최대 64개), 디코딩 전 거부 횟수입니다. 거부된 batch는 재시도해야 합니다. |
 | `go_gc_heap_live_bytes`, `go_gc_heap_goal_bytes`, `go_gc_cycles_total_gc_cycles_total` | 마지막 GC의 live heap·다음 heap 목표·GC 횟수입니다. 기존 `go_memstats_*`, `go_gc_duration_seconds`와 함께 확인합니다. |
 | `go_cpu_classes_gc_total_cpu_seconds_total`, `go_cpu_classes_gc_mark_assist_cpu_seconds_total`, `go_memory_classes_*` | Go 런타임의 GC CPU 추정치·할당 시 GC 보조 비용·heap/metadata 구분입니다. Agent Go 프로세스를 측정합니다. |
 

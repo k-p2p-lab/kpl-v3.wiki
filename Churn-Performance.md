@@ -69,3 +69,15 @@ The disk-backlog regression enqueues 1,024 unique 32 KiB payloads (32 MiB total)
 ```sh
 go test ./internal/agent -run 'TestTelemetryDisk|TestTelemetryRecovery|TestTelemetryPartial|TestTelemetryDecoder|TestTelemetryByte|TestDockerEngine' -count=1 -v
 ```
+
+### Telemetry throughput and filesystem churn
+
+A further regression exercises 256 small append/ack cycles and verifies that the same payload and ACK inodes are reused. Tests also cover partial payload/ACK writes, mixed legacy recovery, raw JSON identity/order, an empty-but-reusable active segment, and rollback-format protection. This addresses filesystem churn that a post-GC Go heap test does not measure.
+
+A local comparison on an Intel Xeon E5-2620 v3, using the same 2,000-event window and byte budget, measured about **63.3 ms / 10.24 MB allocated** for decoding and re-encoding versus **7.33 ms / 0.61 MB allocated** for copying persisted JSON. These are per-operation benchmark allocations and latency, not retained heap or production container memory. Recheck long-running cgroup `slab_reclaimable`, `anonymous`, process RSS, and live Go heap after rollout. No host-wide cache dropping or periodic forced GC is used.
+
+```sh
+go test ./internal/agent -run 'TestTelemetryLog|TestTelemetryRaw|TestTelemetryFormat' -count=1
+go test ./internal/agent -run '^$' -bench '^BenchmarkTelemetryForwardingWindow$' -benchmem
+go test ./internal/controller -run 'TestDeferredAgent|TestAmbiguousAgent|TestAdmissionRetry' -count=1
+```

@@ -312,7 +312,11 @@ telemetry 요청은 이벤트 5000개와 JSON 본문 10 MiB로 제한됩니다. 
 
 Agent는 수신 확인 전에 `<agent-data-dir>/telemetry-spool/`에 telemetry batch를 영구 저장합니다. 확인된 앞부분의 cursor를 저장하여 재시작 시 나머지를 재전송하고 Controller도 로컬 이벤트 batch를 디스크에 동기화한 뒤 수신 확인합니다. Agent 교체 시 데이터 volume을 유지해야 합니다. 최소 한 번 전달 방식이므로 재전송 때 이벤트 ID를 유지하며, Peer에서 수락하지 못한 이벤트나 잃어버린 volume의 자료는 복원하지 못합니다.
 
-Spool 복구는 파일 위치/Run 인덱스와 최대 250개 / 직렬화 기준 1 MiB 전송 구간만 메모리에 두며, 개별적으로 유효한 큰 이벤트 하나는 구간 크기를 넘을 수 있습니다. telemetry 디코딩·저장은 동시 2개로 제한합니다. 디코더 포화 또는 새 batch가 대기량 50,000개 / 256 MiB를 넘기면 `503`과 `Retry-After`를 반환하고 이미 수락한 디스크·전송 중 자료는 보존합니다. 대기량이 가득 찬 동안 새 Peer 배치도 일시 중단합니다. 기존 실행 Peer의 최종 증거는 일시적으로 한도를 넘을 수 있고 과거의 더 큰 적체도 삭제하지 않고 전달합니다. Run drain은 아직 디스크에 남은 해당 Run 이벤트까지 확인합니다.
+Spool 복구는 파일 위치/Run 인덱스와 최대 5,000개 / 직렬화 기준 1 MiB 전송 구간만 메모리에 두며, 개별적으로 유효한 큰 이벤트 하나는 구간 크기를 넘을 수 있습니다. telemetry 디코딩·저장은 동시 2개로 제한하고, 추가 64개 요청까지만 본문을 읽지 않고 최대 1초 대기합니다. 디코더 포화 또는 새 batch가 대기량 50,000개 / 256 MiB를 넘기면 `503`과 `Retry-After`를 반환하고 이미 수락한 디스크·전송 중 자료는 보존합니다. 대기량이 가득 찬 동안 새 Peer 배치도 일시 중단합니다. 기존 실행 Peer의 최종 증거는 일시적으로 한도를 넘을 수 있고 과거의 더 큰 적체도 삭제하지 않고 전달합니다. Run drain은 아직 디스크에 남은 해당 Run 이벤트까지 확인합니다.
+
+`POST /api/v1/nodes`의 입장 전 거절에는 `X-KPL-Admission-Retry: not-created`와 `Retry-After`를 붙입니다. Controller는 예약을 반환하고 해당 Agent를 잠시 제외한 뒤 시나리오 context 안에서 재시도합니다. 미지정 배치는 다른 Agent를 사용할 수 있고, 지정/single-agent 배치는 대상을 유지합니다. 순차 업데이트 중에는 기존 telemetry·종료 증거 적체 오류 두 종류도 `Retry-After`가 있을 때 인식합니다. 일반 503/timeout은 무조건 재배치하지 않습니다.
+
+새 spool은 4 MiB 목표 `.jsonl` 파일에 batch를 모으고 체크섬 ACK journal을 사용하며, 기존 `.json`도 복구합니다. `format-v2.json` 표식으로 구버전 Agent가 새 형식의 미전달 자료를 무시하지 못하도록 합니다. 전달을 마친 정상 종료에서 표식과 빈 활성 파일을 제거합니다.
 
 Agent 정상 종료 또는 `DELETE /api/v1/nodes`의 telemetry drain은 마지막 Peer 이벤트를 포함해 대기 큐와 이미 전송 중인 batch 모두 Controller의 수신 확인을 받을 때까지 기다립니다. 실패한 batch는 순서를 유지해 재시도하며, 제한 시간 내 수신 확인을 완료하지 못하면 drain 실패를 보고합니다.
 

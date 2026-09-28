@@ -67,3 +67,15 @@ go test -race ./internal/agent ./internal/controller -run 'History|Retire|RunFen
 ```sh
 go test ./internal/agent -run 'TestTelemetryDisk|TestTelemetryRecovery|TestTelemetryPartial|TestTelemetryDecoder|TestTelemetryByte|TestDockerEngine' -count=1 -v
 ```
+
+### Telemetry 처리량과 파일 생성 부담
+
+추가 회귀는 작은 저장/확인 256회를 반복하면서 payload와 ACK inode가 교체되지 않고 재사용되는지 확인합니다. payload/ACK 부분 쓰기·기존 형식 복구·원본 JSON ID와 순서·빈 활성 파일 재사용·구버전 형식 보호도 검증합니다. GC 후 Go heap 검사에 나타나지 않는 파일시스템 생성 부담을 줄이기 위한 검증입니다.
+
+로컬 Intel Xeon E5-2620 v3에서 같은 2,000개 이벤트와 바이트 한도를 비교하면 디코딩·재인코딩은 약 **63.3 ms / 할당 10.24 MB**, 저장된 JSON 직접 복사는 약 **7.33 ms / 할당 0.61 MB**였습니다. 작업당 벤치마크 할당량·시간이며 잔류 heap이나 운영 컨테이너 메모리는 아닙니다. 배포 후 장시간의 cgroup `slab_reclaimable`, `anonymous`, 프로세스 RSS, Go live heap을 다시 확인해야 합니다. 호스트 전체 캐시 삭제나 주기적 강제 GC는 사용하지 않습니다.
+
+```sh
+go test ./internal/agent -run 'TestTelemetryLog|TestTelemetryRaw|TestTelemetryFormat' -count=1
+go test ./internal/agent -run '^$' -bench '^BenchmarkTelemetryForwardingWindow$' -benchmem
+go test ./internal/controller -run 'TestDeferredAgent|TestAmbiguousAgent|TestAdmissionRetry' -count=1
+```
