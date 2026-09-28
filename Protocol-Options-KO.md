@@ -166,6 +166,29 @@ gossipsub:
 
 비활성 가중치 항목을 포함해 모든 score 부동소수점 값은 유한해야 합니다. Topic score 블록을 생략하면 해당 topic은 점수를 계산하지 않습니다. 전체 group 검증에서는 가중치가 0이어도 유효한 time-in-mesh quantum과 invalid-delivery decay를 제공하십시오. 비활성이면 토폴로지 UI에 **Peer scores: Disabled**로 표시합니다. 활성 점수 snapshot은 node/network/snapshot API와 SSE의 `peerScores`에 있습니다. Router 관측값이며 실험 결과의 고정 기대값은 아닙니다.
 
+### 스코어 구성 항목 측정
+
+Scoring은 계속 명시적으로 활성화해야 합니다(`gossipsub.score.enabled: true`). 양수 `scoreInspectInterval`(활성 시 기본 `1s`)마다 가중치를 적용한 P1~P7 기여도를 기록하며 `0s`는 inspection을 끕니다. 기존 총점도 유지합니다. P3b와 topic 상한 조정값을 별도로 제공하여 총점과 비교할 때 해당 효과가 숨겨지지 않도록 합니다.
+
+| 항목 | 기록하는 기여도 |
+|---|---|
+| P1 | 상한을 적용한 정수 time-in-mesh quantum 수 × 시간 가중치 × topic 가중치. mesh 밖에서는 0. |
+| P2 | 최초 메시지 전달 counter × 전달 가중치 × topic 가중치. |
+| P3 | 전달 부족분의 제곱 × 전달 가중치 × topic 가중치. router의 전달 페널티 활성 flag가 참일 때만 적용. |
+| P3b | 보존된 mesh 실패 counter × 실패 가중치 × topic 가중치. |
+| P4 | 잘못된 메시지 counter의 제곱 × 해당 가중치 × topic 가중치. |
+| P5 | 애플리케이션 점수 × 애플리케이션 가중치. |
+| P6 | router가 이미 임계값·제곱을 적용한 IP colocation factor × 가중치. |
+| P7 | 행동 임계값 초과분의 제곱 × 행동 가중치. |
+| Topic cap | 모든 topic 기여도를 합산한 뒤의 상한 조정값. 상한에 걸리지 않으면 0. |
+| Total | 같은 측정 쌍에 대한 실제 router 총점. |
+
+Topic 항목은 점수를 매기는 topic 전체를 합산합니다. 가중치가 0이면 측정된 0이며, 측정 누락·inspection 비활성은 빈 구간입니다. Router inspector와 동일하게 연결 해제 후 보존 중인 상대 Peer 점수도 포함합니다. P3는 prune 후에도 활성 상태일 수 있으며, P3b는 상한이 적용된 총점에서 정확히 역산할 수 없습니다. 고정한 libp2p-pubsub 소스에 [관측 전용 확장](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)을 적용하여 실제 활성 flag·누적 counter·snapshot 시각을 제공합니다. Router의 점수·감쇠·라우팅 산식은 유지하며, 늦게 실행된 callback이 최신 측정을 되돌리지 못하도록 했습니다.
+
+Inspection마다 관측 Peer당 `peer_score` 이벤트 하나에 유효한 상대 Peer들의 항목별 count/mean/min/max를 기록합니다. 개별 상대 Peer·topic 행렬은 직렬화하지 않아 관측자·상대·topic 조합 수만큼 이벤트 크기가 늘어나지 않도록 합니다. 기존 telemetry 버퍼·유실 보고와 로컬 우선 결과 저장을 따릅니다. Node 상태에는 최신 `scoreSample`도 보고하며, Controller는 기존 5초 관측 주기에 측정 쌍 수로 가중한 그룹 통계를 `observations.jsonl`에 기록합니다. `max(30초, inspection 간격 × 2 + 5초)`보다 오래된 표본은 제외합니다. 그룹은 평가받는 상대가 아닌 **관측자** 기준입니다.
+
+**Saved Results → Metrics → GossipSub → Peer Scores**에 구성 항목별 그래프와 P3b·상한 조정·같은 표본의 총점 그래프를 추가합니다. 기존 전체 총점 그래프도 유지합니다. 그룹 선은 관측자마다 동일 비중이 아니라 실제 측정 쌍 수로 가중합니다. 반복 실험 그래프는 Run별 동일 비중과 기존 표본 표준편차 음영을 사용합니다. 기존 이미지 저장 기능으로 그래프를 내보낼 수 있으며 Run ZIP에는 이벤트와 관측값이 보존됩니다. 총점만 저장한 과거 기록에서 이 항목들을 복원할 수는 없습니다. Controller·Agent·Peer를 함께 업데이트해야 합니다.
+
 ## PeerGater parameter 전체 11개
 
 `gossipsub.peerGater` 블록을 지정하면 검증 부하 gate를 설치합니다. 블록을 생략하면 비활성이며 PeerScore와 독립적입니다. 기본값은 고정 라이브러리의 `DefaultPeerGaterParams`를 사용합니다.

@@ -178,6 +178,8 @@ Group centralities average the group's nodes on full-graph paths; they are not r
 
 The Student-t model fits the all-group GossipSub degree probabilities directly by weighted maximum likelihood, requiring at least three distinct degrees. It reports convergence and parameter-bound status. A continuous fitted density and an integer-degree probability mass are different quantities. Quadratic parameter predictions and duplicate regressions use selected case means, expose rank and in-sample R², and do not supply coefficients for an unidentified model. [Comparison controls](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization#comparing-runs) select the inputs and parameters.
 
+Score observations also contain optional `groups[].scoreComponents` count/mean/min/max for P1–P7, P3b, the topic cap adjustment and the matching total. They use fresh component samples, weighted by observer-to-target pair counts within each observer group. Missing legacy components stay unavailable. See [component definitions and collection limits](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#score-component-measurements). These fields survive batch compaction, and the matching score graphs use the existing equal-run aggregation.
+
 ### Eager Push and Lazy Pull estimates
 
 `originMethod: "message-id-preferred-graft-ihave-iwant-estimate-v1"` identifies the current method. `linkEstimate` describes the last observed sender-to-receiver link; `source` classifies the reconstructed path from the publisher. `evidence` preserves the supporting observations. These are estimates from upstream trace metadata, not directly observed sender-queue causes.

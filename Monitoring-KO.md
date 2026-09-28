@@ -102,6 +102,10 @@ Controller는 `agent_id` gauge로 `kpl_agent_cpu_usage_percent`(호스트 백분
 
 Agent Status의 **Interval measurement**에서 **Start measurement**로 Controller의 현재 시각을 시작점으로 저장하고 **Stop measurement**로 종료 시각을 확정합니다. 완료 구간을 선택해 **Interval CSV** 또는 **Interval summary CSV**를 받습니다. 진행 중인 구간 하나를 모든 브라우저가 공유하며 페이지를 닫아도 유지됩니다. Controller 데이터 디렉터리를 보존하면 재시작 후에도 복원됩니다. 24시간이 지나면 자동 종료합니다. 최근 100개 구간은 `runs` 밖의 `<data-dir>/agent-resource-measurements.json`에 보존하며, 한도에 도달한 뒤 새 구간을 시작하면 가장 오래된 구간 기록을 제거합니다. 현재값과 최근 이력 내보내기도 계속 사용할 수 있습니다.
 
+구간 다운로드 옆의 **Delete interval**로 선택한 완료 측정을 삭제합니다. 진행 중 측정은 먼저 종료하십시오. 삭제는 재시작 후에도 유지되며 저장 구간·다운로드 항목을 제거합니다. 공용 Prometheus 이력과 이미 받은 CSV는 유지합니다.
+
+**Agent Status → ⚙️ → Disable Agent**에서 ID별 참여 여부를 저장합니다. 비활성 Agent의 하드웨어 사용량은 **Excluded**로 표시하며 전체 합계의 사용량과 CPU 분모에서 모두 제외하고 토폴로지 및 새 배치 후보에서도 숨깁니다. Agent와 기존 Peer는 계속 실행됩니다. 다음 scrape부터 Controller 리소스 gauge에서 제외하고 다음 discovery 갱신부터 프로세스 전용 Agent target도 제외합니다. 과거 이력은 소급해서 제외하거나 지우지 않으며, 비활성화 시점을 포함한 구간에는 해당 Agent가 집계 대상이던 시점의 표본이 남습니다. 재활성화하면 참여를 재개합니다.
+
 구간은 Prometheus scrape 시각이 `(startedAt, endedAt]`에 속하는 표본을 선택합니다. 수집기를 추가 실행하거나 Agent 수집 주기를 바꾸지 않습니다. CPU 값은 직전 Agent 수집 기간(보통 약 10초)을 요약하므로 시작 경계 이전의 일부 시간이 반영될 수 있고, 여러 scrape에 같은 최신 Agent 표본이 기록될 수도 있습니다. 너무 짧은 구간은 표본이 없을 수 있습니다. Controller 종료·재시작 등의 누락 구간은 통계에서 제외합니다. 종료는 Prometheus 없이도 가능하며 다운로드는 Prometheus 복구 후 재시도할 수 있습니다. 구간 인덱스는 시각만 보관하므로 실제 다운로드 가능 여부는 Prometheus 보존 기간과 내보내기 크기 제한에 따릅니다. 장기 보관하려면 CSV를 저장하십시오.
 
 Swarm은 `KPL_SWARM_TASK_NAME`의 task 이름으로 Agent 자신을 식별하고 기존 Docker socket mount에서 읽기 전용 조회를 수행합니다. 별도 실행에서는 `--self-container <container-name>`, `--docker-socket <socket-path>`를 지정할 수 있습니다. 식별자나 socket이 없으면 Peer만 합산해 표시하지 않고 KPL 측정을 사용할 수 없다고 알립니다. Controller의 이력 조회 주소는 `--prometheus-url` / `KPL_PROMETHEUS_URL`이며 stack은 `http://prometheus:9090`, 별도 Controller의 기본값은 `http://127.0.0.1:9090`입니다. Prometheus가 없어도 현재값은 표시합니다. 이력 다운로드는 대시보드 로그인을 사용하며 동시 요청 2개·15초·응답 16 MiB·250,000개 표본으로 제한하므로 큰 요청은 기간을 줄이십시오. 수집을 적용하려면 Controller·Agent를 재빌드·재배포하고 버전이 붙은 Grafana dashboard config도 반영해야 합니다. 과거에 수집하지 않은 값은 소급 생성할 수 없습니다.

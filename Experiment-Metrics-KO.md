@@ -178,6 +178,8 @@ Controller는 신선한 보고에서 얻을 수 있는 transport·Kademlia·Goss
 
 Student-t는 전체 그룹 GossipSub의 차수 확률에 직접 가중 최대우도 적합하며 서로 다른 차수가 3개 이상이어야 합니다. 수렴과 파라미터 경계 상태를 보고합니다. 연속 적합 밀도와 정수 차수의 확률 질량은 서로 다른 양입니다. 이차 파라미터 예측과 중복 회귀는 선택한 case 평균에 적합하고 rank·학습 자료 R²를 표시하며, 식별되지 않는 모델의 계수는 만들지 않습니다. 입력·파라미터 선택은 [비교 도구](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#반복-실험과-비교)를 참고하십시오.
 
+점수 관측에는 선택적으로 `groups[].scoreComponents`에 P1~P7, P3b, topic 상한 조정값과 같은 표본의 총점에 대한 count/mean/min/max를 포함합니다. 신선한 구성 항목 표본만 사용하며 관측자 그룹 안에서 관측자–상대 Peer 쌍 수로 가중합니다. 과거 기록의 누락 항목은 측정 불가로 유지합니다. [구성 항목 정의와 수집 한계](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#스코어-구성-항목-측정)를 참고하십시오. Batch 압축 후에도 보존하며 대응하는 점수 그래프는 기존 Run별 동일 가중 집계를 사용합니다.
+
 ### Eager Push와 Lazy Pull 추정
 
 현재 방법은 `originMethod: "message-id-preferred-graft-ihave-iwant-estimate-v1"`입니다. `linkEstimate`는 관측 발신자에서 수신자로 향하는 마지막 간선, `source`는 발행자부터 복원한 경로의 분류이며 `evidence`에 근거가 남습니다. Upstream trace 메타정보에 따른 추정이며 직접 관측한 발신 큐 원인이 아닙니다.

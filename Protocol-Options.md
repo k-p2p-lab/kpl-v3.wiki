@@ -166,6 +166,29 @@ Under `gossipsub.score.topics.<joined-topic>`:
 
 All floating-point score values must be finite, even for inactive weight terms. A missing topic score block leaves that topic unscored. With complete-group validation, supply a valid time-in-mesh quantum and invalid-delivery decay even when their weights are zero. The topology UI displays **Peer scores: Disabled** when scoring is off. Active score snapshots are available as `peerScores` through node/network/snapshot APIs and SSE; they are observations of the router, not fixed expected experiment outcomes.
 
+### Score component measurements
+
+Scoring remains opt-in (`gossipsub.score.enabled: true`). A positive `scoreInspectInterval` (default `1s` when enabled) records weighted P1–P7 contributions; `0s` disables inspection. Existing total scores remain available. P3b and the topic-cap adjustment are separate, so the decomposition can be reconciled with the total rather than hiding those effects.
+
+| Component | Recorded contribution |
+|---|---|
+| P1 | Capped whole time-in-mesh quanta × time weight × topic weight; zero when outside the mesh. |
+| P2 | First-message delivery counter × delivery weight × topic weight. |
+| P3 | Squared delivery deficit × delivery weight × topic weight, only when the router's delivery-penalty flag is active. |
+| P3b | Retained mesh-failure counter × failure weight × topic weight. |
+| P4 | Squared invalid-delivery counter × invalid-message weight × topic weight. |
+| P5 | Application score × application weight. |
+| P6 | The router's already thresholded/quadratic IP colocation factor × its weight. |
+| P7 | Squared excess over the behaviour threshold × behaviour weight. |
+| Topic cap | Adjustment after summing all weighted topic contributions; zero unless the configured cap binds. |
+| Total | Actual router score for the same measured pairs. |
+
+Topic terms are summed across scored topics. Zero weights produce measured zeros; missing/disabled inspection produces gaps. Retained disconnected-peer scores are included, matching the router inspector. P3 may stay active after pruning, and P3b cannot be recovered reliably from a capped total. The pinned libp2p-pubsub copy has an [observation-only extension](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md) exposing the actual activation flag, sticky counter and snapshot time. Router scoring/decay/routing arithmetic is unchanged, and out-of-order callbacks cannot overwrite newer measurements.
+
+Each inspection emits one `peer_score` event per observing Peer with component count/mean/min/max across valid scored peers. No per-pair/topic matrix is serialized; this bounds event size rather than multiplying it by every observer/target/topic combination. Events follow existing telemetry buffering/drop reporting and local-first result storage. The node status also carries the latest `scoreSample`; the Controller records pair-count-weighted group statistics in `observations.jsonl` on its existing five-second observation cycle. Samples older than `max(30s, 2 × inspection interval + 5s)` are excluded. Group names identify the **observer**, not the scored target.
+
+**Saved Results → Metrics → GossipSub → Peer Scores** adds a separate graph for each component, P3b, cap adjustment and the matching measured total. Existing overall score graphs remain. Group lines use measured pair counts, not equal weight per observer. Repetition graphs use equal run weight and the existing sample-SD shading. Graphs can be exported through the existing image controls; run ZIPs retain events and observations. These fields cannot be reconstructed for old recordings that contain only totals. Updated Controller, Agent and Peer builds are required.
+
 ## PeerGater: all 11 parameters
 
 A `gossipsub.peerGater` block installs the validation-load gate; omit the block to leave it off. It is independent of PeerScore. Defaults come from the pinned library's `DefaultPeerGaterParams`.

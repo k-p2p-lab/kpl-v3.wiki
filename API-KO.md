@@ -71,6 +71,10 @@ Agent 레코드에는 `defaultCapacity`(시작 CLI 값), 선택적 `capacityOver
 
 Agent의 로컬 용량 제한 때문에 create-node 요청을 거절하면 Peer를 만들기 전에 `429`를 반환합니다. Controller는 해당 예약을 해제하고 기존 작업 컨텍스트 안에서 배치를 대기·재시도합니다. 다른 생성 오류 처리는 유지합니다.
 
+`PUT /api/v1/agents/{agentID}/enabled`에 `{"enabled": true}` 또는 `{"enabled": false}`를 보내 참여 여부를 설정하며 갱신한 Agent를 `200`으로 반환합니다. 누락·null·boolean 이외 값·알 수 없는 필드는 `400`, 존재하지 않는 Agent는 `404`입니다. 로그인과 `X-KPL-Request: dashboard`가 필요합니다. 제외된 Agent는 `disabled: true`로 표시하며 생략 또는 false는 활성입니다. online/offline 연결 상태 및 capacity 예외 설정과 독립적입니다.
+
+비활성 Agent도 등록과 연결을 유지하며 기존 Peer 작업·정리가 가능합니다. 모든 새 배치 모드, 하드웨어 합계·gauge, Prometheus Agent target discovery, Dashboard 토폴로지에서 제외합니다. 이미 전송한 생성 요청과 기존 Peer는 계속 실행될 수 있으며 비활성화가 이를 종료하거나 실험 측정값을 다시 쓰지는 않습니다. 비활성 Agent를 지정한 explicit/single-Agent join은 재활성화 또는 기존 취소·제한시간을 기다립니다. 전체 REST 인벤토리에는 소속 Peer를 유지하며 Dashboard는 설정용 Agent 행을 남기고 Peer와 간선만 숨깁니다. ID별 설정은 Controller 데이터 디렉터리의 `agent-availability.json`에 저장하고 heartbeat로 덮어쓰지 않습니다. 저장 실패 시 이전 상태를 유지합니다. 파일을 읽을 수 없으면 등록된 Agent를 비활성으로 유지하며 파일 복구 후 Controller를 재시작해야 합니다.
+
 ## Dashboard SSE
 
 브라우저는 `GET /api/v1/stream?view=dashboard`를 사용합니다. 연결마다 **대시보드용 전체 데이터**를 `event: snapshot`으로 한 번 보낸 뒤, 변경이 있으면 최대 초당 1회 `event: snapshot_delta`를 보냅니다. 재접속은 항상 전체 데이터로 시작하므로 `Last-Event-ID` 재전송이 필요하지 않습니다. 유휴 연결도 시간에 따라 달라지는 값을 갱신하며, 15초 동안 변경이 없으면 `event: heartbeat`, `data: {}`를 보냅니다. SSE 주석과 달리 브라우저가 받을 수 있어 연결 무응답 감지에 사용합니다.
@@ -96,6 +100,8 @@ Agent 등록·heartbeat·상태·대시보드 기록에는 선택적으로 `reso
 `GET /api/v1/agents/resources/history?range=1h`는 Prometheus 원본 표본을 `{from, to, scope, series}`로 조회합니다. 각 시리즈는 `agentId`, `metric`, `unit`, `samples: [{at, value}]`, `mean`, `min`, `max`를 가집니다. `format=csv&kind=samples` 또는 `format=csv&kind=summary`로 다운로드합니다. CPU는 `cpu_percent` 지표·`percent_host` 단위(호스트 전체=100%), 메모리는 bytes, 시각은 UTC입니다. 컨테이너 측정 범위도 `containers_expected`, `containers_measured` 시리즈와 `containers` 단위로 포함합니다. CPU는 새 `kpl_agent_cpu_usage_percent` gauge만 조회하며 이전 원시 코어 gauge와 섞지 않으므로 정규화된 CPU 이력은 업그레이드 이후부터 생성됩니다. range는 `1m`–`24h`입니다. 부분 측정값도 통계에 포함하되 누락 사용량은 추정하지 않습니다. 누락 구간과 비유한 값은 제외하고 동일 중복은 한 번만 계산하며 같은 Agent·지표·시각의 충돌값은 오류입니다. 평균은 사용 가능한 scrape 표본 기준입니다.
 
 `GET /api/v1/agents/resources/measurements`는 `{generatedAt, maxDurationSeconds, measurements}`를 반환하며 최신 구간부터 `{id, startedAt, endedAt?, endReason?}` 형식으로 제공합니다. 같은 경로의 `POST`는 공유 구간을 시작(`201`)하거나 이미 진행 중인 구간을 반환(`200`)하며 수집기를 재시작하지 않습니다. `POST /api/v1/agents/resources/measurements/{id}/stop`은 종료 시각을 확정합니다(`200`). 반복 종료는 기존 종료 시각을 보존하고, 이전 ID의 종료 요청은 현재 구간을 멈추지 않습니다. 변경 API는 다른 Dashboard 작업과 같은 브라우저 세션·CSRF 검사를 사용합니다. 인덱스는 Controller 로컬 저장소에 원자적으로 교체 저장하고 재시작 시 복원합니다. 메타데이터 읽기·쓰기 실패는 상태를 버리지 않고 `503`으로 알립니다.
+
+`DELETE /api/v1/agents/resources/measurements/{id}`는 완료 구간 하나를 삭제하고 갱신한 측정 목록을 `200`으로 반환합니다. 진행 중 구간은 `409`, 없거나 이미 삭제된 ID는 `404`입니다. 세션·CSRF 보호와 로컬 원자적 저장을 사용하며 쓰기 실패 시 실제 기록을 지우지 않고 `503`을 반환합니다. 해당 저장 구간으로의 내보내기는 더 이상 사용할 수 없습니다. 이미 구간을 확보한 다운로드는 완료할 수 있습니다. 공용 Prometheus 표본과 이미 내려받은 CSV는 유지합니다.
 
 `GET /api/v1/agents/resources/measurements/{id}/export`는 저장된 구간에 대해 위와 같은 이력 JSON을 반환합니다. `format=csv&kind=samples` 또는 `format=csv&kind=summary`로 다운로드합니다. scrape 시각이 `(startedAt, endedAt]`인 표본을 선택하며 소수 초 경계를 보존하고, 재다운로드 시에도 시작·종료 시각을 유지합니다. 진행 중 구간은 종료 전까지 `409`, 알 수 없는 ID 또는 CSV 표본 부재는 `404`입니다. 짧은 구간도 허용하지만 표본이 없을 수 있습니다. 구간은 24시간 후 자동 종료(`endReason: "time_limit"`, 수동 종료는 `"stopped"`)하며 최근 100개 구간을 보존합니다. 표본 보존 기간은 Prometheus 설정을 따릅니다. 최근 이력 조회와 같은 내보내기 제한을 적용하고, 다운로드 실패 후에도 구간을 유지해 재시도할 수 있습니다.
 
@@ -302,6 +308,8 @@ Agent는 Controller가 cleanup에 사용하는 다음 endpoint도 제공합니�
 | `DELETE` | `/api/v1/runs/{runId}/nodes?generation=N` | unsigned `generation`이 필수이며, run fence를 N까지 원자적으로 높이고 이후 generation N 이하의 create를 거부하며 해당 generation의 기존 노드를 종료한 뒤 `202 Accepted`를 반환합니다. |
 
 내부 endpoint는 운영자 API와 별개로 변경될 수 있습니다. 요청과 snapshot의 필드 정의는 [`internal/model/model.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/model.go), 대역폭 타입은 [`internal/model/bandwidth.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/bandwidth.go), handler는 [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go)와 [`internal/agent/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/api.go)에 있습니다.
+
+Scoring과 inspection이 활성화되면 Peer 상태에 `scoreSample: {observedAt, intervalSeconds, components}`를 포함합니다. 각 항목은 해당 관측 Peer가 평가한 유효한 상대 Peer 표본의 `{count, mean, min, max}`입니다. 키는 `p1`, `p2`, `p3`, `p3b`, `p4`, `p5`, `p6`, `p7`, `topicCap`, `total`입니다. Agent는 snapshot을 복사해 보존하고 오래된 구성 항목 보고를 거부합니다. 전체 node/network/snapshot REST에는 제공하지만 Dashboard SSE에서는 구성 항목 요약을 제외합니다. `peer_score` 이벤트는 같은 `scoreSample`을 소스 식별자·sequence와 함께 `events.jsonl`에 저장하며 최근 네트워크 이벤트 목록을 채우지 않습니다. 기존 상대 Peer별 `peerScores` 총점도 유지합니다. 이 값은 요약 통계이며 개별 상대 Peer·topic 쌍의 전체 행렬을 저장하지는 않습니다.
 
 ## 상세 Peer 로그
 
