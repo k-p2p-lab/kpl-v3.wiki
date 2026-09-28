@@ -90,15 +90,21 @@ Grafana 세션 패널에는 Run 필터만 적용하고 백분율 평균이 아�
 
 KPL 사용량은 각 Agent 컨테이너와 소속 실행 중 Peer 컨테이너의 합계입니다. **CPU는 Docker 호스트의 전체 논리 CPU 용량을 100%로 표시**하며 공식은 `100 × 사용 코어 수 / 호스트 논리 CPU 수`입니다. 예를 들어 16코어 호스트에서 4코어를 사용하면 25%입니다. Agent는 Docker stats의 `online_cpus` 또는 구형 per-CPU 배열을 읽고, 없으면 제한시간과 캐시를 적용한 `/info` 조회를 사용합니다. 분모는 호스트 전체 용량이며 Agent 컨테이너의 CPU quota나 Peer capacity 설정이 아닙니다. 분자는 KPL 컨테이너만 포함하며 다른 호스트 프로세스는 포함하지 않습니다. 메모리는 cgroup 사용량 합계이며 기본 표시는 inactive file cache를 제외한 working set, 캐시 포함 원본 사용량도 별도로 제공합니다.
 
+**Agent + Peers**(기존 합계), **Agent only**(Agent 컨테이너), **Peers only**(소속 실행 중 Peer 컨테이너 합계)를 함께 제공합니다. 같은 Docker 읽기·표본 시각·호스트 CPU 수를 재사용하므로 분리 측정을 위한 추가 폴링이나 Docker 요청이 없습니다. 각 범위는 측정/대상 컨테이너 수와 유효성을 별도로 판단합니다. Agent 컨테이너 사용량은 기존 `process_*`의 프로세스 CPU·resident memory와 구분하며, 기존 프로세스 전용 패널도 유지합니다.
+
 전체 Agent CPU는 최신 표본과 CPU 수가 있는 Agent에 대해 `100 × 사용 코어 합계 / 호스트 논리 CPU 합계`로 용량 가중 계산합니다. 백분율의 합이나 단순 평균이 아닙니다. 표준 배포처럼 호스트마다 Agent 하나를 실행할 때 참여 호스트 전체 용량에서 KPL이 차지하는 비율입니다. 메모리는 측정 가능한 모든 Agent를 합산합니다. 구형 Agent처럼 호스트 CPU 수가 없으면 메모리는 표시하고 CPU 백분율은 미상으로 남기며, 전체 CPU 측정 Agent 수도 별도로 알립니다. 기존 원시 코어 gauge와 process counter는 유지합니다. Grafana의 Agent 프로세스 전용 CPU 패널도 호스트 전체를 100%로 환산하며, 프로세스 메모리는 KPL 합계와 별도로 유지합니다.
 
 Agent는 별도 루프에서 약 10초마다 로컬 Docker Engine을 읽으며 동시 읽기 4개, 한 주기 제한시간 8초를 적용합니다. one-shot 읽기와 이전 CPU 카운터를 재사용하고 처음 관측한 컨테이너만 공통 1초 대기 후 다시 읽습니다. 표본이나 Peer마다 Docker CLI 프로세스를 만들지 않으며 Prometheus scrape와 heartbeat도 Docker 읽기를 기다리지 않습니다. 주기 시작 시 실행 중인 컨테이너 목록을 측정 대상으로 삼으므로, 표본 사이에 생성·종료된 컨테이너나 짧은 피크는 복원할 수 없습니다.
 
-**일부 측정이 빠져도 사용 가능한 값을 표시합니다.** 47개 중 46개를 측정했다면 해당 46개의 CPU·메모리 합계를 표시하고 **Partial · 46/47 containers**를 함께 보여줍니다. 누락 컨테이너의 사용량은 추정하지 않습니다. 전체 측정 실패, Offline Agent, 30초보다 오래된 표본은 현재 합계에 포함하지 않으며 측정된 컨테이너가 0개면 N/A로 남깁니다. churn 중 사용량 감소를 해석할 때 측정 비율도 함께 확인하십시오.
+**일부 측정이 빠져도 사용 가능한 값을 표시합니다.** 47개 중 46개를 측정했다면 해당 46개의 CPU·메모리 합계를 표시하고 **Partial · 46/47 containers**를 함께 보여줍니다. 누락 컨테이너의 사용량은 추정하지 않습니다. 전체 측정 실패, Offline Agent, 30초보다 오래된 표본은 현재 합계에 포함하지 않으며 대상 컨테이너가 있는데 측정된 컨테이너가 0개면 N/A로 남깁니다. 정상 조회 결과 실행 중 Peer가 0개라면 Peers 범위는 CPU·메모리 0의 완료 표본으로 기록하며, 인벤토리 조회 실패를 빈 목록으로 취급하지 않습니다. Agent 컨테이너 측정만 실패해도 측정 가능한 Peer 값은 유지하고 반대의 경우도 같습니다. 범위별 전체 합계는 각각의 측정 Agent 수와 CPU 분모를 사용하므로 누락된 표본이 서로 다르면 전체 백분율의 합이 기존 합계와 다를 수 있습니다. churn 중 사용량 감소를 해석할 때 측정 비율도 함께 확인하십시오.
 
 Controller는 `agent_id` gauge로 `kpl_agent_cpu_usage_percent`(호스트 백분율), `kpl_agent_cpu_capacity_cores`(분모), `kpl_agent_cpu_usage_cores`(원시 사용 코어 수), `kpl_agent_memory_working_set_bytes`, `kpl_agent_memory_usage_bytes`, `kpl_agent_resource_sample_timestamp_seconds`, `kpl_agent_resource_sample_complete`, `kpl_agent_resource_containers`(`kind="expected"` 또는 `"measured"`)를 제공합니다. 부분 측정은 값을 내보내더라도 complete flag가 0이며, stale/offline/측정 불가 상태의 measured 컨테이너 수는 0입니다. Grafana는 Agent별·전체 가중 CPU, 메모리 합계와 컨테이너 측정 비율을 표시합니다. 기존 5초 Controller scrape를 사용하므로 컨테이너별 TSDB label을 추가하지 않습니다.
 
+새 `kpl_agent_component_*` gauge는 위 CPU·메모리·표본 시각·완료 여부·컨테이너 수 suffix를 그대로 사용하며 `agent_id`, `component="agent"` 또는 `component="peers"` label을 가집니다(컨테이너 수에는 `kind`도 포함). 기존 합계 `kpl_agent_*` 이름과 label은 유지합니다. Grafana에는 Agent 컨테이너·Peer 컨테이너별 CPU/메모리, 범위별 전체 합계, 대상/측정 컨테이너 수 패널을 추가합니다. Agent마다 고정된 두 범위이며 Peer마다 시리즈를 만들지 않습니다.
+
 **Agent Status → Current CSV**는 현재값, `complete`/`partial` 상태, 측정 범위와 전체 합계를 제공합니다. CPU는 `cpu_percent_host`, 분모는 `cpu_capacity_cores`입니다. 5분부터 24시간까지 기간을 선택해 **History CSV** 또는 **Summary CSV**로 표본 수·평균·최솟값·최댓값·첫/마지막 시각을 받습니다. 이력 CPU는 `cpu_percent` 지표와 `percent_host` 단위를 사용하며 메모리는 bytes입니다. 측정 범위도 `containers_expected`, `containers_measured` 시리즈로 내보냅니다. 평균에는 부분 측정값도 포함하며 누락 사용량을 추정하거나 보간하지 않습니다. 평균은 정확한 시간 적분이 아닙니다. CPU 백분율은 별도 새 gauge를 사용하므로 이전 1코어 기준 값을 섞거나 과거 값을 현재 CPU 수로 나누지 않습니다. 새 CPU 이력은 Agent·Controller 업그레이드 후 보고되는 시점부터 제공됩니다. 이력은 Prometheus에만 보존하고 실험 ZIP·SSE·NAS 실행 로그에는 추가하지 않습니다.
+
+현재·이력·요약·구간 CSV는 `scope`가 `agent_and_peers`, `agent`, `peers`인 사용 가능한 기록을 함께 내보냅니다. 다운로드 분석 시 scope별로 구분해야 하며 세 범위를 전부 더하면 같은 사용량을 중복 계산합니다. 분리 이력은 Agent·Controller 업그레이드 후 Prometheus가 새 gauge를 수집한 시점부터 생깁니다. 구형 Agent와 과거 합계 전용 기록의 분리값을 0으로 채우거나 프로세스 counter로 추정하지 않습니다.
 
 Agent Status의 **Interval measurement**에서 **Start measurement**로 Controller의 현재 시각을 시작점으로 저장하고 **Stop measurement**로 종료 시각을 확정합니다. 완료 구간을 선택해 **Interval CSV** 또는 **Interval summary CSV**를 받습니다. 진행 중인 구간 하나를 모든 브라우저가 공유하며 페이지를 닫아도 유지됩니다. Controller 데이터 디렉터리를 보존하면 재시작 후에도 복원됩니다. 24시간이 지나면 자동 종료합니다. 최근 100개 구간은 `runs` 밖의 `<data-dir>/agent-resource-measurements.json`에 보존하며, 한도에 도달한 뒤 새 구간을 시작하면 가장 오래된 구간 기록을 제거합니다. 현재값과 최근 이력 내보내기도 계속 사용할 수 있습니다.
 
