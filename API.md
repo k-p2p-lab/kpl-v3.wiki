@@ -22,7 +22,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `GET` | `/api/v1/prometheus/agent-targets` | Prometheus HTTP service-discovery groups for online Agents with advertised metrics URLs |
 | `GET` | `/api/v1/snapshot` | Full dashboard snapshot, including node `peerScores` |
 | `GET` | `/api/v1/agents` | Agent state |
-| `POST` | `/api/v1/agents/refresh` | Refresh registered Agent/Peer status, including offline Agents; returns per-Agent failures |
+| `POST` | `/api/v1/agents/refresh` | Refresh registered Agents; `?discover=true` also discovers missing Swarm Agents; returns per-Agent failures |
 | `PUT` | `/api/v1/agents/{agentID}/capacity` | Set an Agent capacity override with `{capacity: 100}`; `{capacity: null}` restores its CLI default |
 | `GET` | `/api/v1/nodes` | Peer state, including inspected `peerScores` |
 | `GET` | `/api/v1/network` | Peers with `peerScores`, connection edges, and propagation metrics |
@@ -61,7 +61,11 @@ The bootstrap response is an array of `{nodeId, peerId, addresses}` records (or 
 
 ## Agent refresh
 
-`POST /api/v1/agents/refresh` requires a logged-in session and `X-KPL-Request: dashboard`. It polls all registered Agents, including offline records, for their current Agent/Peer status. At most four checks run concurrently, with a 15-second overall deadline. It returns `200` with `{agents, requested, refreshed, failures}`; each failure contains `{id, name, error}`. Partial failures retain the Agent records and do not discard successful updates. Normal heartbeat expiry still determines offline state. A concurrent refresh returns `409`. This operation does not restart Agents or discover hosts that have never registered with the current Controller.
+`POST /api/v1/agents/refresh` requires a logged-in session and `X-KPL-Request: dashboard`. It polls registered Agents, including offline records, for current Agent/Peer status. Add `?discover=true` to also discover running Swarm Agent tasks and recover missing registrations. The Controller resolves its configured `--agent-discovery-dns` / `KPL_AGENT_DISCOVERY_DNS` name and checks each task IP on port 8090. The Swarm stack supplies `tasks.<stack>_agent` automatically. Discovery uses no Controller Docker socket, task restart, or Peer cleanup.
+
+At most four checks run concurrently within a 15-second overall deadline; DNS has a three-second sublimit, and discovery checks at most 256 unique task addresses. Known addresses are still checked after a DNS failure. Unknown or replacement Agent instances receive an authenticated `POST /api/v1/registration/refresh`, then must register back with this Controller using their own configured Controller URL and credentials. Reading an unknown Agent's status alone does not register it. Existing identity/generation checks and saved capacity/disabled settings still apply. Already registered instances are checked without restarting history replay.
+
+The response is `200` with `{agents, requested, refreshed, failures}`. Discovery additionally includes `discovery: {enabled, addresses, added, error?}`: `addresses` is the number of unique task addresses found before the limit, and `added` counts successfully refreshed IDs absent at request start. Successful Agents and failed known IDs are counted once even if multiple addresses are checked; unresolved task addresses are individual failures. Each failure contains `{id, name, error}`; an unidentified address uses an empty `id` and its URL as `name`. DNS/configuration errors appear in `discovery.error` without discarding successful updates. Unreachable Agent records remain, and normal heartbeat expiry determines offline state. Concurrent refresh/discovery returns `409`; an invalid `discover` value returns `400`. Tasks that cannot start or expose their control API need Swarm/Docker startup troubleshooting. Upgrade both Controller and Agents and redeploy the stack configuration to enable registration recovery.
 
 ## Agent capacity settings
 
@@ -288,6 +292,7 @@ These REST/JSON endpoints serve component communication. Registration, heartbeat
 | Agent → Controller | `POST` | `/api/v1/agents/heartbeat` | Report Agent and Peer snapshots |
 | Agent → Controller | `POST` | `/api/v1/events/batch` | Forward up to 5000 events per batch |
 | Controller → Agent | `GET` | `/api/v1/status` | Refresh Agent and Peer state |
+| Controller → Agent | `POST` | `/api/v1/registration/refresh` | Retry authenticated registration with the configured Controller; return Agent/Peer status without restarting Peers |
 | Controller → Agent | `POST` | `/api/v1/nodes` | Create a Peer from `CreateNodeRequest` |
 | Controller → Agent | `DELETE` | `/api/v1/nodes` | Fence all retained runs, remove remaining Peers and drain queued telemetry before returning `204`; used during Controller shutdown |
 | Controller → Agent | `DELETE` | `/api/v1/nodes/{nodeId}` | Request one Peer's shutdown |

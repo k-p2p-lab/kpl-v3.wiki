@@ -161,6 +161,10 @@ Swarm 진입 스크립트는 task 주소, 노드 주소, 이미지 조회를 2�
 
 일시적인 heartbeat 통신 오류나 HTTP 5xx 응답은 이미 전달한 Peer 이력의 확인 상태를 유지한 채 heartbeat를 재시도합니다. Controller 재시작 등으로 등록 충돌 응답(HTTP 409)을 받으면 재등록하고 Peer 목록을 다시 전송합니다. 일시 장애 때마다 종료된 Peer 전체를 반복 업로드하지 않으면서 Controller의 등록 정보 유실에도 복구할 수 있습니다.
 
+**Agent status**의 **Refresh Agents**는 Offline을 포함한 기존 등록 항목을 확인합니다. 목록에 없는 실행 중 task를 찾거나 task 주소가 바뀐 Agent를 복구하려면 **Discover Agents**를 사용하십시오. `tasks.<stack>_agent`를 조회하고 제어 API를 확인한 뒤, 미등록·교체된 Agent가 설정된 Controller에 재등록하도록 요청합니다. 새로 추가한 Agent 수와 개별 실패 이유를 표시합니다. 실행 중인 Peer와 저장된 용량·비활성화 설정은 유지됩니다. stack이 `KPL_AGENT_DISCOVERY_DNS`를 자동 지정하며, 단독 Controller는 `--agent-discovery-dns`로 접근 가능한 Agent task DNS 이름을 지정할 수 있습니다(8090 포트). 이 복구 기능을 사용하기 전에 Controller와 Agent 이미지를 모두 빌드하고 수정된 stack 설정을 재배포하십시오.
+
+Agent 프로세스가 실행 중이면 최초 등록은 실패 후 2초 주기로 계속 재시도합니다. DNS·네트워크 장애나 진행 중 heartbeat가 해소된 뒤 탐색을 다시 실행할 수 있습니다. 시작 실패·미배치 컨테이너를 실행하거나 시작 시 Peer 정리를 건너뛰는 기능은 아닙니다. 선택한 노드가 계속 누락되면 `sh scripts/swarm.sh status`와 `sh scripts/swarm.sh logs agent`를 확인하십시오. DNS에 주소가 없는 task는 발견한 Agent 수에 포함할 수 없습니다.
+
 ## 동일 태그로 이미지 업데이트
 
 `kpl-v3` 소스 저장소를 갱신한 뒤 진행 중 실험을 마치고 실행하십시오.

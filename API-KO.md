@@ -22,7 +22,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` | `/api/v1/prometheus/agent-targets` | metrics URL을 알린 online Agent의 Prometheus HTTP service-discovery group |
 | `GET` | `/api/v1/snapshot` | 노드 `peerScores`를 포함한 대시보드 전체 snapshot |
 | `GET` | `/api/v1/agents` | Agent 상태 |
-| `POST` | `/api/v1/agents/refresh` | Offline을 포함한 등록 Agent·Peer 상태 조회; Agent별 실패 정보 반환 |
+| `POST` | `/api/v1/agents/refresh` | 등록 Agent·Peer 상태 조회; `?discover=true`로 누락된 Swarm Agent도 탐색; 실패 정보 반환 |
 | `PUT` | `/api/v1/agents/{agentID}/capacity` | `{capacity: 100}`으로 Agent별 예외값 지정, `{capacity: null}`로 CLI 기본값 복원 |
 | `GET` | `/api/v1/nodes` | inspection으로 수집한 `peerScores`를 포함한 Peer 상태 |
 | `GET` | `/api/v1/network` | `peerScores`가 포함된 Peer, 연결 edge와 전파 지표 |
@@ -61,7 +61,11 @@ Bootstrap 응답은 `{nodeId, peerId, addresses}` 항목 배열이며 비어 있
 
 ## Agent 새로고침
 
-`POST /api/v1/agents/refresh`는 로그인 세션과 `X-KPL-Request: dashboard`를 요구합니다. Offline 기록을 포함한 등록된 모든 Agent에서 최신 Agent·Peer 상태를 조회합니다. 최대 4개를 동시에 조회하며 전체 제한 시간은 15초입니다. 응답은 `200`과 `{agents, requested, refreshed, failures}`이며 각 실패 항목에는 `{id, name, error}`가 포함됩니다. 일부 조회가 실패해도 해당 Agent 기록과 다른 Agent의 성공한 갱신을 유지합니다. Offline 판정에는 기존 heartbeat 만료 기준을 적용합니다. 이미 새로고침 중이면 `409`를 반환합니다. Agent를 재시작하거나 현재 Controller에 한 번도 등록되지 않은 호스트를 탐색하는 동작은 아닙니다.
+`POST /api/v1/agents/refresh`는 로그인 세션과 `X-KPL-Request: dashboard`를 요구합니다. Offline을 포함한 등록 Agent에서 최신 Agent·Peer 상태를 조회합니다. `?discover=true`를 붙이면 실행 중인 Swarm Agent task도 탐색하여 누락된 등록을 복구합니다. Controller의 `--agent-discovery-dns` / `KPL_AGENT_DISCOVERY_DNS` 이름을 조회하고 각 task IP의 8090 포트를 확인합니다. Swarm stack은 `tasks.<stack>_agent`를 자동 지정합니다. Controller에 Docker socket을 마운트하거나 task를 재시작하거나 Peer를 정리하지 않습니다.
+
+최대 4개를 동시에 확인하며 전체 제한 시간은 15초입니다. DNS 조회에는 3초 제한, 탐색에는 중복 제거한 task 주소 256개 제한을 적용합니다. DNS가 실패해도 기존 등록 주소는 조회합니다. 미등록·교체된 Agent에는 인증된 `POST /api/v1/registration/refresh`를 요청하며, Agent가 자신의 Controller URL과 서비스 키로 이 Controller에 다시 등록해야 합니다. 미등록 Agent의 상태 응답만으로 등록을 만들지 않습니다. 기존 ID·인스턴스 세대 검사와 저장된 용량·비활성화 설정을 유지합니다. 이미 등록된 인스턴스는 이력 재전송을 다시 시작하지 않고 상태만 확인합니다.
+
+응답은 `200`과 `{agents, requested, refreshed, failures}`입니다. 탐색 시 `discovery: {enabled, addresses, added, error?}`도 포함합니다. `addresses`는 제한 적용 전 중복을 제거한 task 주소 수이며, `added`는 요청 시작 당시 목록에 없던 ID 중 갱신에 성공한 수입니다. 여러 주소에서 같은 Agent를 확인해도 성공 Agent와 실패한 알려진 ID는 각각 한 번만 집계합니다. 식별하지 못한 task 주소는 개별 실패로 집계합니다. 각 실패에는 `{id, name, error}`가 있으며, 미식별 주소는 빈 `id`와 URL을 `name`으로 사용합니다. DNS·설정 오류는 성공한 갱신을 유지한 채 `discovery.error`에 표시합니다. 연결 실패 시 Agent 기록을 삭제하지 않으며 Offline 판정에는 기존 heartbeat 만료 기준을 적용합니다. 새로고침·탐색이 이미 진행 중이면 `409`, 잘못된 `discover` 값은 `400`입니다. task 자체가 시작되지 않거나 제어 API를 열지 못한 경우에는 Swarm·Docker 시작 오류를 확인해야 합니다. 등록 복구를 사용하려면 Controller와 Agent 이미지를 함께 갱신하고 stack 설정을 재배포하십시오.
 
 ## Agent 용량 설정
 
@@ -288,6 +292,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | Agent → Controller | `POST` | `/api/v1/agents/heartbeat` | Agent와 Peer snapshot 보고 |
 | Agent → Controller | `POST` | `/api/v1/events/batch` | batch당 최대 5000개 event 전달 |
 | Controller → Agent | `GET` | `/api/v1/status` | Agent와 Peer 상태 갱신 |
+| Controller → Agent | `POST` | `/api/v1/registration/refresh` | 설정된 Controller에 인증된 재등록 후 Agent·Peer 상태 반환; Peer 재시작 없음 |
 | Controller → Agent | `POST` | `/api/v1/nodes` | `CreateNodeRequest`로 Peer 생성 |
 | Controller → Agent | `DELETE` | `/api/v1/nodes` | 기존 run을 fence 처리하고 남은 Peer와 대기 telemetry를 모두 정리한 뒤 `204` 반환. Controller 종료 시 사용 |
 | Controller → Agent | `DELETE` | `/api/v1/nodes/{nodeId}` | Peer 하나의 종료 요청 |
