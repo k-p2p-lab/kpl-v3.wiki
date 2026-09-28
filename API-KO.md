@@ -75,6 +75,8 @@ Agent의 로컬 용량 제한 때문에 create-node 요청을 거절하면 Peer�
 
 브라우저는 `GET /api/v1/stream?view=dashboard`를 사용합니다. 연결마다 **대시보드용 전체 데이터**를 `event: snapshot`으로 한 번 보낸 뒤, 변경이 있으면 최대 초당 1회 `event: snapshot_delta`를 보냅니다. 재접속은 항상 전체 데이터로 시작하므로 `Last-Event-ID` 재전송이 필요하지 않습니다. 유휴 연결도 시간에 따라 달라지는 값을 갱신하며, 15초 동안 변경이 없으면 `event: heartbeat`, `data: {}`를 보냅니다. SSE 주석과 달리 브라우저가 받을 수 있어 연결 무응답 감지에 사용합니다.
 
+이 view의 node metadata에서는 예약 계획 전체가 반복 전송되지 않도록 `networkRequested`와 `networkSchedule`을 제외하고, 현재 `network`·적용 상태·revision은 유지합니다. 전체 REST snapshot에는 두 계획을 보존합니다.
+
 대시보드 데이터는 현재 Peer(stopping·stopped·failed 제외), 전체 실험 진행 정보, 토폴로지, 지표, 최근 **이벤트 요약 40개**를 포함합니다. 이벤트 요약은 run/node ID, 종류, 상대 Peer, 시각, 지연과 화면 표시용 단일 값 `latencyAvailable`, `direction`, `controlType`, `controlEntries`, `messageIdCount`, `peerExchangeCount`만 포함합니다. 원본 message-ID/cohort 배열과 이벤트별 bandwidth 표본은 보내지 않습니다. 전체 trace 기록은 기존 snapshot API와 저장된 실험 내보내기에 보존됩니다.
 
 변경분에는 바뀐 영역만 들어갑니다. `agents`, `nodes`, `experiments`는 선택 필드 `upsert`(추가·변경된 항목의 전체 내용, `id` 기준), `remove`(삭제 ID), `order`(순서가 바뀌면 전체 ID 순서)를 갖는 객체입니다. 삭제, upsert, 순서 적용 순으로 처리합니다. `edges`, `events`, `metrics`는 필드가 있으면 빈 배열·null을 포함해 해당 영역 전체를 교체하며, 갱신 시 `generatedAt`도 바뀝니다. 연결마다 마지막으로 전달한 데이터를 기준으로 비교하므로 중간 갱신을 건너뛰어도 변경이 유실되지 않습니다.
@@ -275,6 +277,10 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | Peer → Agent | `POST` | `/api/v1/nodes/{nodeId}/status` | 해당 Peer의 최신 상태 보고 |
 | Peer → Agent | `POST` | `/api/v1/telemetry` | telemetry batch 제출 |
 | Agent → Peer | `GET` / `POST` | `/health` / `/publish` | Peer HTTP API로 readiness 확인 또는 publish |
+
+`CreateNodeRequest.experimentStartedAt`은 현재 실행의 `startedAt`을 복사한 RFC3339 시각이며 Peer 프로세스 설정에도 저장합니다. `config.network.schedule`에 변경 목록이 있고 `reference: experiment-start`이면 필수이며, 누락 시 Peer를 생성하기 전에 거부합니다. Controller가 자동으로 채우는 내부 요청 필드로 시나리오 YAML에는 넣지 않습니다. 정적 network 설정과 Peer 기준 예약에는 필요하지 않습니다.
+
+예약 Peer의 node `metadata.networkRequested`는 요청한 network 설정을 유지하고, `metadata.networkSchedule`은 seed로 확정한 구체적 delay를 포함한 Agent의 예약 계획을 담습니다. 이 메타데이터 값은 JSON 문자열입니다. `metadata.network`는 현재 구체적인 조건을 나타내며 `networkPending`이 `"true"`인 동안은 아직 적용 확인 전입니다. Peer에서 적용이 성공하면 상태 보고에 `networkPending: "false"`, `networkRevision`(10진수 문자열, 초기 상태는 `0`, 이후 변경 목록의 1부터 시작하는 번호), `networkAppliedAt`(RFC3339)을 설정합니다. 늦은 입장이나 타이머 지연 시 중간 revision을 건너뛸 수 있습니다. Agent는 이전 revision으로의 역전을 막고 heartbeat로 적용 상태를 Controller에 전달합니다. 이 필드는 보고 상태이며 실행 중인 Peer의 조건을 바꾸는 API가 아닙니다.
 
 정기 Agent heartbeat는 `partial: true`를 사용하며 Peer 기록을 JSON 본문 최대 10 MiB씩 나누어 보냅니다. Peer 기록 하나가 한도를 넘으면 Agent는 해당 노드 ID가 포함된 오류를 보고하고 그 기록을 수신 미확인 상태로 유지합니다. 실행 중이거나 실패한 Peer와 Controller 수신 확인을 기다리는 정상 종료 Peer를 포함합니다. 수신 확인된 정상 종료 기록은 이후 정기 보고에서 생략하고 재등록 뒤 다시 전송합니다. 부분 보고에서 빠진 노드를 종료하거나 그 capacity를 해제하지 않습니다. `GET /api/v1/status`와 `partial`이 없거나 false인 heartbeat는 정상 종료 축약 기록을 포함한 전체 인벤토리 계약을 유지합니다. Agent는 전체 인벤토리를 메모리에 보존하고 명시적 상태 조회에 제공합니다.
 

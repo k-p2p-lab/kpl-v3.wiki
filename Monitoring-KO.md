@@ -72,6 +72,10 @@ Prometheus는 Controller와 Agent의 `/metrics`를 5초마다 수집합니다. C
 
 `kpl_network_configured_loss_ratio`는 설정한 패킷 손실률이며 실제 관측 손실률이 아닙니다. 설정 delay도 실제 RTT와 구분합니다. graft/prune/remove_peer 이벤트는 PubSub mesh 변화를 분석하는 자료이며 TCP 연결 그래프나 완전한 mesh snapshot을 뜻하지 않습니다.
 
+예약 네트워크 변경의 configured gauge는 Peer가 적용 성공을 보고한 최신 조건을 따릅니다. `networkPending: "true"`인 Peer는 보고 전까지 집계에서 제외합니다. 상태 보고·Agent heartbeat·Prometheus scrape만큼 관측 지연이 있으며, `scope: all`은 로컬 예약이 계속 동작하는 중에도 보고를 더 늦출 수 있습니다.
+
+예약 Peer는 초기 적용과 이후 변경마다 `network_config_applied`에 `fields.network`, `reference`, `after`, `revision`, `initial`, `lateByMs`를 기록합니다. 초기 이벤트는 시작 조건의 적용을 확인하며 이후 이벤트는 `tc` 성공 직후 기록합니다. 지연은 선택한 예약 시점 기준으로 계산하며 초기 이벤트에는 초기화 시간도 포함합니다. 중간 revision을 건너뛰면 늦은 입장 또는 타이머 지연을 따라잡은 경우입니다. Clock basis·offset·uncertainty는 기존 시계 동기화 이벤트 규칙을 따릅니다. `network_config_failed`에는 실패한 revision·기준·예정 경과 시간·오류를 기록하고, Peer는 확인되지 않은 조건으로 계속 진행하지 않고 오류로 종료합니다. 이 이벤트는 `events.jsonl`에 저장합니다. 시나리오 전체가 이후 실패하는지는 readiness·publish·오류 처리 phase에도 달려 있습니다. [예약 네트워크 변경](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#예약-네트워크-변경)을 참고하십시오.
+
 제어 counter는 `run_id`, `agent_id`, `direction`, `control_type` label만 사용합니다. IWANT와 IDONTWANT에는 topic이 없고 하나의 RPC가 여러 topic을 담을 수 있으므로 Topic filter는 적용하지 않습니다. `send`는 원격 수신이 아닌 outbound queue 수락, `recv`는 이후 router 정책 검사 전 관측, `drop`은 `netem` 손실이 아닌 로컬 queue/크기 거부입니다. RPC, entry, 메시지 ID 참조, PRUNE peer-exchange 수를 서로 다른 단위로 읽으십시오. RPC별 정확한 topic 수와 `metrics.json`의 Agent별 누적치는 결과 ZIP에 남습니다. [실험 지표 정의](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#gossipsub-제어-트래픽)를 참고하십시오.
 
 현재 관계는 Dashboard의 [대화형 토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO)가 Peer 상태 snapshot으로 transport·Kademlia 라우팅 테이블·GossipSub mesh를 각각 표시합니다. Controller는 `observations.jsonl`에도 표본 프로토콜 그래프를 저장하며, 이 그래프는 프로토콜 안에서 토픽 간선을 합치고 중간 전이 전부나 개별 점수 쌍을 보존하지 않습니다. Prometheus에는 이에 대응하는 전체 그래프 이력이 없습니다.

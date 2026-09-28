@@ -142,6 +142,7 @@ node:
 | `jitterDistribution` | `normal`(기본), `uniform`(v2 방식), `pareto`, `paretonormal`입니다. |
 | `reorderCorrelationPercent` | `0`~`100`의 재정렬 상관계수이며 v2의 `reorder.chance`에 대응합니다. 양수로 설정하려면 양수 `reorderPercent`가 필요합니다. |
 | `tbf` | 양수 유한값인 `rateMbps`, `burstKbit`(kilobit)와 `1us`~`4294967295us`의 `latency`로 token bucket을 설정합니다. 양수 netem `rateMbps`와 배타적입니다. |
+| `schedule` | 시간 기준에 따른 누적 조건 변경입니다. [예약 네트워크 변경](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#예약-네트워크-변경)을 참고하십시오. |
 
 v2 실험을 옮기실 때는 [재현 검토와 설정 대응표](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction-KO), [churn 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/v2-churn.yaml)를 참고하십시오. 여기에는 배치(`balanced`, 노드별 `random`, batch별 `single-agent`, 명시적 `agentId`), churn을 위한 `onError: continue`, 정확한 PubSub 데이터 크기를 위한 `payloadEncoding: raw`, 전체 topic 발행을 위한 `topic: '*'`를 설명합니다. Network scope와 payload encoding은 기존 기본값을 유지합니다. Worker bootstrap은 seed 기반 첫 연결 성공 선택을 사용하며 transport stack은 TCP/Noise/Yamux로 명시합니다.
 
@@ -157,6 +158,54 @@ curl -X POST http://control-node:8080/api/v1/experiments \
   -b "${KPL_COOKIE_JAR:?Log in first}" -H 'X-KPL-Request: dashboard' \
   --data-binary @examples/network-conditions.yaml
 ```
+
+#### 예약 네트워크 변경
+
+version 2 문법의 profile과 inline `node` 설정에서 `network.schedule`을 사용할 수 있습니다. 기존 정적 설정은 초기 조건으로 유지합니다. 현재 실험이 시작된 지 10분 후 delay를 10 ms에서 100 ms로 바꾸고, 15분 후 복원하려면 다음과 같이 작성합니다.
+
+```yaml
+network:
+  delay: 10ms
+  schedule:
+    reference: experiment-start
+    changes:
+      - after: 10m
+        set:
+          delay: 100ms
+      - after: 15m
+        set:
+          delay: 10ms
+```
+
+각 Peer마다 별도의 시간을 적용하려면 `reference`를 `peer-join`으로 바꿉니다(생략 시 기본값). 다음 예제는 각 Peer가 초기화를 시작할 때 10 ms로 시작하고, 3분 후 100 ms로 변경합니다.
+
+```yaml
+network:
+  delay: 10ms
+  schedule:
+    reference: peer-join
+    changes:
+      - after: 3m
+        set:
+          delay: 100ms
+```
+
+| 설정 | 동작 |
+|---|---|
+| `reference: experiment-start` | 현재 Run의 실행이 시작된 `startedAt` 기준이며 앞선 phase에 소요된 시간도 포함합니다. 반복 및 재시도마다 새 시작 시각을 사용합니다. 변경 시점이 지난 후 입장한 Peer는 이미 도달한 최신 조건으로 시작합니다. |
+| `reference: peer-join` | 각 Peer 프로세스가 Agent 방향 주소 탐색을 마친 뒤 초기 네트워크 조건 적용과 P2P host 생성에 들어가는 시각 기준입니다. Controller의 join 요청 시각이나 이후 ready 보고 시각과 구분합니다. 새로 생성된 Peer는 처음부터 시간을 셉니다. |
+| `changes[].after` | 선택한 기준부터의 경과 시간이며 `0s`, `3m`, `1h` 등 음수가 아닌 Go duration이 필수입니다. 엄격한 오름차순이어야 하며 schedule당 최대 128개입니다. |
+| `changes[].set` | delay, jitter, loss, rate, scope, 분포 등을 누적해서 덮어쓰는 network 필드입니다. 생략한 필드는 이전 값을 유지합니다. schedule 중첩은 허용하지 않으며 각 단계의 최종 설정이 유효해야 합니다. |
+
+`delay: 0s`, `lossPercent: 0`, `rateMbps: 0`처럼 명시적인 값으로 상속한 조건을 해제합니다. 기존 delay에 jitter나 재정렬이 있었다면 delay를 없애는 같은 단계에서 해당 종속 설정도 해제해야 합니다. 새 `delay`는 기존 `delayDistribution`을 대체하며 반대도 동일합니다. 분포는 Agent가 Peer별 seed로 확정합니다. 변경 단계에서 새로 명시한 분포만 한 번 추출하며, 이미 추출한 delay를 상속할 때는 다시 뽑지 않습니다.
+
+Profile을 덮어쓰면 `schedule` 전체를 교체하며 변경 목록을 이어 붙이지 않습니다. 초기 network 설정을 유지하면서 상속한 예약만 없애려면 `schedule: {changes: []}`를 지정합니다. 초기 조건을 모두 생략하여 제한 없이 시작하고 예약 시점부터 조건을 적용할 수도 있으며, 이 Peer에도 `NET_ADMIN`을 부여합니다.
+
+실험 기준 예약은 초기 네트워크 조건을 적용하기 **전에** Controller와 시계를 동기화합니다. 시작 시각이 없거나 동기화에 실패하면 Peer 시작을 실패 처리합니다. 이후 각 Peer 내부에서 단조 시계 기준 타이머를 실행하므로 Controller polling이나 후속 시계 보정으로 카운트다운이 밀리지 않습니다. OS 스케줄링과 `tc` 실행에 따른 지연은 생길 수 있으며, 여러 시점을 지나서 타이머가 실행되면 현재 시점의 최신 누적 조건을 적용합니다. `scope: all`로 telemetry 전달이 지연돼도 이 로컬 타이머는 계속 동작합니다.
+
+Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설정을 바꾸면 이전 제한이 남지 않도록 KPL qdisc 구성을 다시 만들며, 이때 대기 패킷이 비워지거나 shaping이 잠시 끊길 수 있습니다. 성공 시 `network_config_applied`에 적용 조건·revision·지연 시간을 기록하고, 실행 중 `tc` 오류가 발생하면 `network_config_failed`를 기록한 뒤 해당 Peer를 실패 처리합니다. 적용 조건과 실제 트래픽 측정값의 차이는 [모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#지표의-의미)을 참고하십시오.
+
+타이머는 Peer 종료 시 함께 끝나며 취소·반복 실행 정리에도 동일하게 적용됩니다. 자연스럽게 완료된 단일 Run은 Peer를 유지할 수 있으므로 해당 Peer를 종료할 때까지 예약도 계속됩니다. 원하는 관측 구간까지 시나리오를 실행하고 `stop-all`로 명시적으로 종료하십시오. 전체 [`examples/network-schedule.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-schedule.yaml)은 두 기준, 조건 복원, 시간차 입장과 종료를 보여 줍니다. 이 문법을 사용하기 전에 Controller·Agent·Peer 이미지를 함께 업데이트하십시오.
 
 ## 시나리오와 잡
 

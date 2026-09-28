@@ -142,6 +142,7 @@ node:
 | `jitterDistribution` | `normal` (default), `uniform` (v2 behavior), `pareto`, or `paretonormal`. |
 | `reorderCorrelationPercent` | Reordering correlation from `0` to `100`, corresponding to v2's `reorder.chance`; a positive value requires positive `reorderPercent`. |
 | `tbf` | Token bucket with positive finite `rateMbps` and `burstKbit` (kilobits), and `latency` from `1us` to `4294967295us`; mutually exclusive with positive netem `rateMbps`. |
+| `schedule` | Timed cumulative changes; see [scheduled network changes](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#scheduled-network-changes). |
 
 See the [v2 reproduction audit and mapping](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction) and [churn example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/v2-churn.yaml). They cover placement (`balanced`, per-node `random`, batch `single-agent`, or explicit `agentId`), `onError: continue` for churn, `payloadEncoding: raw` for exact PubSub data length, and `topic: '*'` for all topics. Network scope and payload encoding retain their existing defaults. Worker bootstrap now uses seeded first-success selection, and the transport stack is explicitly TCP/Noise/Yamux.
 
@@ -157,6 +158,54 @@ curl -X POST http://control-node:8080/api/v1/experiments \
   -b "${KPL_COOKIE_JAR:?Log in first}" -H 'X-KPL-Request: dashboard' \
   --data-binary @examples/network-conditions.yaml
 ```
+
+#### Scheduled network changes
+
+The version 2 grammar accepts `network.schedule` in both profiles and inline `node` settings. Existing static settings remain the initial conditions. To change the delay from 10 ms to 100 ms ten minutes after the current experiment starts, and restore it at fifteen minutes:
+
+```yaml
+network:
+  delay: 10ms
+  schedule:
+    reference: experiment-start
+    changes:
+      - after: 10m
+        set:
+          delay: 100ms
+      - after: 15m
+        set:
+          delay: 10ms
+```
+
+To give every Peer its own countdown, change `reference` to `peer-join` (the default when omitted). For example, start at 10 ms and change to 100 ms three minutes after each Peer begins initialization:
+
+```yaml
+network:
+  delay: 10ms
+  schedule:
+    reference: peer-join
+    changes:
+      - after: 3m
+        set:
+          delay: 100ms
+```
+
+| Setting | Behavior |
+|---|---|
+| `reference: experiment-start` | Uses the current run's `startedAt`, when its execution begins, including time spent in preceding phases. Each repetition or retry gets a new start time. Peers joining after one or more deadlines start with the latest already-due conditions. |
+| `reference: peer-join` | Uses each Peer process's initialization time after Agent-facing address discovery, before initial network shaping and P2P host creation. It is independent of the Controller's join request time and the later ready report. Replacement Peers get a fresh countdown. |
+| `changes[].after` | Required non-negative Go duration from the selected reference, such as `0s`, `3m`, or `1h`. Entries must be strictly increasing; at most 128 changes per schedule. |
+| `changes[].set` | A cumulative patch of network fields, including delay, jitter, loss, rate, scope and distribution options. Omitted fields keep their previous values. Nested schedules are rejected. Each resulting configuration must be valid. |
+
+Explicit values such as `delay: 0s`, `lossPercent: 0`, and `rateMbps: 0` disable the corresponding inherited condition. If a positive delay had jitter or reordering, clear those dependent settings in the same patch before removing the delay. Setting a new `delay` replaces an inherited `delayDistribution`, and vice versa. Distributions are resolved by the Agent using the per-Peer seed; a new explicit distribution is sampled once for that change, while an inherited sampled delay is retained.
+
+A profile override replaces the whole `schedule`, rather than appending changes. Use `schedule: {changes: []}` to remove an inherited schedule while retaining the initial network settings. Initial impairments may be omitted entirely to start unconstrained and enable them at a later deadline; these Peers also receive `NET_ADMIN`.
+
+Experiment-relative schedules synchronize with the Controller **before** installing initial impairments. Missing start time or unsuccessful clock synchronization fails Peer startup. Each Peer then runs its own monotonic deadline timer, independent of Controller polling and subsequent clock refreshes. OS scheduling and `tc` execution can still make a change late; if multiple deadlines have already elapsed when the timer runs, it applies the latest due cumulative state. `scope: all` can delay telemetry delivery but does not suspend this local timer.
+
+A delay-only update changes the existing netem qdisc in place. Changes to other settings rebuild KPL's qdisc tree to remove obsolete limits; this can flush queued packets and briefly interrupt shaping. Each successful application emits `network_config_applied` with the effective configuration, revision and lateness; a runtime `tc` error emits `network_config_failed` and fails the Peer. See [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#metric-definitions) for the distinction between applied configuration and measured traffic.
+
+Timers end when their Peer stops, including cancellation and repeated-run cleanup. A naturally completed single run can retain its Peers, so their schedules continue until those Peers stop. Keep the scenario active through the intended observation window and use `stop-all` for a bounded experiment. The complete [`examples/network-schedule.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-schedule.yaml) demonstrates both clocks, restoration, staggered joins and explicit cleanup. Deploy updated Controller, Agent and Peer images together before using this syntax.
 
 ## Scenarios and jobs
 
