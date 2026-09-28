@@ -64,7 +64,7 @@ Prometheus는 Controller와 Agent의 `/metrics`를 5초마다 수집합니다. C
 | `kpl_operation_failures_total` | `onError: continue` 정책에서 기록한 publish/leave 실패 |
 | `kpl_telemetry_dropped_events_total` | 보고된 telemetry 유실. P2P 패킷 손실이나 미보고 유실이 0이라는 증거가 아님 |
 | `kpl_nodes` | 실험·Agent·그룹·역할·타입·상태별 피어 수 |
-| `kpl_agent_*` | Controller에서 관측한 Agent 온라인 상태, 용량, 마지막 heartbeat |
+| `kpl_agent_*` | Controller에서 관측한 Agent 상태·용량·heartbeat 및 Agent + Peer CPU/메모리 gauge |
 | `kpl_experiment_*` | 실험 상태, 단계, job 상태 |
 | `kpl_network_configured_*` | starting/ready 피어의 확정 설정을 그룹별 집계. delay는 평균/최소/최대, jitter/loss는 평균 |
 | `kpl_local_*` | 각 Agent의 로컬 피어 상태, 용량, 정리 대기, telemetry 큐 길이 |
@@ -81,6 +81,26 @@ Grafana 세션 패널에는 Run 필터만 적용하고 백분율 평균이 아�
 전체 `deliver`에는 로컬 수신도 포함되므로 발행 수로 나누어 도달률을 구하지 않습니다. TCP 재전송은 패킷 손실을 지연으로 바꿀 수 있습니다. [지표 정의와 수식](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO)을 확인하십시오. 늦은 배치가 기간 gauge와 histogram 버킷을 정정할 수 있어 `rate`/`increase` 대신 직접 조회합니다. Grafana 지연은 실험 전체 누적 분위수이며 선택 시간 범위만의 분위수가 아닙니다.
 
 누적 카운터는 최근 300개 웹 이벤트 버퍼와 독립적입니다. Controller 프로세스가 재시작되면 카운터가 초기화되며 과거 `events.jsonl`을 자동 재생하지 않습니다. Prometheus에 이미 저장된 시계열은 유지되고 `rate`/`increase`는 관측된 카운터 재설정을 처리합니다. 단, scrape 전에 사라진 이벤트나 telemetry 전송 실패를 복구하는 기능은 아닙니다. `increase`는 scrape 표본으로 추정한 구간 증가량이므로 누적 정수 이벤트 수와 항상 정확히 일치하지는 않습니다.
+
+## KPL CPU와 메모리
+
+KPL 사용량은 각 Agent 컨테이너와 소속 실행 중 Peer 컨테이너의 합계입니다. **CPU는 Docker 호스트의 전체 논리 CPU 용량을 100%로 표시**하며 공식은 `100 × 사용 코어 수 / 호스트 논리 CPU 수`입니다. 예를 들어 16코어 호스트에서 4코어를 사용하면 25%입니다. Agent는 Docker stats의 `online_cpus` 또는 구형 per-CPU 배열을 읽고, 없으면 제한시간과 캐시를 적용한 `/info` 조회를 사용합니다. 분모는 호스트 전체 용량이며 Agent 컨테이너의 CPU quota나 Peer capacity 설정이 아닙니다. 분자는 KPL 컨테이너만 포함하며 다른 호스트 프로세스는 포함하지 않습니다. 메모리는 cgroup 사용량 합계이며 기본 표시는 inactive file cache를 제외한 working set, 캐시 포함 원본 사용량도 별도로 제공합니다.
+
+전체 Agent CPU는 최신 표본과 CPU 수가 있는 Agent에 대해 `100 × 사용 코어 합계 / 호스트 논리 CPU 합계`로 용량 가중 계산합니다. 백분율의 합이나 단순 평균이 아닙니다. 표준 배포처럼 호스트마다 Agent 하나를 실행할 때 참여 호스트 전체 용량에서 KPL이 차지하는 비율입니다. 메모리는 측정 가능한 모든 Agent를 합산합니다. 구형 Agent처럼 호스트 CPU 수가 없으면 메모리는 표시하고 CPU 백분율은 미상으로 남기며, 전체 CPU 측정 Agent 수도 별도로 알립니다. 기존 원시 코어 gauge와 process counter는 유지합니다. Grafana의 Agent 프로세스 전용 CPU 패널도 호스트 전체를 100%로 환산하며, 프로세스 메모리는 KPL 합계와 별도로 유지합니다.
+
+Agent는 별도 루프에서 약 10초마다 로컬 Docker Engine을 읽으며 동시 읽기 4개, 한 주기 제한시간 8초를 적용합니다. one-shot 읽기와 이전 CPU 카운터를 재사용하고 처음 관측한 컨테이너만 공통 1초 대기 후 다시 읽습니다. 표본이나 Peer마다 Docker CLI 프로세스를 만들지 않으며 Prometheus scrape와 heartbeat도 Docker 읽기를 기다리지 않습니다. 주기 시작 시 실행 중인 컨테이너 목록을 측정 대상으로 삼으므로, 표본 사이에 생성·종료된 컨테이너나 짧은 피크는 복원할 수 없습니다.
+
+**일부 측정이 빠져도 사용 가능한 값을 표시합니다.** 47개 중 46개를 측정했다면 해당 46개의 CPU·메모리 합계를 표시하고 **Partial · 46/47 containers**를 함께 보여줍니다. 누락 컨테이너의 사용량은 추정하지 않습니다. 전체 측정 실패, Offline Agent, 30초보다 오래된 표본은 현재 합계에 포함하지 않으며 측정된 컨테이너가 0개면 N/A로 남깁니다. churn 중 사용량 감소를 해석할 때 측정 비율도 함께 확인하십시오.
+
+Controller는 `agent_id` gauge로 `kpl_agent_cpu_usage_percent`(호스트 백분율), `kpl_agent_cpu_capacity_cores`(분모), `kpl_agent_cpu_usage_cores`(원시 사용 코어 수), `kpl_agent_memory_working_set_bytes`, `kpl_agent_memory_usage_bytes`, `kpl_agent_resource_sample_timestamp_seconds`, `kpl_agent_resource_sample_complete`, `kpl_agent_resource_containers`(`kind="expected"` 또는 `"measured"`)를 제공합니다. 부분 측정은 값을 내보내더라도 complete flag가 0이며, stale/offline/측정 불가 상태의 measured 컨테이너 수는 0입니다. Grafana는 Agent별·전체 가중 CPU, 메모리 합계와 컨테이너 측정 비율을 표시합니다. 기존 5초 Controller scrape를 사용하므로 컨테이너별 TSDB label을 추가하지 않습니다.
+
+**Agent Status → Current CSV**는 현재값, `complete`/`partial` 상태, 측정 범위와 전체 합계를 제공합니다. CPU는 `cpu_percent_host`, 분모는 `cpu_capacity_cores`입니다. 5분부터 24시간까지 기간을 선택해 **History CSV** 또는 **Summary CSV**로 표본 수·평균·최솟값·최댓값·첫/마지막 시각을 받습니다. 이력 CPU는 `cpu_percent` 지표와 `percent_host` 단위를 사용하며 메모리는 bytes입니다. 측정 범위도 `containers_expected`, `containers_measured` 시리즈로 내보냅니다. 평균에는 부분 측정값도 포함하며 누락 사용량을 추정하거나 보간하지 않습니다. 평균은 정확한 시간 적분이 아닙니다. CPU 백분율은 별도 새 gauge를 사용하므로 이전 1코어 기준 값을 섞거나 과거 값을 현재 CPU 수로 나누지 않습니다. 새 CPU 이력은 Agent·Controller 업그레이드 후 보고되는 시점부터 제공됩니다. 이력은 Prometheus에만 보존하고 실험 ZIP·SSE·NAS 실행 로그에는 추가하지 않습니다.
+
+Agent Status의 **Interval measurement**에서 **Start measurement**로 Controller의 현재 시각을 시작점으로 저장하고 **Stop measurement**로 종료 시각을 확정합니다. 완료 구간을 선택해 **Interval CSV** 또는 **Interval summary CSV**를 받습니다. 진행 중인 구간 하나를 모든 브라우저가 공유하며 페이지를 닫아도 유지됩니다. Controller 데이터 디렉터리를 보존하면 재시작 후에도 복원됩니다. 24시간이 지나면 자동 종료합니다. 최근 100개 구간은 `runs` 밖의 `<data-dir>/agent-resource-measurements.json`에 보존하며, 한도에 도달한 뒤 새 구간을 시작하면 가장 오래된 구간 기록을 제거합니다. 현재값과 최근 이력 내보내기도 계속 사용할 수 있습니다.
+
+구간은 Prometheus scrape 시각이 `(startedAt, endedAt]`에 속하는 표본을 선택합니다. 수집기를 추가 실행하거나 Agent 수집 주기를 바꾸지 않습니다. CPU 값은 직전 Agent 수집 기간(보통 약 10초)을 요약하므로 시작 경계 이전의 일부 시간이 반영될 수 있고, 여러 scrape에 같은 최신 Agent 표본이 기록될 수도 있습니다. 너무 짧은 구간은 표본이 없을 수 있습니다. Controller 종료·재시작 등의 누락 구간은 통계에서 제외합니다. 종료는 Prometheus 없이도 가능하며 다운로드는 Prometheus 복구 후 재시도할 수 있습니다. 구간 인덱스는 시각만 보관하므로 실제 다운로드 가능 여부는 Prometheus 보존 기간과 내보내기 크기 제한에 따릅니다. 장기 보관하려면 CSV를 저장하십시오.
+
+Swarm은 `KPL_SWARM_TASK_NAME`의 task 이름으로 Agent 자신을 식별하고 기존 Docker socket mount에서 읽기 전용 조회를 수행합니다. 별도 실행에서는 `--self-container <container-name>`, `--docker-socket <socket-path>`를 지정할 수 있습니다. 식별자나 socket이 없으면 Peer만 합산해 표시하지 않고 KPL 측정을 사용할 수 없다고 알립니다. Controller의 이력 조회 주소는 `--prometheus-url` / `KPL_PROMETHEUS_URL`이며 stack은 `http://prometheus:9090`, 별도 Controller의 기본값은 `http://127.0.0.1:9090`입니다. Prometheus가 없어도 현재값은 표시합니다. 이력 다운로드는 대시보드 로그인을 사용하며 동시 요청 2개·15초·응답 16 MiB·250,000개 표본으로 제한하므로 큰 요청은 기간을 줄이십시오. 수집을 적용하려면 Controller·Agent를 재빌드·재배포하고 버전이 붙은 Grafana dashboard config도 반영해야 합니다. 과거에 수집하지 않은 값은 소급 생성할 수 없습니다.
 
 ## 웹 접근·인증 로그
 

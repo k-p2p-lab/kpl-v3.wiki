@@ -85,6 +85,20 @@ Agent의 로컬 용량 제한 때문에 create-node 요청을 거절하면 Peer�
 
 최초 snapshot은 30초, 이후 snapshot·변경분·heartbeat 사이는 45초까지 기다립니다. 이를 넘으면 멈춘 연결을 닫고 SSE 오류와 같은 복구 경로를 실행합니다. 세션 확인은 8초 뒤 취소하며, 실패·시간 초과여도 다음 연결을 시도합니다. 401은 **Login required** 안내 페이지로 이동합니다. 반복 실패 시 재시도 간격은 무작위 편차를 포함해 약 2초에서 최대 30초까지 늘어나고, 데이터를 받으면 초기화합니다. 브라우저 `online` 이벤트는 오래된 연결·인증 확인을 취소하고 화면이 보이면 바로 재연결합니다. 화면을 숨기거나 떠나면 SSE와 진행 중인 세션 확인을 함께 취소합니다. 서버의 10초 쓰기 제한시간은 각 전송·flush 중에만 적용하고 직후 해제하므로 HTTP/2 유휴 연결이 다음 heartbeat 전에 끊기지 않습니다.
 
+## Agent 리소스 내보내기
+
+Agent 등록·heartbeat·상태·대시보드 기록에는 선택적으로 `resources`가 포함됩니다. 필드는 `sampledAt`, 원시 사용 코어 수 `cpuCores`, 호스트 논리 CPU 수 `cpuCapacityCores`, `memoryUsageBytes`, `memoryWorkingSetBytes`, `containers`, `measuredContainers`, `complete`, 선택적 `error`입니다. 범위는 Agent와 소속 실행 중 Peer입니다. 부분 측정은 `complete: false`와 함께 측정된 컨테이너 합계를 보존하며 측정 0개는 사용 가능한 값이 없습니다. Controller는 표본 경과 시간을 정규화하고 Offline 또는 30초보다 오래된 표본은 현재 합계에서 제외합니다. 호스트 CPU 백분율은 `cpuCores / cpuCapacityCores × 100`이며 CPU 수 미상일 때 백분율만 생략하고 메모리는 유지합니다.
+
+`GET /api/v1/agents/resources`는 `{generatedAt, agents, totals}`를 반환합니다. totals는 원시 `cpuCores`와 메모리 필드를 유지하고 `cpuPercent`, `cpuCapacityCores`, `cpuMeasuredAgents`, `measuredAgents`, `totalAgents`, `partialAgents`, `containers`, `measuredContainers`를 제공합니다. `cpuPercent`는 최신 표본을 호스트 CPU 용량으로 가중 계산하며 CPU 수 미상 Agent는 분자·분모 모두 제외합니다. 원시 코어·메모리 합계의 Agent 범위는 더 넓을 수 있으므로 개수를 함께 확인하십시오. `?format=csv`는 Agent별 `complete`/`partial`/미상 상태, `cpu_percent_host`, `cpu_capacity_cores`, 두 메모리 값, 컨테이너 개수와 TOTAL 행을 내보냅니다. 누락값은 0이 아닌 빈 셀입니다.
+
+`GET /api/v1/agents/resources/history?range=1h`는 Prometheus 원본 표본을 `{from, to, scope, series}`로 조회합니다. 각 시리즈는 `agentId`, `metric`, `unit`, `samples: [{at, value}]`, `mean`, `min`, `max`를 가집니다. `format=csv&kind=samples` 또는 `format=csv&kind=summary`로 다운로드합니다. CPU는 `cpu_percent` 지표·`percent_host` 단위(호스트 전체=100%), 메모리는 bytes, 시각은 UTC입니다. 컨테이너 측정 범위도 `containers_expected`, `containers_measured` 시리즈와 `containers` 단위로 포함합니다. CPU는 새 `kpl_agent_cpu_usage_percent` gauge만 조회하며 이전 원시 코어 gauge와 섞지 않으므로 정규화된 CPU 이력은 업그레이드 이후부터 생성됩니다. range는 `1m`–`24h`입니다. 부분 측정값도 통계에 포함하되 누락 사용량은 추정하지 않습니다. 누락 구간과 비유한 값은 제외하고 동일 중복은 한 번만 계산하며 같은 Agent·지표·시각의 충돌값은 오류입니다. 평균은 사용 가능한 scrape 표본 기준입니다.
+
+`GET /api/v1/agents/resources/measurements`는 `{generatedAt, maxDurationSeconds, measurements}`를 반환하며 최신 구간부터 `{id, startedAt, endedAt?, endReason?}` 형식으로 제공합니다. 같은 경로의 `POST`는 공유 구간을 시작(`201`)하거나 이미 진행 중인 구간을 반환(`200`)하며 수집기를 재시작하지 않습니다. `POST /api/v1/agents/resources/measurements/{id}/stop`은 종료 시각을 확정합니다(`200`). 반복 종료는 기존 종료 시각을 보존하고, 이전 ID의 종료 요청은 현재 구간을 멈추지 않습니다. 변경 API는 다른 Dashboard 작업과 같은 브라우저 세션·CSRF 검사를 사용합니다. 인덱스는 Controller 로컬 저장소에 원자적으로 교체 저장하고 재시작 시 복원합니다. 메타데이터 읽기·쓰기 실패는 상태를 버리지 않고 `503`으로 알립니다.
+
+`GET /api/v1/agents/resources/measurements/{id}/export`는 저장된 구간에 대해 위와 같은 이력 JSON을 반환합니다. `format=csv&kind=samples` 또는 `format=csv&kind=summary`로 다운로드합니다. scrape 시각이 `(startedAt, endedAt]`인 표본을 선택하며 소수 초 경계를 보존하고, 재다운로드 시에도 시작·종료 시각을 유지합니다. 진행 중 구간은 종료 전까지 `409`, 알 수 없는 ID 또는 CSV 표본 부재는 `404`입니다. 짧은 구간도 허용하지만 표본이 없을 수 있습니다. 구간은 24시간 후 자동 종료(`endReason: "time_limit"`, 수동 종료는 `"stopped"`)하며 최근 100개 구간을 보존합니다. 표본 보존 기간은 Prometheus 설정을 따릅니다. 최근 이력 조회와 같은 내보내기 제한을 적용하고, 다운로드 실패 후에도 구간을 유지해 재시도할 수 있습니다.
+
+모든 리소스 endpoint는 로그인이 필요합니다. 이력은 Controller에 설정된 Prometheus 주소와 고정된 리소스 selector를 사용하며 요청자가 임의 backend URL이나 PromQL을 지정할 수 없습니다. upstream 조회 동시 2개·15초·16 MiB·250,000개 표본 제한을 적용합니다. 잘못된 parameter는 `400`, CSV 표본 부재는 `404`, Prometheus 응답 실패·크기 초과·불완전 응답은 `502`, 조회 슬롯 부족은 `503`입니다. 현재 CSV는 Prometheus 연결 없이 동작합니다. 리소스 이력은 실험 ZIP과 별도이며 [KPL 리소스 모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#kpl-cpu와-메모리)을 참고하십시오.
+
 ## 시나리오 라이브러리
 
 `POST /api/v1/scenarios/validate`는 원본 YAML 본문(`Content-Type: application/yaml`)을 최대 1 MiB까지 받습니다. 유효하면 `200`과 `{valid: true, name, phases}`를 반환합니다. 빈 입력, YAML 문법 오류, 알 수 없는 필드, 잘못된 설정, 여러 YAML 문서는 `400`과 `{error: "…"}`를 반환하며 파서가 제공하는 줄 번호를 보존합니다. 본문 한도 초과는 `413`입니다. 저장·실행과 같은 파서를 사용하지만 기록이나 job을 만들지 않으며 로그인 세션을 사용합니다. 설정 검증이며 Agent 용량이나 실행 시 연결성을 검사하지는 않습니다.
