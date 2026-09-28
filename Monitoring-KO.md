@@ -116,6 +116,12 @@ Agent Status의 **Interval measurement**에서 **Start measurement**로 Controll
 
 Swarm은 `KPL_SWARM_TASK_NAME`의 task 이름으로 Agent 자신을 식별하고 기존 Docker socket mount에서 읽기 전용 조회를 수행합니다. 별도 실행에서는 `--self-container <container-name>`, `--docker-socket <socket-path>`를 지정할 수 있습니다. 식별자나 socket이 없으면 Peer만 합산해 표시하지 않고 KPL 측정을 사용할 수 없다고 알립니다. Controller의 이력 조회 주소는 `--prometheus-url` / `KPL_PROMETHEUS_URL`이며 stack은 `http://prometheus:9090`, 별도 Controller의 기본값은 `http://127.0.0.1:9090`입니다. Prometheus가 없어도 현재값은 표시합니다. 이력 다운로드는 대시보드 로그인을 사용하며 동시 요청 2개·15초·응답 16 MiB·250,000개 표본으로 제한하므로 큰 요청은 기간을 줄이십시오. 수집을 적용하려면 Controller·Agent를 재빌드·재배포하고 버전이 붙은 Grafana dashboard config도 반영해야 합니다. 과거에 수집하지 않은 값은 소급 생성할 수 없습니다.
 
+### 장기 실험 중 Agent 메모리
+
+Agent는 Peer 컨테이너 제거가 확인되면 실패한 프로세스까지 포함해 토폴로지·점수 snapshot을 해제합니다. Controller가 확인한 종료 이력은 최근 64개만 메모리에 남기고 오래된 축약 식별자와 실행 세대 차단 정보는 Agent **로컬** `peer-history/`에 보관합니다. `runs` 아래가 아닙니다. 파일은 필요한 키로 직접 조회하며 Controller 재등록 시에도 전체 이력을 메모리에 다시 올리지 않고 제한된 페이지로 복구합니다. 미확인 종료 기록과 제거 실패 컨테이너는 버리지 않습니다. 정리를 기다리는 완료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 전달/저장소 복구 전까지 신규 생성에 `503`을 반환하고 기존 Peer는 계속 실행합니다. 중복 ID 및 세대 차단 검사를 유지하려면 Agent 데이터 볼륨을 보존하십시오.
+
+Agent `/metrics`에서 `kpl_local_history_records{kind="peers"|"run_fences"}`, `kpl_local_history_retired_total{kind="peers"|"run_fences"}`, `kpl_local_history_cleanup_errors_total`을 제공하며 모두 `agent_id` 라벨을 사용합니다. 정상 상태에서 확인된 기록은 Peer 64개·차단 캐시 128개로 정리되고 진행 중인 확인/정리 작업만큼 일시적으로 늘 수 있습니다. `kpl_local_cleanup_pending`, `kpl_local_telemetry_queue_events`, `go_memstats_heap_alloc_bytes`, `process_resident_memory_bytes`를 함께 확인하십시오. Go의 사용 중 heap, 프로세스 RSS, 컨테이너 working set은 다른 값이므로 객체를 해제해도 RSS/working set이 즉시 떨어지지는 않을 수 있습니다. 수치를 숨기기 위한 강제 GC나 임의의 0 표시를 사용하지 않습니다. [합성 churn 회귀 검증](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance-KO#agent-메모리-보관-회귀-검증)을 참고하십시오.
+
 ### Controller 및 관리 서비스
 
 **Agent Status → Controller & services**는 Agent 목록 위에 Controller, Prometheus, Grafana와 자원 수집기의 상태를 별도로 표시합니다. 각 카드에는 서비스명과 Docker 호스트, 컨테이너 실행 상태, 호스트 전체를 100%로 계산한 CPU, working-set 메모리, 측정/대상 컨테이너 수가 표시되며 Controller 가동 시간도 제공합니다. Running은 Docker 컨테이너의 실행 상태이며 애플리케이션 준비 완료를 보장하지 않습니다. 서비스 중단, 인벤토리 조회 실패, 오래된 수집기 보고를 CPU·메모리 0으로 기록하지 않습니다. 일부만 측정되면 성공한 컨테이너 값을 표시하고, 30초가 지난 보고는 stale로 처리합니다.

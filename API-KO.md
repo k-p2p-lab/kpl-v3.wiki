@@ -300,7 +300,13 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 예약 Peer의 node `metadata.networkRequested`는 요청한 network 설정을 유지하고, `metadata.networkSchedule`은 seed로 확정한 구체적 delay를 포함한 Agent의 예약 계획을 담습니다. 이 메타데이터 값은 JSON 문자열입니다. `metadata.network`는 현재 구체적인 조건을 나타내며 `networkPending`이 `"true"`인 동안은 아직 적용 확인 전입니다. Peer에서 적용이 성공하면 상태 보고에 `networkPending: "false"`, `networkRevision`(10진수 문자열, 초기 상태는 `0`, 이후 변경 목록의 1부터 시작하는 번호), `networkAppliedAt`(RFC3339)을 설정합니다. 늦은 입장이나 타이머 지연 시 중간 revision을 건너뛸 수 있습니다. Agent는 이전 revision으로의 역전을 막고 heartbeat로 적용 상태를 Controller에 전달합니다. 이 필드는 보고 상태이며 실행 중인 Peer의 조건을 바꾸는 API가 아닙니다.
 
-정기 Agent heartbeat는 `partial: true`를 사용하며 Peer 기록을 JSON 본문 최대 10 MiB씩 나누어 보냅니다. Peer 기록 하나가 한도를 넘으면 Agent는 해당 노드 ID가 포함된 오류를 보고하고 그 기록을 수신 미확인 상태로 유지합니다. 실행 중이거나 실패한 Peer와 Controller 수신 확인을 기다리는 정상 종료 Peer를 포함합니다. 수신 확인된 정상 종료 기록은 이후 정기 보고에서 생략하고 재등록 뒤 다시 전송합니다. 부분 보고에서 빠진 노드를 종료하거나 그 capacity를 해제하지 않습니다. `GET /api/v1/status`와 `partial`이 없거나 false인 heartbeat는 정상 종료 축약 기록을 포함한 전체 인벤토리 계약을 유지합니다. Agent는 전체 인벤토리를 메모리에 보존하고 명시적 상태 조회에 제공합니다.
+주기적인 Agent heartbeat는 `partial: true`를 사용하고 JSON 본문을 최대 10MiB로 나눕니다. 개별 Peer 기록이 한도를 넘으면 노드 이름을 포함한 오류를 기록하고 미확인 상태로 유지합니다. 실행 중 Peer, 컨테이너 제거에 실패한 Peer, Controller 확인을 기다리는 종료 Peer는 메모리에 남습니다. 제거가 확인된 기록에는 `metadata.cleanupComplete="true"`가 붙으며, 프로세스가 실패했더라도 컨테이너 제거가 성공하면 해당됩니다. 최종 상태·오류는 보존하면서 과거 토폴로지와 점수 데이터는 해제합니다.
+
+Controller 확인 이후 백그라운드 작업은 최근 종료 기록 64개만 남기고 오래된 축약 기록을 `<agent-data-dir>/peer-history/nodes/`에 원자적으로 저장한 후 메모리에서 제거합니다. 주기 heartbeat는 확인된 종료 기록을 생략합니다. `GET /api/v1/status`와 `GET /api/v1/nodes`는 현재 inventory와 최근/미확인 기록을 반환하며 과거 모든 Peer를 반환하지 않습니다. full status는 누락된 활성 노드를 계속 정리하지만 제거가 확인된 실패 기록을 성공 상태로 바꾸지 않습니다. 과거 기록은 Controller 결과와 Agent 로컬 이력에 남습니다.
+
+재등록하면 메모리의 최근 기록을 다시 전달하고, 매 활성 heartbeat **뒤에** 디스크 이력을 제한된 페이지로 복구합니다. 페이지는 최대 128개·통상 1MiB이며 큰 단일 기록은 기존 heartbeat 상한까지 허용합니다. 실패한 페이지는 재시도하고 전체 이력을 프로세스 맵에 다시 적재하지 않습니다. 일시적인 통신 실패만으로 전체 재전송을 시작하지 않습니다. 제거된 노드 ID는 디스크 조회로 계속 중복 생성을 거부하며 Agent 재시작 뒤에도 유지됩니다. 실행 세대 차단 정보는 메모리에 128개를 캐시하고 나머지는 `peer-history/fences/`에 보관합니다. 오래된 stop 요청이 저장된 차단 세대를 낮출 수 없으며 전체 정지도 이미 메모리에서 제거한 run까지 차단합니다.
+
+Controller 확인·로컬 정리를 기다리는 종료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 새 Peer 생성은 `Retry-After: 1`과 함께 `503`을 반환합니다. 기존 Peer와 미전달 증거는 유지하고 Docker 제거 실패는 계속 용량을 점유합니다. 이력 조회·저장 I/O는 Agent 상태 잠금 밖에서 수행하며, 차단/이력 변경 번호를 재확인하여 디스크 조회와 정리가 교차할 때 오래된 생성 요청이 통과하지 못하게 합니다.
 
 telemetry 요청은 이벤트 5000개와 JSON 본문 10 MiB로 제한됩니다. Peer와 Agent는 이스케이프와 envelope를 포함한 인코딩 바이트 수로 batch를 나누며, 재시도에도 원본 순서와 이벤트 식별자를 유지합니다. 수락된 앞부분은 제거한 후 나머지를 전송합니다. 두 수신자는 admission 전에 모든 이벤트를 검사합니다. 단일 이벤트가 인코딩된 10 MiB batch에 들어갈 수 없으면 `413`을 반환하며 해당 요청의 이벤트는 하나도 수락하지 않습니다. Agent는 자신의 식별자로 정규화한 뒤 검사합니다. Controller에 직접 제출한 이벤트도 이 검사를 거치므로 저장 분석에서 읽을 수 없는 과대 로그 행을 만들지 않습니다.
 
