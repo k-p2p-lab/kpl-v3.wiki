@@ -55,7 +55,7 @@ kpl_local_telemetry_queue_events
 
 2026-09-28 코드 검토에서 Agent 프로세스 기록과 run 차단 맵이 Controller 확인 이후에도 과거 churn 횟수에 비례해 증가하는 경로를 확인했습니다. 제거가 끝난 실패 프로세스도 마지막 토폴로지·점수 컬렉션을 보관했습니다. 이제 오래된 확인 완료 기록과 캐시 밖 차단 정보는 로컬 디스크로 이동하고, 제거된 컨테이너의 토폴로지를 해제하며, 밀린 작업이 줄면 커진 map도 다시 구성합니다. 확인 완료된 스풀 참조도 비웁니다. 활성 heartbeat는 이력 저장과 독립적으로 유지하고 Controller 재시작 시 제한된 페이지로 이력을 재전송합니다.
 
-합성 회귀 테스트는 회차마다 종료 Peer 256개를 추가하고 Controller 확인 및 이력 정리를 12회 반복합니다(총 3,072개). 매 회차 이후 메모리 종료 이력은 64개로 유지됩니다. **테스트에서만** GC를 수행해 확인한 로컬 Go heap은 첫 회차 약 1.23MiB, 마지막 회차 약 1.06MiB였습니다. 테스트 프로세스를 포함한 값이며 운영 메모리 상한이 아닙니다. 전달 실패, 컨테이너 제거 실패, 로컬 저장 실패/복구, 정리·재시작 뒤 중복 ID 차단, 저장된 세대 차단, 생성/정리 교차, Controller 재시작 시 제한된 이력 재전송도 검증합니다. 실제 Docker 배포에서 장시간 메모리 추세는 업데이트 후 관찰해야 합니다.
+합성 회귀 테스트는 회차마다 종료 Peer 256개를 추가하고 Controller 확인 및 이력 정리를 12회 반복합니다(총 3,072개). 매 회차 이후 메모리 종료 이력은 64개로 유지됩니다. 단일 파일 이력 저장소를 도입하기 전 수행한 이 테스트에서 **테스트용** GC 후 로컬 Go heap은 첫 회차 약 1.23MiB, 마지막 회차 약 1.06MiB였습니다. 테스트 프로세스를 포함한 과거 측정값이며 현재 저장소 구현의 측정값이나 운영 메모리 상한이 아닙니다. 전달 실패, 컨테이너 제거 실패, 로컬 저장 실패/복구, 정리·재시작 뒤 중복 ID 차단, 저장된 세대 차단, 생성/정리 교차, Controller 재시작 시 제한된 이력 재전송도 검증합니다. 실제 Docker 배포에서 장시간 메모리 추세는 업데이트 후 관찰해야 합니다.
 
 ```bash
 go test ./internal/agent -run '^TestChurnHistoryMemoryIsBoundedAndRetiredIDsRemainFenced$' -count=1 -v
@@ -78,4 +78,17 @@ go test ./internal/agent -run 'TestTelemetryDisk|TestTelemetryRecovery|TestTelem
 go test ./internal/agent -run 'TestTelemetryLog|TestTelemetryRaw|TestTelemetryFormat' -count=1
 go test ./internal/agent -run '^$' -bench '^BenchmarkTelemetryForwardingWindow$' -benchmem
 go test ./internal/controller -run 'TestDeferredAgent|TestAmbiguousAgent|TestAdmissionRetry' -count=1
+```
+
+### 종료 Peer 이력과 커널 캐시
+
+2026-09-29 Prometheus를 읽기 전용으로 조회했을 때 telemetry 개선 이후에도 컨테이너 메모리가 증가하는 추세가 남아 있었습니다. 한 Agent에서 누적 종료 Peer가 401개에서 3,133개로 늘어날 때 cgroup `slab_reclaimable`은 약 1.1MiB에서 7.5MiB로 늘었습니다. 이 구간 OS 스레드는 111개로 일정했고 Go live heap은 약 3.2–7.8MiB 사이에서 오르내렸습니다. 그보다 앞선 최초 부하 구간에는 런타임 스레드·스택 증가도 있었습니다. 파일시스템 메타데이터 증가 경로를 확인한 것이며 컨테이너 메모리 증가 전체의 원인이 하나라고 증명한 것은 아닙니다.
+
+이전 이력 형식은 종료 Peer마다 JSON 파일 하나를 영구 보관하여 inode/dentry가 쌓였고 새 ID 조회에도 경로 탐색이 필요했습니다. 이제 종료 기록을 인덱스가 있는 bbolt 파일 하나에 보관합니다. 최근 메모리 이력, 실행별 인덱스, 세대 차단, 전달 확인과 중복 ID 방지는 유지합니다. 기존 JSON 이력은 시작 시 컨테이너 정리 전에 이전하며 설치된 내용과 대조한 뒤 원본 파일을 제한된 양씩 정리합니다. [이전 및 형식 호환성](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#장기-실험-중-agent-메모리)을 참고하십시오.
+
+회귀 테스트는 실행마다 종료 Peer 512개씩 12회, 총 6,144개를 저장해도 Peer 이력 파일이 하나이며 실행별 인덱스만 별도로 생기는지 확인합니다. 이전·재시작 테스트는 기존 기록 300개를 세 페이지로 모두 복구하고 손상되거나 대조가 불일치하는 원본을 보존하는지 검사합니다. batch 전체 롤백, 복사한 재전송 키, 바이트 제한, 취소도 확인합니다. 이는 저장 동작 검증이며 배포된 메모리 감소량을 측정한 결과는 아닙니다. Agent 이미지를 다시 빌드·배포한 뒤 같은 부하의 휴지 구간에서 `slab_reclaimable`, live heap, 스레드 수와 Agent-only working set을 비교해야 합니다. 초기 20MiB로 복귀한다고 보장하지 않으며 DB 페이지와 재사용 런타임 자원은 OS·런타임 정책에 따라 회수 또는 재사용됩니다.
+
+```sh
+go test ./internal/agent -run '^TestHistoryStore' -count=1 -v
+GORACE=atexit_sleep_ms=0 go test -race ./internal/agent -run 'Test(History|RunFence|Retir|Registration|Heartbeat|AgentHistory|BlockedConfig|ConfigWrite)' -count=1
 ```

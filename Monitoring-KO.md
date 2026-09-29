@@ -118,7 +118,9 @@ Swarm은 `KPL_SWARM_TASK_NAME`의 task 이름으로 Agent 자신을 식별하고
 
 ### 장기 실험 중 Agent 메모리
 
-Agent는 Peer 컨테이너 제거가 확인되면 실패한 프로세스까지 포함해 토폴로지·점수 snapshot을 해제합니다. Controller가 확인한 종료 이력은 최근 64개만 메모리에 남기고 오래된 축약 식별자와 실행 세대 차단 정보는 Agent **로컬** `peer-history/`에 보관합니다. `runs` 아래가 아닙니다. 파일은 필요한 키로 직접 조회하며 Controller 재등록 시에도 전체 이력을 메모리에 다시 올리지 않고 제한된 페이지로 복구합니다. 미확인 종료 기록과 제거 실패 컨테이너는 버리지 않습니다. 정리를 기다리는 완료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 전달/저장소 복구 전까지 신규 생성에 `503`을 반환하고 기존 Peer는 계속 실행합니다. 중복 ID 및 세대 차단 검사를 유지하려면 Agent 데이터 볼륨을 보존하십시오.
+Agent는 Peer 컨테이너 제거가 확인되면 실패한 프로세스까지 포함해 토폴로지·점수 snapshot을 해제합니다. Controller가 확인한 종료 이력은 최근 64개만 메모리에 남기고 오래된 축약 식별자와 실행 세대 차단 정보는 Agent **로컬** `peer-history/`에 보관합니다. `runs` 아래가 아닙니다. 종료 Peer는 개별 JSON 파일 대신 bbolt DB 파일 하나인 `peer-history/nodes`에 보관하고, `runs/`와 `fences/`에는 실행별 정보만 둡니다. 디스크 키로 조회하며 Controller 재등록 시에도 전체 이력을 Go heap에 다시 올리지 않고 제한된 페이지로 복구합니다. 네트워크 전송 중에는 DB 트랜잭션을 유지하지 않습니다. 미확인 종료 기록과 제거 실패 컨테이너는 버리지 않습니다. 정리를 기다리는 완료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 전달/저장소 복구 전까지 신규 생성에 `503`을 반환하고 기존 Peer는 계속 실행합니다. 중복 ID 및 세대 차단 검사를 유지하려면 Agent 데이터 볼륨을 보존하십시오.
+
+첫 시작 시 기존 `peer-history/nodes/` JSON을 제한된 batch로 복사·검증하고 경로를 원자적으로 교환하여 DB를 설치합니다. 이 변환에는 rename-exchange를 지원하는 Linux 파일시스템이 필요하며 실패하면 원본을 남기고 시작 오류를 보고합니다. 기존 디렉터리는 `nodes.migrating/`가 되며 유지보수 작업이 DB와 대조하여 일치하는 파일을 회당 최대 128개씩 정리합니다. 재시작 후에도 정리를 이어갑니다. 변환된 `nodes` 경로는 디렉터리를 기대하는 구버전 Agent의 시작을 막아 중복 ID 차단 정보가 조용히 누락되는 것을 방지합니다. 이 형식을 지원하는 Agent를 계속 사용해야 하며 telemetry 전달을 끝내더라도 변환된 이력을 구버전 이미지로 읽을 수는 없습니다.
 
 Agent `/metrics`에서 `kpl_local_history_records{kind="peers"|"run_fences"}`, `kpl_local_history_retired_total{kind="peers"|"run_fences"}`, `kpl_local_history_cleanup_errors_total`을 제공하며 모두 `agent_id` 라벨을 사용합니다. 정상 상태에서 확인된 기록은 Peer 64개·차단 캐시 128개로 정리되고 진행 중인 확인/정리 작업만큼 일시적으로 늘 수 있습니다. `kpl_local_cleanup_pending`, `kpl_local_telemetry_queue_events`, `go_memstats_heap_alloc_bytes`, `process_resident_memory_bytes`를 함께 확인하십시오. Go의 사용 중 heap, 프로세스 RSS, 컨테이너 working set은 다른 값이므로 객체를 해제해도 RSS/working set이 즉시 떨어지지는 않을 수 있습니다. 수치를 숨기기 위한 강제 GC나 임의의 0 표시를 사용하지 않습니다. [합성 churn 회귀 검증](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance-KO#agent-메모리-보관-회귀-검증)을 참고하십시오.
 
@@ -130,7 +132,7 @@ Peer 종료 대기는 Peer마다 `docker wait` 프로세스를 유지하는 대�
 
 입장 전에 거절된 `503`은 Controller가 안전하게 재시도합니다. Agent 미지정 배치는 `Retry-After` 동안 해당 Agent를 제외하고 다른 가능한 Agent에 배치할 수 있으며, 특정 Agent 지정 또는 single-agent 배치는 선택한 Agent를 유지하여 기다립니다. 시나리오 context가 대기 시간을 제한하고 중지·취소하면 예약을 즉시 반환합니다. 생성 여부가 불확실한 일반 503·연결 오류·timeout은 다른 Agent에 무조건 재생성하지 않습니다. 대기는 Run/Agent ID와 함께 로그에 남으며 지속적인 과부하에서는 입장 시각이 지연될 수 있습니다.
 
-기존 `.json` spool 배열도 복구합니다. `format-v2.json`은 구버전 Agent가 롤백 때 대기 중인 `.jsonl` 자료를 무시하지 않도록 시작을 막는 형식 표식입니다. 구버전으로 돌아가려면 이 버전에서 전달을 끝내고 정상 종료하십시오. 정상 종료하면 빈 활성 파일과 표식을 제거합니다. 업데이트·복구 중에도 Agent volume은 유지해야 합니다.
+기존 `.json` spool 배열도 복구합니다. `format-v2.json`은 구버전 Agent가 롤백 때 대기 중인 `.jsonl` 자료를 무시하지 않도록 시작을 막는 형식 표식입니다. 전달을 끝내고 정상 종료하면 빈 활성 파일과 표식을 제거합니다. 이때 해제되는 것은 spool 보호 장치뿐이며, 변환된 Peer 이력 DB는 계속 호환되는 Agent 이미지를 필요로 합니다. 업데이트·복구 중에도 Agent volume은 유지해야 합니다.
 
 Agent 메모리 증가 원인을 구분하는 지표도 제공합니다.
 
@@ -141,8 +143,11 @@ Agent 메모리 증가 원인을 구분하는 지표도 제공합니다.
 | `kpl_local_peer_wait_connections` | Docker CLI 프로세스를 생성하지 않는 Engine 종료 대기 연결 수입니다. |
 | `kpl_local_telemetry_backlog_bytes`, `kpl_local_telemetry_window_bytes` | 직렬화된 전체 대기량과 메모리 적재/전송 구간 크기입니다. Go heap 측정값은 아니며 전체 대기량에는 디스크 자료도 포함합니다. |
 | `kpl_local_telemetry_decoders`, `kpl_local_telemetry_decoder_waiters`, `kpl_local_telemetry_decoder_rejected_total` | 현재 디코딩·저장 요청 수(최대 2개), 본문을 읽지 않은 대기 요청 수(최대 64개), 디코딩 전 거부 횟수입니다. 거부된 batch는 재시도해야 합니다. |
+| `go_threads`, `go_memstats_stack_sys_bytes` | Go 런타임의 OS 스레드 수와 스택용 예약 메모리입니다. cgroup `kernel_stack`과 함께 초기 런타임 증가와 이력·캐시 누적 비용을 구분합니다. |
 | `go_gc_heap_live_bytes`, `go_gc_heap_goal_bytes`, `go_gc_cycles_total_gc_cycles_total` | 마지막 GC의 live heap·다음 heap 목표·GC 횟수입니다. 기존 `go_memstats_*`, `go_gc_duration_seconds`와 함께 확인합니다. |
 | `go_cpu_classes_gc_total_cpu_seconds_total`, `go_cpu_classes_gc_mark_assist_cpu_seconds_total`, `go_memory_classes_*` | Go 런타임의 GC CPU 추정치·할당 시 GC 보조 비용·heap/metadata 구분입니다. Agent Go 프로세스를 측정합니다. |
+
+첫 실험 후 증가는 런타임 스택, 연결 풀, 재사용 버퍼를 포함할 수 있습니다. 활성 Peer 수가 비슷하고 telemetry 큐가 빈 휴지 구간끼리 비교하십시오. 스레드 수와 live heap이 안정적인데 누적 종료 Peer와 함께 `slab_reclaimable`이 늘면 Go 객체보다 파일시스템 메타데이터 비용을 의심할 수 있습니다. 단일 파일 이력 저장소는 Peer별 inode 증가를 없애지만 DB 파일 크기, OS 페이지 캐시, 전체 컨테이너 메모리에 상한을 두지는 않습니다. [관측한 이력·캐시 추세](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance-KO#종료-peer-이력과-커널-캐시)를 참고하십시오.
 
 **Agent only** working set, `process_resident_memory_bytes`, Go live heap을 비교하십시오. 프로세스 RSS는 낮은데 컨테이너 수치가 크다면 cgroup file/kernel 항목을 확인해야 합니다. 강제 GC로 다른 프로세스 메모리를 해제하거나 커널 사용량 전체를 설명할 수는 없습니다. [메모리 회귀 검증](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance-KO#agent-메모리-보관-회귀-검증)은 운영 중 강제 GC 없이 큐 복구·전달 보존을 확인합니다.
 

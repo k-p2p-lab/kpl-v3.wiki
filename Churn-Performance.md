@@ -57,7 +57,7 @@ Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-P
 
 The 2026-09-28 code review found that Agent process records and run-fence maps grew with historical churn even after successful Controller acknowledgement. Cleaned failed processes also retained their last topology/score collections. The Agent now moves older acknowledged terminal records and evicted fences to local storage, releases removed-container topology, rebuilds oversized maps after draining a backlog, and retains only compact offsets for unacknowledged telemetry on disk. Live heartbeats stay independent of history writes; Controller restart history replay uses bounded pages.
 
-A synthetic regression inserts 256 terminal Peers per round, acknowledges them, and runs retirement for 12 rounds (3,072 Peers total). Retained terminal history stays at 64 after every round. The local fixture's live Go heap after explicit **test-only** GC was approximately 1.23 MiB after the first round and 1.06 MiB after the final round; these values include the test process and are not production memory limits. Additional tests cover failed delivery, failed removal, local storage failure and recovery, duplicate IDs after retirement/restart, stored generation fences, crossed admission/retirement, and bounded replay after Controller restart. Real Docker/container memory under a sustained deployed workload still requires observation after rollout.
+A synthetic regression inserts 256 terminal Peers per round, acknowledges them, and runs retirement for 12 rounds (3,072 Peers total). Retained terminal history stays at 64 after every round. An earlier run of this fixture, before single-file history storage, reported approximately 1.23 MiB after the first round and 1.06 MiB after the final round following explicit **test-only** GC. Those historical values include the test process; they are neither measurements of the current storage implementation nor production memory limits. Additional tests cover failed delivery, failed removal, local storage failure and recovery, duplicate IDs after retirement/restart, stored generation fences, crossed admission/retirement, and bounded replay after Controller restart. Real Docker/container memory under a sustained deployed workload still requires observation after rollout.
 
 ```bash
 go test ./internal/agent -run '^TestChurnHistoryMemoryIsBoundedAndRetiredIDsRemainFenced$' -count=1 -v
@@ -80,4 +80,17 @@ A local comparison on an Intel Xeon E5-2620 v3, using the same 2,000-event windo
 go test ./internal/agent -run 'TestTelemetryLog|TestTelemetryRaw|TestTelemetryFormat' -count=1
 go test ./internal/agent -run '^$' -bench '^BenchmarkTelemetryForwardingWindow$' -benchmem
 go test ./internal/controller -run 'TestDeferredAgent|TestAmbiguousAgent|TestAdmissionRetry' -count=1
+```
+
+### Retired Peer history and kernel cache
+
+Read-only Prometheus samples on 2026-09-29 showed continued container-memory growth after the telemetry fixes. On one Agent, cumulative retired Peers rose from 401 to 3,133 while cgroup `slab_reclaimable` rose from about 1.1 to 7.5 MiB. OS threads stayed at 111 across that interval; live Go heap fluctuated around 3.2–7.8 MiB. The earlier first-workload increase also involved runtime threads/stacks. These observations identify a remaining filesystem-metadata trend, rather than proving that all container-memory growth has one cause.
+
+The previous history format left one permanent JSON file per retired Peer, including an inode/dentry and negative lookup paths for new IDs. The Agent now stores retired records in a single indexed bbolt file. Recent in-memory records, per-run indexes, generation fences, delivery acknowledgements, and duplicate-ID protection remain. Existing JSON histories migrate before startup reconciliation; the installed records are verified before bounded cleanup of the old files. See [migration and format compatibility](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#agent-memory-during-long-experiments).
+
+A regression stores 512 retired Peers per run for 12 runs (6,144 records) and verifies that Peer history still uses one file, with separate per-run indexes. Migration/restart tests replay all 300 legacy records in three pages, retain corrupt or mismatched source evidence, and check whole-batch rollback, copied replay cursors, byte bounds, and cancellation. These tests verify storage behavior, not a deployed memory reduction. After rebuilding and redeploying Agents, compare idle-period `slab_reclaimable`, live heap, thread count, and Agent-only working set under the same workload. A return to the initial 20 MiB is not guaranteed; database pages and reusable runtime resources remain reclaimable or reusable according to the OS/runtime.
+
+```sh
+go test ./internal/agent -run '^TestHistoryStore' -count=1 -v
+GORACE=atexit_sleep_ms=0 go test -race ./internal/agent -run 'Test(History|RunFence|Retir|Registration|Heartbeat|AgentHistory|BlockedConfig|ConfigWrite)' -count=1
 ```
