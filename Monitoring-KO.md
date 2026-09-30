@@ -86,6 +86,8 @@ Grafana 세션 패널에는 Run 필터만 적용하고 백분율 평균이 아�
 
 누적 카운터는 최근 300개 웹 이벤트 버퍼와 독립적입니다. Controller 프로세스가 재시작되면 카운터가 초기화되며 과거 `events.jsonl`을 자동 재생하지 않습니다. Prometheus에 이미 저장된 시계열은 유지되고 `rate`/`increase`는 관측된 카운터 재설정을 처리합니다. 단, scrape 전에 사라진 이벤트나 telemetry 전송 실패를 복구하는 기능은 아닙니다. `increase`는 scrape 표본으로 추정한 구간 증가량이므로 누적 정수 이벤트 수와 항상 정확히 일치하지는 않습니다.
 
+저장 Run을 삭제하면 Controller의 해당 이벤트 카운터, 지표 초기화 캐시, 상세 live 집계, phase 타이밍 이력과 최근 이벤트 참조를 해제합니다. 영속 삭제 표식은 재시작 후에도 늦은 telemetry나 heartbeat 초기화가 해당 카운터를 다시 만들지 못하게 합니다. 종료 Peer 인벤토리는 수명주기 차단을 위해 유지합니다. Prometheus가 이미 scrape한 표본은 자체 보존 정책에 따라 남습니다. 삭제하지 않은 완료 Run의 live 집계는 Run 삭제 또는 Controller 재시작까지 유지합니다.
+
 ## KPL CPU와 메모리
 
 KPL 사용량은 각 Agent 컨테이너와 소속 실행 중 Peer 컨테이너의 합계입니다. **CPU는 Docker 호스트의 전체 논리 CPU 용량을 100%로 표시**하며 공식은 `100 × 사용 코어 수 / 호스트 논리 CPU 수`입니다. 예를 들어 16코어 호스트에서 4코어를 사용하면 25%입니다. Agent는 Docker stats의 `online_cpus` 또는 구형 per-CPU 배열을 읽고, 없으면 제한시간과 캐시를 적용한 `/info` 조회를 사용합니다. 분모는 호스트 전체 용량이며 Agent 컨테이너의 CPU quota나 Peer capacity 설정이 아닙니다. 분자는 KPL 컨테이너만 포함하며 다른 호스트 프로세스는 포함하지 않습니다. 메모리는 cgroup 사용량 합계이며 기본 표시는 inactive file cache를 제외한 working set, 캐시 포함 원본 사용량도 별도로 제공합니다.

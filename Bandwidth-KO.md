@@ -10,6 +10,8 @@ v3는 **실제로 사용한 libp2p 스트림 대역폭**을 측정합니다. 물
 
 Peer의 libp2p `BandwidthReporter`에 동기식 정수 카운터를 연결했습니다. 현재 의존성의 `swarm_stream.go`가 각 스트림 read/write의 실제 반환 바이트 수를 global hook과 protocol/remote hook에 보고합니다. global hook은 총량을, stream hook은 귀속만 갱신하므로 같은 바이트를 두 번 더하지 않습니다. libp2p 기본 flow meter의 비동기 갱신 시점을 기다리지 않아 짧은 전송의 마지막 바이트도 즉시 조회할 수 있습니다.
 
+내부 remote별 귀속 기록은 연결된 Peer와 최근 1분 안에 사용된 remote를 유지합니다. 5초 표본 루프가 그보다 오래된 연결 해제 항목을 제거하고 churn으로 커진 map 저장 공간도 회수합니다. 정리된 remote가 다시 연결되면 remote별 기록을 새로 시작합니다. 외부로 내보내는 전체·프로토콜별 카운터에는 프로세스 세션 동안 관측한 모든 바이트가 남으며, 결과 이벤트에는 remote별 카운터를 내보내지 않습니다.
+
 | 포함 | 제외 |
 |---|---|
 | GossipSub 데이터, 서명·protobuf/RPC 인코딩, 전달/중복 복사, control 메시지 | HTTP API·telemetry·bootstrap 레지스트리 등 관리 트래픽 |

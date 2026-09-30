@@ -263,6 +263,8 @@ v2 호환을 위해 `interval`을 생략한 `publish` phase에는 특수 기본�
 
 `wait` duration과 readiness/job timeout은 양수여야 합니다. join의 `lifetime`을 생략하면 자동 leave를 하지 않지만 명시적으로 sample된 `0s` lifetime은 v2와 같이 새 노드를 즉시 종료합니다.
 
+수명 만료는 컨테이너 생성 성공 직후 기록한 단조 시계를 기준으로 계산합니다. Agent metadata 잠금이나 타이머 goroutine 실행을 기다리는 시간도 sample된 수명에 포함됩니다. 이미 지난 마감은 대기 코드가 실행되는 즉시 종료를 요청하지만, CPU 경합과 cleanup 때문에 실제 제거는 늦어질 수 있습니다. 프로세스 취소 시 타이머를 해제하고, 이미 취소된 프로세스에는 수명 종료를 다시 호출하지 않습니다.
+
 ```yaml
 phases:
   - name: background churn

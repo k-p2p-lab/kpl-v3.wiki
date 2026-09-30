@@ -10,6 +10,8 @@ v3 measures **libp2p stream usage**, not physical link capacity or available cap
 
 A synchronous `metrics.Reporter`, installed through libp2p `BandwidthReporter`, records the actual byte counts returned by stream reads/writes. The pinned dependency reports these counts through its `swarm_stream.go` hooks. Global hooks update totals; stream hooks update protocol/remote attribution without double counting. Unlike the upstream asynchronous flow meter, the counters immediately include short transfers without waiting for a sweep.
 
+Internal per-remote attribution retains connected Peers and remotes used within the last minute. The five-second sampling loop removes older disconnected entries and releases oversized map storage after churn. A reconnect after retirement starts new per-remote attribution. Exported global and protocol counters retain every recorded byte for the process session; result events do not export per-remote counters.
+
 Included: serialized GossipSub data/signatures/RPCs, forwarding, duplicate copies, control traffic, Kademlia, Identify, ping and stream protocol negotiation. Excluded: HTTP management/telemetry, Noise/Yamux overhead, TCP/IP headers/retransmissions and Docker overlay/VXLAN. A stream write is not proof of remote application delivery. Negotiation can be attributed to the chosen protocol on one endpoint and to an empty protocol on the other. Attribution can briefly lag global totals during an operation.
 
 For each process session and direction:

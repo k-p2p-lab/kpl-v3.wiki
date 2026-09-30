@@ -215,7 +215,7 @@ Inspection마다 관측 Peer당 `peer_score` 이벤트 하나에 유효한 상�
 | `peerFilter` | Peer-ID 목록 `allow`, `deny`, `topics.<topic>.allow/deny`. 전역·topic allow 제한을 모두 적용하며 어느 쪽 deny도 우선합니다. 빈 allow 목록은 allow 제한을 두지 않습니다. |
 | `directPeers` | GossipSub direct peer의 `/p2p/<Peer ID>`로 끝나는 transport multiaddress. Peer 컨테이너에서 접근할 수 있어야 하며 direct-peer 관계의 양쪽에 대칭적으로 설정해야 합니다. |
 | `subscriptionFilter` | Topic `allowlist` 또는 정규식 `pattern`, 선택적인 수신 구독 RPC당 양수 `maxSubscriptions`. 설정된 자신의 topic도 filter를 통과해야 합니다. |
-| `blacklist` | 최초 Peer-ID 목록 `peers`. `ttl` 생략은 Peer 인스턴스 내 영구 보존, 양수 TTL은 조회 시 만료 처리합니다. |
+| `blacklist` | 최초 Peer-ID 목록 `peers`. `ttl` 생략은 Peer 인스턴스 내 영구 보존입니다. 양수 TTL이면 Add/Contains가 다른 ID의 만료 항목도 `min(ttl, 1m)` 간격당 최대 한 번 정리합니다. 별도 background 정리 worker는 필요하지 않습니다. |
 | `protocols` | 순서가 있는 `{id, features}` 목록. ID는 중복 없는 `/` 시작 문자열입니다. Feature는 `mesh`, `px`, `idontwant` 또는 단독 `none`이며 PX/IDONTWANT에는 mesh가 필요합니다. |
 | `protocolMatch` | `exact`(기본) 또는 `prefix`. Prefix에는 명시적 protocol 목록이 필요하며 가장 긴 일치 prefix의 capability를 적용합니다. |
 

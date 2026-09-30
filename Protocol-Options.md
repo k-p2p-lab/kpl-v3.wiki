@@ -215,7 +215,7 @@ A `gossipsub.peerGater` block installs the validation-load gate; omit the block 
 | `peerFilter` | Peer-ID lists `allow`, `deny`, and `topics.<topic>.allow/deny`. Global and topic allow restrictions both apply; either deny list wins. Empty allow lists impose no allow restriction. |
 | `directPeers` | Transport multiaddresses ending in `/p2p/<Peer ID>` for GossipSub direct peers. The addresses must be reachable from Peer containers; configure both ends of a direct-peer relationship symmetrically. |
 | `subscriptionFilter` | Topic `allowlist` or regular-expression `pattern`, plus optional positive `maxSubscriptions` per incoming subscription RPC. The configured local topics must pass the filter. |
-| `blacklist` | Initial Peer-ID list `peers`; omitted `ttl` makes entries permanent for the Peer instance, while a positive TTL expires them lazily. |
+| `blacklist` | Initial Peer-ID list `peers`; omitted `ttl` makes entries permanent for the Peer instance. With a positive TTL, Add/Contains also sweep expired entries for other IDs, at most once per `min(ttl, 1m)` interval. No background cleanup worker is needed. |
 | `protocols` | Ordered list of `{id, features}`. IDs are unique slash-prefixed strings. Features are `mesh`, `px`, `idontwant`, or exclusive `none`; PX/IDONTWANT require mesh. |
 | `protocolMatch` | `exact` (default) or `prefix`. Prefix matching requires an explicit protocol list; the longest matching prefix supplies capabilities. |
 
