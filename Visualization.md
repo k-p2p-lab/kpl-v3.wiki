@@ -18,6 +18,8 @@ Accepted server jobs continue after closing the window/browser. At most 32 queue
 
 Uncertainty is shown as translucent shading in the series color, behind every mean line and data marker. Line and step charts use bands; isolated points, bars and scatter plots use local shaded ranges. Missing error values break the band, and shading is clipped to the plot. The statistical definition is unchanged (for example, ±1 sample SD for batch means); CSV retains the original error values. Previews and exported PNGs use the same rendering.
 
+Point marks are minimal so connected series appear as lines; isolated observations and independent scatter cases remain visible. Series use a 20-color palette and generated colors for additional groups. Lines, uncertainty shading and legends share each series color. Scatter gradients continue to represent their selected metric.
+
 ## Available images
 
 - Existing v3 latency CDF/histogram, message activity, scores and peer lifecycle.

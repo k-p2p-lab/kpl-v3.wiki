@@ -42,6 +42,8 @@ URL의 `#network`, `#experiments`, `#agents`, `#events`, `#results`가 선택한
 
 **Agent status → Refresh Agents**는 Offline을 포함한 등록 Agent를 다시 조회하여 Agent·Peer 상태를 갱신합니다. 버튼에 진행 상태를 표시하고, 갱신 수와 조회에 실패한 Agent를 알려주면서 기존 목록을 유지합니다. 실행 중인 Peer를 재시작하지 않고 현재 상태를 확인합니다. 한 번도 등록되지 않은 Agent는 먼저 Controller에 연결되어야 합니다.
 
+**Exp Progress → Refresh**는 **Saved Results → Refresh**와 같은 저장 결과 목록 갱신을 수행한 뒤 두 결과 화면을 갱신합니다. 두 버튼은 요청과 처리 중 상태를 공유합니다. 필터와 펼친 결과 그룹을 유지하며, 요청이 실패해도 마지막으로 불러온 목록을 보존합니다.
+
 **Agent Status**의 **KPL CPU**, **KPL Memory**는 Agent 컨테이너와 소속 Peer 합계이며 상단에 현재 전체 합계와 측정 Agent 수를 표시합니다. **Current CSV**, 기간 선택 후 **History CSV**·**Summary CSV**로 현재값·기록·평균과 최댓값을 다운로드합니다. [리소스 측정 범위와 단위](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#kpl-cpu와-메모리)를 확인하십시오. CPU는 Agent 호스트 전체를 100%로 표시하고 전체 Agent 값은 호스트 용량으로 가중 계산합니다. 일부 측정 실패 시에도 측정된 값은 유지하고 **46/47 containers**처럼 범위를 함께 표시합니다.
 
 **Start measurement → Stop measurement**로 구간을 정한 뒤 완료 구간을 선택해 **Interval CSV** 또는 **Interval summary CSV**를 받습니다. 공유 구간은 페이지 새로고침과 Controller 재시작 후에도 유지되며 최대 24시간 후 종료합니다. 다운로드는 Prometheus에 보존된 표본을 사용합니다.
