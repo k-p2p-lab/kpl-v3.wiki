@@ -40,6 +40,8 @@
 
 진행 중 실험의 정지 버튼이나 반복 그룹의 **Stop batch**를 사용합니다. 취소가 접수되면 작업과 Peer를 정리하는 동안 **Stopping…**를 표시합니다. 반복해서 누를 필요 없이 상태가 확정될 때까지 기다립니다. 활성 배치를 정지하면 실행·대기 회차를 취소합니다. Controller 종료·비정상 종료의 정리 범위는 [장애와 종료](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO#장애업데이트종료)를 참고하십시오.
 
+Peer 종료 시 HTTP 발행 요청에도 같은 취소 신호를 전달합니다. 발행 잠금이나 topic 준비를 기다리는 요청은 최종 telemetry drain 전에 신속히 종료됩니다.
+
 접수된 실행 묶음마다 새 `executionId`를 부여하며 run ID를 재사용하는 이어하기도 마찬가지입니다. UI는 중지 요청에 이 값을 전달하고 대시보드를 새로고침해도 **Stopping…**를 유지합니다. 이전 실행의 지연된 중지 요청이 새 재시도·추가 실행을 취소할 수 없습니다. API 클라이언트도 `X-KPL-Execution`을 전달해야 합니다.
 
 실행 상태, Peer 정리, 로그 수집 상태는 별개입니다. `canceled`만으로 정리 성공을 판단하지 마십시오. 저장 결과는 정리 실패와 불완전·미확인 로그를 함께 표시합니다. 자연 종료 후 Peer를 유지한 단일 실행은 `cleanupState: retained`, `dataState: collecting`이며 로그가 계속 바뀔 수 있습니다.

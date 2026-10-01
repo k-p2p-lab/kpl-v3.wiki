@@ -72,6 +72,8 @@ Wire의 `hopCount`는 **순환하는 wave 카운터**이므로 연구 지표의 
 
 `gossipsub.params` 아래에 설정합니다. 아래 기본값은 노드 preset 또는 profile을 적용하기 전의 KPL 기본값입니다.
 
+초기 heartbeat와 direct peer 연결 타이머는 Peer context가 취소되면 종료됩니다. 주기적인 direct peer 재연결은 크기가 제한된 connector 큐를 사용하며, 큐가 가득 차면 남은 Peer는 이후 재연결 주기에 다시 시도합니다.
+
 | 필드 | 기본값 | 의미 |
 |---|---|---|
 | `d` | 6 | 목표 mesh degree. |

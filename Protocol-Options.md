@@ -72,6 +72,8 @@ Protocol IDs remain GossipSub's, matching the reference fork. Unpatched signed-m
 
 These fields live under `gossipsub.params`. Defaults below are KPL's base defaults before a node preset or profile override.
 
+Initial heartbeat and direct-peer connection timers stop when the Peer context is canceled. Periodic direct-peer reconnects use the bounded connector queue; if it is full, remaining peers are retried on a later eligible heartbeat.
+
 | Field | Default | Meaning |
 |---|---|---|
 | `d` | 6 | Target mesh degree. |

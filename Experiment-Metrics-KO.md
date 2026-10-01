@@ -83,7 +83,7 @@ Controller의 기존 `targetNodeIds` 요청 직전 스냅샷은 추가 누락 �
 
 ### 시계와 수집 한계
 
-발행·구독·checkpoint·stop·수신 시각은 서로 다른 호스트에서 기록됩니다. 각 Peer는 시작할 때 최대 5초 동안 Controller health 표본을 최대 7개 수집합니다. 빠른 실패가 모든 시도를 즉시 소진하지 않도록 실패한 시도 사이를 250ms 띄웁니다. RTT가 가장 작은 표본의 요청 중간점으로 측정 시각을 Controller 시계에 맞춥니다. 이 작업이 실패해도 Peer는 미동기화 상태로 Ready까지 진행하고 5초마다 다시 시도합니다. 동기화된 뒤에는 30초마다 갱신합니다.
+발행·구독·checkpoint·stop·수신 시각은 서로 다른 호스트에서 기록됩니다. 각 Peer는 시작할 때 최대 5초 동안 Controller health 표본을 최대 7개 수집합니다. 빠른 실패가 모든 시도를 즉시 소진하지 않도록 실패한 시도 사이를 250ms 띄웁니다. RTT에는 timestamp 응답 본문의 수신·디코딩까지 포함하므로 본문 전송 지연도 오차 범위에 반영됩니다. RTT가 가장 작은 표본의 요청 중간점으로 측정 시각을 Controller 시계에 맞춥니다. 이 작업이 실패해도 Peer는 미동기화 상태로 Ready까지 진행하고 5초마다 다시 시도합니다. 동기화된 뒤에는 30초마다 갱신합니다.
 
 성공한 표본의 신뢰 기간은 2분입니다. 계속된 갱신 실패로 이 기간이 지나면 timestamp 연속성을 위해 마지막 offset은 유지하지만 신뢰할 수 있는 시계 metadata는 더 이상 붙이지 않습니다. 이후 성공하면 metadata를 다시 제공합니다. 유효한 표본이 있을 때 이벤트에 `clockBasis`, `clockOffsetMs`, RTT 절반인 `clockUncertaintyMs`를 기록합니다. Envelope는 발행자 uncertainty를 운반하고 수신자는 양쪽 값을 더한 `latencyUncertaintyMs`를 보고합니다.
 

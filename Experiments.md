@@ -40,6 +40,8 @@ Current-attempt ownership also survives individual result deletion. Deleting the
 
 Use the active experiment’s stop control or **Stop batch** for a repetition group. Accepted cancellation displays **Stopping…** while jobs and Peers are cleaned up. Wait for the live state to settle; repeated clicks are not required. Stopping an active batch cancels its running and queued members. A Controller shutdown or crash has separate cleanup limits; see [failures and shutdown](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#failures-updates-and-shutdown).
 
+When a Peer shuts down, its HTTP publication requests receive the same cancellation signal. Requests waiting for the publication gate or topic readiness stop promptly, before the final telemetry drain.
+
 Each accepted sequence has a new `executionId`, including continuation that reuses run IDs. The UI sends that identity with a stop request and keeps **Stopping…** across dashboard refreshes. A delayed stop for an earlier execution cannot cancel a later retry or extension; API clients must also send `X-KPL-Execution`.
 
 Execution state, Peer cleanup and data collection are separate. `canceled` does not prove cleanup succeeded. Saved results show cleanup errors and incomplete/unverified telemetry. A successfully retained single-run network has `cleanupState: retained` and `dataState: collecting`; its logs may continue to change.
