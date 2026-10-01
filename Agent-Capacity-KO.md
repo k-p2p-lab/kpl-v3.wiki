@@ -37,6 +37,8 @@ Balanced 배치는 웹 예외값을 포함한 각 Agent의 유효 capacity에 �
 
 동시 실험의 예약은 Controller에서 직렬화합니다. Agent는 생성 요청 수락부터 **삭제 완료 확인까지** 슬롯을 유지하므로 Docker 생성·시작 대기 시간도 포함하며, 삭제 실패도 점유량에 포함합니다. Controller는 DELETE 응답만으로 슬롯을 재사용하지 않습니다. 네트워크 단절로 보고가 10초 넘게 없으면 신규 배치에서 제외하며, 이전 Agent 프로세스나 순서가 뒤집힌 보고가 현재 노드·용량을 덮어쓰지 않도록 검사합니다. 같은 ID의 새 Agent는 이전 프로세스의 online 유효 시간이 끝난 뒤 등록됩니다.
 
+Peer가 보고한 `stopping`, `stopped`, `failed` 상태만으로 컨테이너 제거를 확인하지 않습니다. 해당 상태여도 실제 프로세스가 살아 있으면 정지 요청으로 취소합니다. Run 정리는 동시에 시작된 재시도를 포함하여 현재 제거 시도가 끝날 때까지 기다립니다. Agent는 종료 증거가 로컬 telemetry 큐에 들어가고 정리 완료가 기록될 때까지 슬롯을 유지합니다.
+
 Docker 생성 admission에는 45초의 예산을 적용합니다. 이후 설정 복사·시작·주소 확인은 새로 시작하는 45초 예산을 공유합니다. 원래 요청의 deadline이 더 짧으면 두 단계 모두 이를 따릅니다. admission 도중 취소는 늦게 생성된 컨테이너를 정리할 수 있도록 제한 시간 안에서 생성 결과를 확보할 때까지 보류하며, 시작 단계는 즉시 취소할 수 있습니다. [`internal/agent/docker.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/docker.go)를 참고하십시오. 혼잡한 서버에서 이 제한을 반복해서 초과하면 join `parallelism`과 capacity를 낮추고 디스크·데몬 부하를 점검하십시오.
 
 전체 용량을 늘리기 전에 [overlay와 배포 제약](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO#분배와-용량)을 확인하십시오. 준비 상태·정리 큐·프로세스 부하는 [모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO), 재현 가능한 개발 벤치마크는 [성능 조사](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance-KO)를 참고하십시오.
