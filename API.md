@@ -253,7 +253,7 @@ The status `state` is `idle`, `queued`, `running`, `completed`, `failed`, `cance
 | Status field | Meaning |
 |---|---|
 | `id`, `runId` | Analysis attempt identity and source run identity; a retry or refresh can create a new attempt |
-| `version`, `analysisVersion` | Status/response format version `1`, computation version `5` for current jobs; independent of metric `definition` and log `rpcMetadataVersion` |
+| `version`, `analysisVersion` | Status/response format version `1`, computation version `6` for current jobs; independent of metric `definition` and log `rpcMetadataVersion` |
 | `phase`, `processedBytes`, `totalBytes`, `progress` | Current stage and log-reading byte progress (0–100). Reading 100% does not complete graph/propagation calculations or persistence; wait for `state: completed` |
 | `createdAt`, `startedAt`, `updatedAt`, `finishedAt` | Job timestamps; a phase not reached has no meaningful timestamp |
 | `sourceHash`, `sourceRevision`, `reused` | Content SHA-256, cheap change hint, and whether verification reused an existing artifact |
@@ -262,6 +262,8 @@ The status `state` is `idle`, `queued`, `running`, `completed`, `failed`, `cance
 | `error`, `resultUrl` | Failure detail or completed full-artifact URL with its attempt ID |
 
 During `phase: saving`, an individual or batch job remains `running`; status reads, experiment event ingestion and stop requests can continue while the result files are saved. Before publishing completion, the server rechecks that the attempt is current and uncanceled and, for an individual analysis, that its source has not been deleted.
+
+The server also marks a completed artifact `stale: true` when its computation version differs from the current analyzer, even if the sources are unchanged. This applies to individual and batch status and Saved results listings. Clients use that marker to request an update without maintaining their own analyzer-version threshold. The saved artifact remains downloadable until replacement.
 
 Requests reuse an existing queued/running job even with `?refresh=1`. For completed work, `sourceRevision` is only a cheap change hint; list/status requests do not read NAS log bodies. Controller-managed archival preserves that revision for unchanged source content, including while sealing local logs; see [source changes](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#source-changes-and-reliability). Changed revisions leave individual GET status `completed` with `stale: true`. A normal POST verifies `sourceHash` (SHA-256 of logical source contents) in the bounded worker. Equal hashes and a matching `analysisVersion` restore the original completed job ID, artifact and snapshot timestamps, update its revision and expose `reused: true`. Consequently, polling a verification job can finish with the original artifact’s ID. Different hashes, outdated computation versions or legacy artifacts without hashes require computation. **Images** performs these checks automatically; GET alone does not start work. **Reanalyze** sends `?refresh=1` and bypasses completed-artifact hash reuse. A fresh analysis cannot restore absent historical evidence.
 

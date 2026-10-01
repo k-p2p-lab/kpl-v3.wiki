@@ -253,7 +253,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | 상태 필드 | 의미 |
 |---|---|
 | `id`, `runId` | 분석 시도 ID와 원본 실행 ID. 재시도·갱신으로 새 시도가 생길 수 있음 |
-| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `5`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
+| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `6`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
 | `phase`, `processedBytes`, `totalBytes`, `progress` | 현재 단계와 로그 읽기 바이트 진행률(0–100). 읽기 100% 뒤에도 그래프·전파 계산과 저장이 남으므로 `state: completed`를 확인 |
 | `createdAt`, `startedAt`, `updatedAt`, `finishedAt` | 작업 시각. 아직 도달하지 않은 단계의 시각에는 의미가 없음 |
 | `sourceHash`, `sourceRevision`, `reused` | 콘텐츠 SHA-256, 가벼운 변경 감지용 값, 해시 확인 후 기존 분석 재사용 여부 |
@@ -262,6 +262,8 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | `error`, `resultUrl` | 실패 내용 또는 시도 ID가 포함된 완료 전체 분석 URL |
 
 단일·통합 분석은 `phase: saving` 동안에도 `running` 상태이며, 결과 파일을 저장하는 중에 상태 조회·실험 이벤트 수신·중단 요청 처리를 계속할 수 있습니다. 완료 결과를 게시하기 전에 현재 분석 시도인지와 취소 여부를 다시 확인하고, 개별 분석은 원본 삭제 여부도 확인합니다.
+
+서버는 원본이 같아도 완료 분석의 계산 버전이 현재 분석기와 다르면 `stale: true`로 표시합니다. 개별·배치 상태와 Saved results 목록 모두에 적용합니다. 클라이언트는 분석기 버전 기준을 따로 관리하지 않고 이 표시로 갱신을 요청합니다. 기존 완료 분석은 교체 전까지 다운로드할 수 있습니다.
 
 기존 대기·실행 작업은 `?refresh=1`이어도 재사용합니다. 완료 작업의 `sourceRevision`은 가벼운 변경 감지용이며 목록·상태 조회에서 NAS 로그 본문을 읽지 않습니다. Controller의 아카이브 이동은 원본 내용이 같으면 로컬 로그 분리 중에도 revision을 보존합니다. 자세한 계약은 [원본 변경](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#원본-변경과-신뢰성-표시)을 참고하십시오. revision 변경 시 개별 GET은 `completed`, `stale: true`를 반환합니다. 일반 POST는 제한된 작업 슬롯에서 논리적 원본 내용의 SHA-256인 `sourceHash`를 확인합니다. 해시와 `analysisVersion`이 같으면 기존 완료 작업 ID·분석 파일·스냅샷 시각을 복원하고 revision을 갱신하며 `reused: true`를 표시합니다. 따라서 확인 작업을 폴링하다 완료되면 원래 분석의 ID로 돌아올 수 있습니다. 해시가 다르거나 분석기 버전이 오래되었거나 콘텐츠 해시가 없는 이전 분석이면 다시 계산합니다. **Images**가 이 검사를 자동 수행하며 GET만으로 작업을 시작하지 않습니다. **Reanalyze**는 `?refresh=1`로 완료 분석의 해시 재사용을 건너뜁니다. 새 분석으로 과거에 없던 기록을 복원할 수는 없습니다.
 
