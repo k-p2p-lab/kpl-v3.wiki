@@ -16,7 +16,7 @@ All fields in this section are under `gossipsub`. Omitted optional library setti
 |---|---|
 | `enabled` | Enable PubSub. Defaults to true; the `boot` preset disables it unless overridden. |
 | `router` | `gossipsub` (default), `floodsub`, or `randomsub`. |
-| `hopWave` | Optional [HopWave forwarding](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#hopwave), disabled by default. Only `true` enables it; requires the GossipSub router. |
+| `hopwave` | Optional [HopWave forwarding](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#hopwave), disabled by default. Only `true` enables it; requires the GossipSub router. |
 | `topics` | Joined topic names; default `[kpl/default]`. Topic-specific configuration uses these exact strings. |
 | `topicMode` | `subscribe` (default), `relay`, or `publish`. Relay forwards without an application subscription; publish joins without subscribing. |
 | `subscribe` | Compatibility switch. `false` selects publish mode when `topicMode` is absent. |
@@ -45,18 +45,20 @@ KPL implements HopWave within its pinned GossipSub copy, retaining the score ins
 
 ```yaml
 gossipsub:
-  hopWave: true
+  hopwave: true
   params:
-    hopWaveFactor: 0.5
-    hopWaveInterval: 3
+    hopwaveFactor: 0.5
+    hopwaveInterval: 3
 ```
+
+The Peer adapter enables the vendored Go API with `WithHopwavePublish(true)` and maps the parameters to `GossipSubParams.HopwaveFactor` and `HopwaveInterval`. `WithHopwave()` enables metadata alone. Go identifiers treat `hopwave` as one word, with an initial capital where required for exported names.
 
 The complete [HopWave scenario](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/hopwave.yaml) runs on Swarm. Validate it with `kpl validate --scenario examples/hopwave.yaml`.
 
 | Field under `gossipsub.params` | Default | Contract |
 |---|---|---|
-| `hopWaveFactor` | `1` | Finite fraction in `[0, 1]`. Between full waves, select `floor(eligible recipients × factor)` shuffled recipients; a positive factor selects at least one when candidates exist. Zero disables eager forwarding between full waves. |
-| `hopWaveInterval` | `1` | Integer in `[1, 2147483647]`. Hop steps between full waves; independent of wall-clock time and heartbeat intervals. |
+| `hopwaveFactor` | `1` | Finite fraction in `[0, 1]`. Between full waves, select `floor(eligible recipients × factor)` shuffled recipients; a positive factor selects at least one when candidates exist. Zero disables eager forwarding between full waves. |
+| `hopwaveInterval` | `1` | Integer in `[1, 2147483647]`. Hop steps between full waves; independent of wall-clock time and heartbeat intervals. |
 
 New publications seed the counter at zero. Each outgoing transmission advances the cached arrival counter once; reaching the configured interval resets it to zero. A zero outgoing counter sends to all eligible publication recipients, while other values use the factor. Selection includes direct peers and flood-publish targets after the existing sender/author exclusions and protocol/score/IDONTWANT rules. IWANT replies bypass the factor and keep normal request eligibility and retransmission limits. Defaults `1`/`1` preserve full forwarding when enabled without tuning.
 

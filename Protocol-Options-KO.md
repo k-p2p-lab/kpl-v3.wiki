@@ -16,7 +16,7 @@ Duration에는 `250ms`, `1s`, `5m` 같은 Go 문자열을 사용합니다. 포�
 |---|---|
 | `enabled` | PubSub 활성화. 기본 true이며 `boot` preset은 명시적으로 재설정하지 않으면 비활성입니다. |
 | `router` | `gossipsub`(기본), `floodsub`, `randomsub`. |
-| `hopWave` | 선택적 [HopWave 전달](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#hopwave). 기본 비활성이며 `true`로만 켭니다. GossipSub router에서만 지원합니다. |
+| `hopwave` | 선택적 [HopWave 전달](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#hopwave). 기본 비활성이며 `true`로만 켭니다. GossipSub router에서만 지원합니다. |
 | `topics` | 참여 topic 이름. 기본 `[kpl/default]`이며 topic별 설정은 정확히 같은 문자열을 사용합니다. |
 | `topicMode` | `subscribe`(기본), `relay`, `publish`. Relay는 애플리케이션 구독 없이 전달하며 publish는 참여하되 구독하지 않습니다. |
 | `subscribe` | 호환 설정. `topicMode`가 없을 때 false는 publish 모드를 선택합니다. |
@@ -45,18 +45,20 @@ KPL은 기존 점수 관측 패치를 유지하면서 고정한 GossipSub 소스
 
 ```yaml
 gossipsub:
-  hopWave: true
+  hopwave: true
   params:
-    hopWaveFactor: 0.5
-    hopWaveInterval: 3
+    hopwaveFactor: 0.5
+    hopwaveInterval: 3
 ```
+
+Peer adapter는 서드파티 Go API의 `WithHopwavePublish(true)`로 기능을 켜고 파라미터를 `GossipSubParams.HopwaveFactor`와 `HopwaveInterval`에 연결합니다. `WithHopwave()`는 메타정보만 활성화합니다. Go 식별자는 `hopwave`를 한 단어로 쓰며 공개 이름에 필요한 첫 글자만 대문자로 표기합니다.
 
 전체 [HopWave 시나리오](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/hopwave.yaml)는 Swarm에서 실행합니다. `kpl validate --scenario examples/hopwave.yaml`로 검증하십시오.
 
 | `gossipsub.params` 아래 필드 | 기본값 | 계약 |
 |---|---|---|
-| `hopWaveFactor` | `1` | `[0, 1]`의 유한한 비율. 전체 전송 사이에는 무작위로 섞은 후보에서 `floor(유효 대상 수 × 비율)`개를 선택합니다. 양수 비율은 후보가 있으면 최소 하나를 선택합니다. 0은 전체 전송 사이의 eager 전달을 끕니다. |
-| `hopWaveInterval` | `1` | `[1, 2147483647]`의 정수. 전체 전송 사이의 hop 단계 수이며 실제 시간이나 heartbeat 주기와 독립적입니다. |
+| `hopwaveFactor` | `1` | `[0, 1]`의 유한한 비율. 전체 전송 사이에는 무작위로 섞은 후보에서 `floor(유효 대상 수 × 비율)`개를 선택합니다. 양수 비율은 후보가 있으면 최소 하나를 선택합니다. 0은 전체 전송 사이의 eager 전달을 끕니다. |
+| `hopwaveInterval` | `1` | `[1, 2147483647]`의 정수. 전체 전송 사이의 hop 단계 수이며 실제 시간이나 heartbeat 주기와 독립적입니다. |
 
 새 발행은 카운터 0으로 시작합니다. 각 송신은 캐시에 보존한 수신 카운터에서 한 단계 진행하고 설정한 주기에 도달하면 0으로 되돌립니다. 송신 카운터가 0이면 유효한 발행 대상 전체에 보내며 나머지 값에서는 비율을 적용합니다. 기존 발신자·원저자 제외와 protocol·score·IDONTWANT 규칙을 적용한 뒤 direct peer와 flood-publish 대상에도 선택을 적용합니다. IWANT 응답은 비율 선택을 거치지 않으며 기존 요청 자격과 재전송 한도를 유지합니다. 활성화만 하고 조정하지 않으면 기본 `1`/`1`이 전체 전송을 유지합니다.
 

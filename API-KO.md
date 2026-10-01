@@ -362,15 +362,15 @@ Scoring과 inspection이 활성화되면 Peer 상태에 `scoreSample: {observedA
 | `rpc_metadata`의 `direction`, `messages`, `subscriptions` | send/recv/drop 구분, `{topic,pubsubMessageId}` 목록, `{topic,subscribe}` 목록. 데이터·구독 메타정보가 있을 때만 별도 이벤트 생성 |
 | `subscriptionsComplete`, `omittedSubscriptions` | 구독 목록 완전성 및 생략 개수 |
 | `pubsub_reject`의 `reason`, `pubsubMessageId` | libp2p가 보고한 메시지 거부 사유와 ID |
-| `deliver` / `duplicate`의 `hopWaveMetadataVersion`, `hopWaveSource` | 버전 `1`, 출처 `wire`. HopWave 메타정보가 있을 때만 기록 |
-| `hopWaveHopCountAvailable`, `hopWaveHopCount` | 음수가 아닌 wire 카운터의 가용 여부. 사용할 수 없으면 값은 생략. HopWave 전달에서는 절대 경로 길이가 아닌 순환 카운터 |
-| `hopWavePropagationType` | 있는 wire enum을 `eager-push`, `lazy-pull`, `unknown`으로 표현. enum이 없으면 생략 |
+| `deliver` / `duplicate`의 `hopwaveMetadataVersion`, `hopwaveSource` | 버전 `1`, 출처 `wire`. HopWave 메타정보가 있을 때만 기록 |
+| `hopwaveHopCountAvailable`, `hopwaveHopCount` | 음수가 아닌 wire 카운터의 가용 여부. 사용할 수 없으면 값은 생략. HopWave 전달에서는 절대 경로 길이가 아닌 순환 카운터 |
+| `hopwavePropagationType` | 있는 wire enum을 `eager-push`, `lazy-pull`, `unknown`으로 표현. enum이 없으면 생략 |
 | `timestampSource`, `sourceTimestamp` | trace 시각의 출처와 보정 전 원본 시각. upstream 시각이 없으면 `peer-clock`으로 표시하고 원본 시각을 만들지 않음 |
 | `clockBasis`, `clockOffsetMs`, `clockUncertaintyMs` | 유효한 Controller 동기화 근거가 있을 때 추가하는 시각 보정 정보 |
 
 ID 상세는 종류별 최대 8,192개 및 hex 합계 512KiB, 구독 목록은 최대 8,192개입니다. 상세 목록이 잘려도 해당 이벤트의 RPC·entry·ID 집계는 전체 개수를 유지합니다. 이벤트 유실은 기존 `telemetry_drop`과 소스 sequence로 추적합니다. 원본 payload, IWANT 발신 원인, wire에 없는 RPC 전역 ID는 만들지 않습니다. Eager/Lazy는 [지표 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#eager-push와-lazy-pull-추정)의 메타정보 추정 규칙을 적용합니다.
 
-`hopWave*` 필드는 서명하지 않는 wire 보고값입니다. 해석과 호환 요건은 [HopWave](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#hopwave)를 따르며 기존 분석 추정은 유지됩니다. Wire 메타정보가 없는 로그에는 HopWave 필드를 만들지 않습니다.
+`hopwave*` 필드는 서명하지 않는 wire 보고값입니다. 해석과 호환 요건은 [HopWave](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#hopwave)를 따르며 기존 분석 추정은 유지됩니다. Wire 메타정보가 없는 로그에는 HopWave 필드를 만들지 않습니다.
 
 ## 인증
 
