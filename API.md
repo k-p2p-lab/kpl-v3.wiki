@@ -362,10 +362,15 @@ Updated Peers add metadata actually exposed by upstream libp2p to `events.jsonl`
 | `rpc_metadata`: `direction`, `messages`, `subscriptions` | send/recv/drop, `{topic,pubsubMessageId}` records, `{topic,subscribe}` records. A separate event is emitted only when data/subscription metadata exists |
 | `subscriptionsComplete`, `omittedSubscriptions` | Subscription-list completeness and omissions |
 | `pubsub_reject`: `reason`, `pubsubMessageId` | Rejection reason and wire ID reported by libp2p |
+| `hopWaveMetadataVersion`, `hopWaveSource` on `deliver` / `duplicate` | Version `1`, source `wire`; emitted only when HopWave metadata exists |
+| `hopWaveHopCountAvailable`, `hopWaveHopCount` | Availability of a nonnegative wire counter; value omitted when unavailable. HopWave forwarding uses a cyclic counter, not absolute path length |
+| `hopWavePropagationType` | Present wire enum mapped to `eager-push`, `lazy-pull`, or `unknown`; omitted when the enum is absent |
 | `timestampSource`, `sourceTimestamp` | Trace time provenance and original unadjusted time. Missing upstream time uses `peer-clock` without fabricating a source timestamp |
 | `clockBasis`, `clockOffsetMs`, `clockUncertaintyMs` | Added when a valid Controller clock synchronization estimate exists |
 
 Detailed IDs are limited to 8,192 entries and 512KiB of hex per category; subscription lists are capped at 8,192. RPC/entry/ID totals retain their full counts even when detailed lists are truncated. Existing `telemetry_drop` and source sequences expose event loss. Payload bodies, IWANT sender-queue causes and nonexistent global RPC IDs are not collected. Eager/Lazy follows the metadata estimation rules in [experiment metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#eager-push-and-lazy-pull-estimates).
+
+The `hopWave*` fields are unsigned wire reports. Their interpretation and compatibility requirements follow [HopWave](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#hopwave); existing analysis estimates are unchanged. Logs without wire metadata acquire no HopWave fields.
 
 ## Authentication
 

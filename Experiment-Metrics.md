@@ -182,6 +182,8 @@ Score observations also contain optional `groups[].scoreComponents` count/mean/m
 
 ### Eager Push and Lazy Pull estimates
 
+Optional [HopWave](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#hopwave) wire reports are retained separately in the Peer logs. Their cyclic counter and unsigned last-transmission label do not replace the reconstructed hop count or the estimates below; their presence does not change historical analysis definitions.
+
 `originMethod: "message-id-preferred-graft-ihave-iwant-estimate-v1"` identifies the current method. `linkEstimate` describes the last observed sender-to-receiver link; `source` classifies the reconstructed path from the publisher. `evidence` preserves the supporting observations. These are estimates from upstream trace metadata, not directly observed sender-queue causes.
 
 - Active GRAFT at first receipt suggests eager. PRUNE clears that mesh evidence; connection removal, leaving and measurement termination invalidate older applicable evidence.

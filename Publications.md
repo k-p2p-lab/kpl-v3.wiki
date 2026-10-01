@@ -36,6 +36,14 @@ Sungwook Lee, Jinhyeok Lee, Seungmin Kim, Hyungyeop Kim, and Hongtaek Ju.<br>
 Sungwook Lee, Hyungyeop Kim, Seungmin Kim, and Hongtaek Ju.<br>
 *25th Asia-Pacific Network Operations and Management Symposium (APNOMS), September 2025.*
 
+### HopWave reference
+
+Sungwook Lee, and Hongtaek Ju, "HopWave: A Hop-Based Broadcast Protocol with Periodic Propagation Reinforcement," 2026 26th Asia-Pacific Network Operations and Management Symposium (APNOMS 2026), Kumamoto, Japan, Sep. 2026.
+
+**Publication status: Not yet published.** This status was supplied for the project on October 1, 2026. The [official APNOMS 2026 poster programme](https://www.ieice.org/cs/icm/apnoms/2026/posterSessions.html) lists the title and authors as PS3-6.
+
+This is the scholarly reference for HopWave. KPL's current [HopWave implementation contract](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#hopwave) and the source revision used for the port are documented separately.
+
 ## Citing K-P2PLab
 
 Please cite the platform publication relevant to your work and identify the software version or commit used in your experiments.

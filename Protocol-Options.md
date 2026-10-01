@@ -16,6 +16,7 @@ All fields in this section are under `gossipsub`. Omitted optional library setti
 |---|---|
 | `enabled` | Enable PubSub. Defaults to true; the `boot` preset disables it unless overridden. |
 | `router` | `gossipsub` (default), `floodsub`, or `randomsub`. |
+| `hopWave` | Optional [HopWave forwarding](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#hopwave), disabled by default. Only `true` enables it; requires the GossipSub router. |
 | `topics` | Joined topic names; default `[kpl/default]`. Topic-specific configuration uses these exact strings. |
 | `topicMode` | `subscribe` (default), `relay`, or `publish`. Relay forwards without an application subscription; publish joins without subscribing. |
 | `subscribe` | Compatibility switch. `false` selects publish mode when `topicMode` is absent. |
@@ -34,7 +35,36 @@ All fields in this section are under `gossipsub`. Omitted optional library setti
 | `messageId` | `default` uses author and sequence number; `sha256` hashes message data; `topic-sha256` hashes a length-prefixed topic followed by data. Content-identical raw messages can therefore collapse into the same PubSub message. |
 | `scoreInspectInterval` | Score snapshot period, default `1s` only when scoring is explicitly enabled. `0s` disables inspection. Setting this field alone does not enable scoring. |
 
-GossipSub mesh parameters, active scoring, flood publishing, peer exchange, direct peers, and PeerGater apply to the GossipSub router. FloodSub can use custom protocol IDs without mesh features; RandomSub does not support a custom protocol list. Shared filters, validation, message IDs, publication, and discovery policies apply through the common PubSub API.
+GossipSub mesh parameters, HopWave, active scoring, flood publishing, peer exchange, direct peers, and PeerGater apply to the GossipSub router. FloodSub can use custom protocol IDs without mesh features; RandomSub does not support a custom protocol list. Shared filters, validation, message IDs, publication, and discovery policies apply through the common PubSub API.
+
+## HopWave
+
+HopWave is a broadcast protocol that combines reduced forwarding with periodic propagation reinforcement based on message hops. Its scholarly reference is [Sungwook Lee and Hongtaek Ju, HopWave, APNOMS 2026](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications#hopwave-reference), **not yet published**. The operational details below describe KPL's current implementation.
+
+KPL implements HopWave within its pinned GossipSub copy, retaining the score inspection patch. It changes publication recipient selection; mesh maintenance and scoring keep their existing behavior. The source revision used for the port is recorded in the patch provenance linked below. Enable it on every participating profile, including PubSub-enabled boot nodes:
+
+```yaml
+gossipsub:
+  hopWave: true
+  params:
+    hopWaveFactor: 0.5
+    hopWaveInterval: 3
+```
+
+The complete [HopWave scenario](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/hopwave.yaml) runs on Swarm. Validate it with `kpl validate --scenario examples/hopwave.yaml`.
+
+| Field under `gossipsub.params` | Default | Contract |
+|---|---|---|
+| `hopWaveFactor` | `1` | Finite fraction in `[0, 1]`. Between full waves, select `floor(eligible recipients × factor)` shuffled recipients; a positive factor selects at least one when candidates exist. Zero disables eager forwarding between full waves. |
+| `hopWaveInterval` | `1` | Integer in `[1, 2147483647]`. Hop steps between full waves; independent of wall-clock time and heartbeat intervals. |
+
+New publications seed the counter at zero. Each outgoing transmission advances the cached arrival counter once; reaching the configured interval resets it to zero. A zero outgoing counter sends to all eligible publication recipients, while other values use the factor. Selection includes direct peers and flood-publish targets after the existing sender/author exclusions and protocol/score/IDONTWANT rules. IWANT replies bypass the factor and keep normal request eligibility and retransmission limits. Defaults `1`/`1` preserve full forwarding when enabled without tuning.
+
+Normal publication forwarding reports `eager-push`; IWANT responses report `lazy-pull`. Outgoing copies leave subscribers, cached arrivals and queued pushes unchanged, and repeated pull replies do not accumulate the counter. Missing, negative or overflowing counters remain unknown and use full publication forwarding.
+
+The wire `hopCount` is a **cyclic wave counter**, so it cannot replace absolute path length in research metrics. Propagation type describes the reported last transmission, not the complete publisher-to-receiver path. Both fields are unsigned mutable reports; the payload, topic, author and sequence remain signed. KPL retains them separately in [detailed Peer logs](https://github.com/k-p2p-lab/kpl-v3/wiki/API#detailed-peer-logs), and existing reconstructed-path and eager/lazy estimates retain their definitions. Historical logs without the fields remain uninstrumented.
+
+Protocol IDs remain GossipSub's, matching the reference fork. Unpatched signed-message verifiers do not support these wire fields. Use compatible builds and the same HopWave settings along the path; custom protocol IDs can isolate instrumented experiments through the existing protocol configuration. Updated Controller, Agent and Peer images are required. [Patch provenance and upgrade notes](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md) identify the exact source and adaptation.
 
 ## All 32 GossipSub mesh parameters
 
@@ -183,7 +213,7 @@ Scoring remains opt-in (`gossipsub.score.enabled: true`). A positive `scoreInspe
 | Topic cap | Adjustment after summing all weighted topic contributions; zero unless the configured cap binds. |
 | Total | Actual router score for the same measured pairs. |
 
-Topic terms are summed across scored topics. Zero weights produce measured zeros; missing/disabled inspection produces gaps. Retained disconnected-peer scores are included, matching the router inspector. P3 may stay active after pruning, and P3b cannot be recovered reliably from a capped total. The pinned libp2p-pubsub copy has an [observation-only extension](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md) exposing the actual activation flag, sticky counter and snapshot time. Router scoring/decay/routing arithmetic is unchanged, and out-of-order callbacks cannot overwrite newer measurements.
+Topic terms are summed across scored topics. Zero weights produce measured zeros; missing/disabled inspection produces gaps. Retained disconnected-peer scores are included, matching the router inspector. P3 may stay active after pruning, and P3b cannot be recovered reliably from a capped total. The pinned libp2p-pubsub copy has an [score inspection extension](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md) exposing the actual activation flag, sticky counter and snapshot time. Router scoring/decay/routing arithmetic is unchanged, and out-of-order callbacks cannot overwrite newer measurements.
 
 Each inspection emits one `peer_score` event per observing Peer with component count/mean/min/max across valid scored peers. No per-pair/topic matrix is serialized; this bounds event size rather than multiplying it by every observer/target/topic combination. Events follow existing telemetry buffering/drop reporting and local-first result storage. The node status also carries the latest `scoreSample`; the Controller records pair-count-weighted group statistics in `observations.jsonl` on its existing five-second observation cycle. Samples older than `max(30s, 2 × inspection interval + 5s)` are excluded. Group names identify the **observer**, not the scored target.
 

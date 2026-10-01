@@ -182,6 +182,8 @@ Student-t는 전체 그룹 GossipSub의 차수 확률에 직접 가중 최대우
 
 ### Eager Push와 Lazy Pull 추정
 
+선택적 [HopWave](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#hopwave) wire 보고값은 Peer 로그에 별도로 보존합니다. 순환 카운터와 서명하지 않는 마지막 송신 표식은 복원 hop 수나 아래 추정을 대신하지 않으며, 해당 필드가 있어도 과거 분석 정의를 바꾸지 않습니다.
+
 현재 방법은 `originMethod: "message-id-preferred-graft-ihave-iwant-estimate-v1"`입니다. `linkEstimate`는 관측 발신자에서 수신자로 향하는 마지막 간선, `source`는 발행자부터 복원한 경로의 분류이며 `evidence`에 근거가 남습니다. Upstream trace 메타정보에 따른 추정이며 직접 관측한 발신 큐 원인이 아닙니다.
 
 - 최초 수신 때 활성 GRAFT는 eager 후보입니다. PRUNE은 그 mesh 근거를 해제하고, 연결 해제·구독 해제·측정 종료는 관련된 이전 근거를 무효화합니다.
