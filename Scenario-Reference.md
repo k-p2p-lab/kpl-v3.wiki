@@ -40,7 +40,7 @@ The executable schema and validation are in [`internal/scenario/scenario.go`](ht
 | `gossip-only` | Runs PubSub with Kademlia disabled. |
 | `non-gossip` / `mesh-only` | Uses the GossipSub mesh with lazy gossip disabled. |
 
-Reusable node profiles belong in the top-level `profiles` map. A join phase resolves its configuration in this order: built-in `type`, named `profile`, then the phase's inline `node` overrides. If the phase omits `type`, the named profile's `type` chooses the preset; otherwise the role supplies the default. Pointer-backed boolean and numeric controls preserve explicit `false` and `0`, which allows experiments such as disabling lazy gossip with `historyGossip: 0`. This does not extend to legacy flat numeric fields, whose zero values mean omitted; use the nested controls for explicit zero overrides.
+Reusable node profiles belong in the top-level `profiles` map. A join phase resolves its configuration in this order: built-in `type`, named `profile`, then the phase's inline `node` overrides. If the phase omits `type`, the named profile's `type` chooses the preset; otherwise the role supplies the default. A `profile` must name a defined profile or a built-in preset; unknown names fail validation even when `type` is explicitly set. Pointer-backed boolean and numeric controls preserve explicit `false` and `0`, which allows experiments such as disabling lazy gossip with `historyGossip: 0`. This does not extend to legacy flat numeric fields, whose zero values mean omitted; use the nested controls for explicit zero overrides.
 
 The built-in `boot` type sets `gossipsub.enabled: false`. Set it explicitly to `true` in a profile or inline `node` block when bootstrap nodes should also participate in PubSub. Once enabled, boot nodes can use the router-appropriate parameters, scoring, and inspection options described below; [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml) demonstrates this opt-in. PubSub-enabled Peers poll the Controller's same-run, exact-topic registry immediately after startup, then on a three-second loop. Each Peer ranks the full eligible set with rendezvous hashing and fills the deficit between its current topic peers and `DHigh`, subject to its total connection budget and retry backoff. See [bootstrap and topic discovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology#bootstrap-and-topic-discovery) for timing and fallback behavior. GossipSub still forms the actual GRAFT mesh; DHT bootstrap, transport candidacy, and mesh membership remain distinct.
 
@@ -289,7 +289,7 @@ phases:
     timeout: 5m
 ```
 
-Intervals and lifetimes support these distributions. Duration-valued fields use Go duration strings, and optional `min`/`max` duration bounds clamp the result.
+Intervals and lifetimes support these distributions. Duration-valued fields use Go duration strings, and optional `min`/`max` duration bounds clamp the result. An optional distribution may be omitted or empty. If it contains parameters, `model` is required; for example, `lifetime: {value: 5s}` is invalid and must specify `model: fixed`.
 
 | Model | Parameters and sampling semantics |
 |---|---|
@@ -307,7 +307,7 @@ A non-zero scenario seed reproduces sampled delays, distribution samples, and ra
 
 The Docker runtime isolates each Peer and supports per-node P2P egress conditions. `wait-ready` confirms Peer initialization and API readiness; it does not verify mesh convergence. Periodic topic discovery repairs transport candidates under churn, while GossipSub heartbeat and GRAFT processing still need time to converge. Add a settling phase when the experiment needs it. Scenario seeds reproduce application sampling and ordering under the documented conditions, but do not promise identical kernel packet impairment or network timing. Optional [HopWave forwarding](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#hopwave) requires compatible builds and explicit activation.
 
-Stopped-node history is retained in memory and included in full Agent registration and full Controller snapshots. Routine partial heartbeats, discovery, and dashboard SSE use active nodes and pending updates, avoiding repeated full-history processing. This does not bound retained memory or full-snapshot size: long-running, high-volume churn still needs a bounded retention policy and a separate paginated history API. Set an explicit `parallelism` for large parallel phases; omitting it still permits the whole batch to run concurrently.
+The Agent keeps a bounded cache of acknowledged terminal history and stores older records locally; re-registration replays them in bounded pages. See [Agent history retention](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#kpl-cpu-and-memory) for limits and recovery rules. Full Controller snapshots still include retained node history. Routine partial heartbeats, discovery, and dashboard SSE use active nodes and pending updates, avoiding repeated full-history processing. Set an explicit `parallelism` for large parallel phases; omitting it still permits the whole batch to run concurrently.
 
 ---
 
