@@ -20,6 +20,8 @@ Uncertainty is shown as translucent shading in the series color, behind every me
 
 Point marks are minimal so connected series appear as lines; isolated observations and independent scatter cases remain visible. Series use a 20-color palette and generated colors for additional groups. Lines, uncertainty shading and legends share each series color. Scatter gradients continue to represent their selected metric.
 
+Detailed scoring appears under **GossipSub → Peer Scores**: P1–P7, P3b, the topic cap adjustment, and the matching total. These entries remain visible in individual and batch views when component measurements are absent; their images show **N/A · No recorded score component samples**. Measured zero contributions still plot as zero. Batch means exclude runs without component samples and retain contributing-run counts. Reanalysis recovers source measurements omitted by earlier general observation downsampling, using the independent [score component timeline](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#score-component-timelines). It cannot recreate measurements absent from the source observations; see [collection limits](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#score-component-measurements).
+
 ## Available images
 
 - Existing v3 latency CDF/histogram, message activity, scores and peer lifecycle.
@@ -64,7 +66,7 @@ Score weights must be finite, nonnegative and not all zero. Only their proportio
 
 ## v2 inputs and interpretation
 
-Import v2 metric JSONL, propagation trees, duplicate-time maps, `x_case/y/yerr` or `x/y` JSON, numeric CSV, and v3 analysis JSON locally in the browser (32MiB/file). Select the appropriate Metric before importing v2 x/y summary data. Overlay files must share units. Peak normalization divides each curve and its supplied error ranges by that curve's positive maximum; a curve with no positive maximum has no normalized values. It changes the original probability/count meaning. The fixed historical/ER reference button renders the data stored in v2's reference script, not selected-run measurements.
+Import v2 metric JSONL, propagation trees, duplicate-time maps, `x_case/y/yerr` or `x/y` JSON, numeric CSV, and v3 analysis JSON locally in the browser (32MiB/file). Select the appropriate Metric before importing v2 x/y summary data. Overlay files must share units. Chart CSV includes a `break_before` column of `true`/`false` values when a curve has explicit discontinuities. Import preserves these breaks and treats blank y values as missing samples in both raw and peak-normalized overlays. Peak normalization divides each curve and its supplied error ranges by that curve's positive maximum; a curve with no positive maximum has no normalized values. It changes the original probability/count meaning. The fixed historical/ER reference button renders the data stored in v2's reference script, not selected-run measurements.
 
 Numeric v2 imports accept finite numbers and numeric strings. Booleans and arrays are not measurement values. A JSONL file containing x/y records imports every record with a distinct source identity and curve name; equal Series/Case labels still define repeats. Keep x/y records separate from other JSON layouts in a file; mixed layouts are rejected so records cannot be silently omitted.
 

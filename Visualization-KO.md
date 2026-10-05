@@ -22,6 +22,8 @@ Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/�
 
 점 표시를 최소화하여 연결된 시리즈는 선으로 보이게 하고, 단독 관측값과 독립 산점도도 작은 점으로 유지합니다. 시리즈는 20색 팔레트를 사용하고 추가 그룹에는 색상을 생성합니다. 선·변동 음영·범례는 시리즈마다 같은 색상을 사용하며 산점도의 색상 그라데이션은 선택한 지표의 의미를 유지합니다.
 
+상세 점수는 **GossipSub → Peer Scores**에 P1~P7, P3b, 토픽 cap 조정값, 대응하는 총점으로 표시합니다. 구성요소 관측값이 없어도 개별 결과와 배치 평균의 항목을 유지하고, 이미지에 **N/A · No recorded score component samples**를 표시합니다. 실제로 측정한 0은 0으로 그립니다. 배치 평균은 구성요소 표본이 없는 Run을 제외하고 기여 Run 수를 유지합니다. 재분석은 독립된 [점수 구성요소 시계열](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#score-component-timelines)을 사용해 이전 일반 관측 축약에서 제외된 원본 측정값을 복원합니다. 원본 관측에 없는 측정값을 만들지는 않습니다. [수집 한계](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#스코어-구성-항목-측정)를 참고하십시오.
+
 ## 결과별 이미지
 
 - 기존 v3 지연 CDF·히스토그램, 메시지 활동, Peer 점수, lifecycle.
@@ -66,7 +68,7 @@ PNG/CSV ZIP에는 평균 차트 정의, 포함·제외 run 정보와 전체 요�
 
 ## v2 자료와 정의
 
-Import에서 v2 `metrics.jsonl`, 전파 tree JSON/JSONL, 중복 시간 map, `x_case/y/yerr`·`x/y` JSON, 숫자 CSV, v3 분석 JSON을 읽습니다. 파일당 최대 32MiB이며 브라우저 안에서 처리합니다. `x_case/y/yerr`를 읽기 전에 해당 Metric을 선택하십시오. CSV overlay는 단위가 같은 파일끼리 사용합니다. Peak-normalized overlay는 각 곡선과 제공된 오차 범위를 그 곡선의 양수 최댓값으로 함께 나눕니다. 양수 최댓값이 없는 곡선은 정규화 값을 표시하지 않습니다. 이 값은 원래 확률/횟수가 아닙니다. **v2 historical / ER references**는 v2 코드에 들어 있던 고정 참고자료이며 선택한 실험의 관측값이 아닙니다.
+Import에서 v2 `metrics.jsonl`, 전파 tree JSON/JSONL, 중복 시간 map, `x_case/y/yerr`·`x/y` JSON, 숫자 CSV, v3 분석 JSON을 읽습니다. 파일당 최대 32MiB이며 브라우저 안에서 처리합니다. `x_case/y/yerr`를 읽기 전에 해당 Metric을 선택하십시오. CSV overlay는 단위가 같은 파일끼리 사용합니다. 명시적인 단절이 있는 곡선의 차트 CSV에는 `true`/`false` 값의 `break_before` 열을 포함합니다. Import는 이 단절을 유지하고 빈 y 값을 원본·peak 정규화 overlay 모두에서 결측 표본으로 처리합니다. Peak-normalized overlay는 각 곡선과 제공된 오차 범위를 그 곡선의 양수 최댓값으로 함께 나눕니다. 양수 최댓값이 없는 곡선은 정규화 값을 표시하지 않습니다. 이 값은 원래 확률/횟수가 아닙니다. **v2 historical / ER references**는 v2 코드에 들어 있던 고정 참고자료이며 선택한 실험의 관측값이 아닙니다.
 
 v2 숫자 자료는 유한한 숫자와 숫자 문자열을 허용하며 boolean과 배열을 측정값으로 바꾸지 않습니다. x/y 기록을 담은 JSONL 파일은 모든 기록을 서로 다른 원본 식별자와 곡선 이름으로 가져옵니다. 동일한 Series/Case는 계속 반복 실험으로 묶습니다. 한 파일 안에 x/y 기록과 다른 JSON 구조를 섞으면 일부 기록이 조용히 누락되지 않도록 가져오기를 거부합니다.
 
