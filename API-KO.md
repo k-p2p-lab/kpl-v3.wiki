@@ -34,6 +34,9 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` / `POST` | `/api/v1/scenarios` | 시나리오 요약 목록 조회 또는 검증한 `{name, yaml}` 저장 |
 | `POST` | `/api/v1/scenarios/validate` | 원본 YAML을 저장·실행 없이 검증. 로그인 필요 |
 | `GET` / `PUT` / `DELETE` | `/api/v1/scenarios/{id}` | 저장 시나리오 하나를 불러오기, 갱신 또는 삭제 |
+| `GET` / `POST` | `/api/v1/library-groups` | 시나리오·결과가 공유하는 그룹 조회 또는 그룹 생성 |
+| `PUT` | `/api/v1/library-groups/members` | 선택한 시나리오·결과 묶음을 한 그룹 또는 Ungrouped로 이동 |
+| `PATCH` / `DELETE` | `/api/v1/library-groups/{id}` | 시나리오·결과를 보존하면서 그룹 이름 변경 또는 그룹 삭제 |
 | `GET` | `/api/v1/result-storage` | 로컬 여유 공간·시작 기준과 캐시된 NAS 보관 상태. 요청 중 NAS를 조회하지 않음 저장 상태 변경 시에만 로컬 결과 목록을 갱신할 수 있는 `resultsRevision` 문자열을 포함합니다. 숫자로 변환하지 않고 토큰으로 비교하십시오. |
 | `GET` | `/api/v1/results` | 이전 Controller 실행에서 저장한 실험을 포함하는 결과 목록 |
 | `GET` / `PUT` | `/api/v1/results/{id}/note` | 실행별 공유 메모 조회·저장. revision으로 동시 수정 충돌 감지 |
@@ -152,6 +155,26 @@ curl --fail -X POST http://control-node:8080/api/v1/scenarios \
 JSON
 ```
 
+
+## 공통 라이브러리 그룹
+
+시나리오와 저장 결과는 정리용 그룹 목록을 공유합니다. 항목은 최대 한 그룹에 속하며, 소속 기록이 없으면 **Ungrouped**입니다. 라이브러리 정리용 그룹은 반복 실행 배치, 배치 메모, 시나리오의 Peer 그룹 및 분석 범위와 독립적입니다.
+
+모든 endpoint는 성공 시 전체 snapshot `{revision, groups, memberships}`를 반환합니다. `groups`는 `{id, name}` 배열이며, `memberships`는 항목 키를 그룹 ID에 연결합니다. 그룹 ID는 소문자 16진수 32자입니다. 최초 빈 snapshot은 `{"revision":"0","groups":[],"memberships":{}}`입니다. 이후 revision은 해석하지 않는 문자열 토큰으로 취급하고 모든 변경 요청에 최신 값을 전달하십시오.
+
+| Method | Path | JSON 본문 | 성공 응답 |
+|---|---|---|---|
+| `GET` | `/api/v1/library-groups` | 없음 | 현재 snapshot과 `200` |
+| `POST` | `/api/v1/library-groups` | `{name, revision}` | 새 그룹이 포함된 snapshot과 `201` |
+| `PUT` | `/api/v1/library-groups/members` | `{groupId, keys, revision}` | 선택 항목 전체 이동 후 `200` |
+| `PATCH` | `/api/v1/library-groups/{id}` | `{name, revision}` | 그룹 이름 변경 후 `200` |
+| `DELETE` | `/api/v1/library-groups/{id}` | `{revision}` | 그룹과 해당 소속 기록 제거 후 `200` |
+
+항목 키는 저장 시나리오의 `scenario:<id>`, 반복 실행 배치 전체의 `batch:<batchId>`, 배치 없는 결과의 `run:<id>`입니다. 배치는 이후 추가·재시도한 Run을 포함하여 소속 기록 하나를 공유합니다. 소속을 해제하려면 `groupId: ""`로 이동하십시오. 항목 이동과 그룹 삭제는 하나의 메타데이터 갱신으로 적용합니다. 그룹을 삭제해도 시나리오 YAML, Run, 배치 식별자, 메모, 아카이브와 분석은 보존되며 해당 항목은 Ungrouped가 됩니다.
+
+모든 endpoint에 로그인 세션이 필요하며 변경 요청에는 `X-KPL-Request: dashboard`도 필요합니다. 응답은 `Cache-Control: no-store`를 사용합니다. 오래된 revision 또는 중복 이름은 `409`를 반환하므로 snapshot을 다시 조회하고 변경 내용을 확인한 뒤 명시적으로 재시도하십시오. 없는 그룹 또는 그룹에 넣으려는 항목을 찾을 수 없으면 `404`입니다. 잘못된 필드·키·이름과 그룹·소속 개수 한도 초과는 `400`이며, 알 수 없는 JSON 필드와 후행 값은 거부합니다. 요청 본문 2 MiB 초과는 `413`, 저장소 오류는 `500`입니다. 검증 실패 시 일부 항목만 이동하지 않으며, 네트워크 응답이 불확실하면 재시도 전에 다시 조회하십시오.
+
+이름은 앞뒤 공백을 제거한 유효 UTF-8 문자 1–128자로, 제어 문자를 허용하지 않으며 Unicode 대소문자를 구분하지 않는 비교에서 고유해야 합니다. 최대 그룹 1,000개, 소속 기록 20,000개를 지원하고 한 번의 이동 요청은 키 1–2,000개를 받습니다. 메타데이터는 최대 4 MiB인 로컬 `<data-dir>/library-groups.json`에 저장되어 Controller 재시작 후에도 유지됩니다. 그룹 변경은 실험 입력이나 분석 해시를 바꾸지 않습니다. 읽을 수 없거나 유효하지 않은 메타데이터 파일은 빈 값으로 대체하지 않고 오류를 반환합니다. UI 사용 순서는 [시나리오 라이브러리](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO)와 [결과](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO)를 참고하십시오.
 
 ## 실행 제출, 중지와 관측
 

@@ -35,7 +35,7 @@ Open **Advanced analysis**, select a message, and choose **Message images** for 
 
 Submit **Run experiment → Runs** with two or more repetitions. **Saved results** groups the same `batchId` into one series, initially collapsed. Expand its header to access the individual **Run m of n** rows with their own **Images**, download and deletion controls. List refreshes preserve open groups; a new page load starts them collapsed again.
 
-**More → Delete group** in the series header opens a confirmation with the saved-run count. It permanently removes every saved run in that batch, including failed/canceled runs and individual analyses, plus its batch mean analysis. The group can stay collapsed. Active batches and members being downloaded are protected; other groups with the same scenario name are unaffected.
+**More → Delete batch** in the series header opens a confirmation with the saved-run count. It permanently removes every saved run in that batch, including failed/canceled runs and individual analyses, plus its batch mean analysis. The group can stay collapsed. Active batches and members being downloaded are protected; other groups with the same scenario name are unaffected.
 
 After every member stops, choose **Analyze batch mean** in the series header, which remains accessible while the group is collapsed. The Controller selects completed runs with exactly the same `batchId`; an identical scenario name in another submission does not join the batch. At least two completed runs are required. Failed, canceled and interrupted runs are excluded, and missing/unreadable members are counted against the requested repetitions. The series header and completed view show inclusion counts. A completed run with zero observed receipts remains eligible.
 

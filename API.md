@@ -34,6 +34,9 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `GET` / `POST` | `/api/v1/scenarios` | List scenario summaries or save validated `{name, yaml}` |
 | `POST` | `/api/v1/scenarios/validate` | Validate raw YAML without saving or running; requires login |
 | `GET` / `PUT` / `DELETE` | `/api/v1/scenarios/{id}` | Load, update, or delete one saved scenario |
+| `GET` / `POST` | `/api/v1/library-groups` | Read the shared scenario/result groups or create a group |
+| `PUT` | `/api/v1/library-groups/members` | Move selected scenarios and result sets to one group or Ungrouped |
+| `PATCH` / `DELETE` | `/api/v1/library-groups/{id}` | Rename or delete a group while preserving its scenarios and results |
 | `GET` | `/api/v1/result-storage` | Local free space, admission threshold and cached archive worker health; never probes the NAS in the request. Includes an opaque `resultsRevision` string for refreshing the local result list only after storage changes; treat it as a token, not a number. |
 | `GET` | `/api/v1/results` | Saved experiment results, including runs from previous Controller sessions |
 | `GET` / `PUT` | `/api/v1/results/{id}/note` | Load or save a shared per-run note with revision conflict detection |
@@ -152,6 +155,26 @@ curl --fail -X POST http://control-node:8080/api/v1/scenarios \
 JSON
 ```
 
+
+## Shared library groups
+
+Scenarios and saved results share one set of organizational groups. Each item belongs to at most one group; items without a membership are **Ungrouped**. These groups organize the library independently of experiment repetition batches, batch notes, scenario peer groups and analysis scopes.
+
+Every successful endpoint returns the complete snapshot `{revision, groups, memberships}`. `groups` is an array of `{id, name}` records; `memberships` maps item keys to group IDs. Group IDs contain 32 lowercase hexadecimal characters. The initial empty snapshot is `{"revision":"0","groups":[],"memberships":{}}`. Treat later revisions as opaque strings and send the latest revision with every mutation.
+
+| Method | Path | JSON body | Success |
+|---|---|---|---|
+| `GET` | `/api/v1/library-groups` | — | `200` with the current snapshot |
+| `POST` | `/api/v1/library-groups` | `{name, revision}` | `201` with the new group in the snapshot |
+| `PUT` | `/api/v1/library-groups/members` | `{groupId, keys, revision}` | `200` after moving all selected items |
+| `PATCH` | `/api/v1/library-groups/{id}` | `{name, revision}` | `200` after renaming the group |
+| `DELETE` | `/api/v1/library-groups/{id}` | `{revision}` | `200` after removing the group and its memberships |
+
+Item keys are `scenario:<id>` for a saved scenario, `batch:<batchId>` for an entire repetition batch, and `run:<id>` for a result without a batch. A batch uses one membership for all its runs, including later appended or retried runs. To remove memberships, move the keys with `groupId: ""`. Moving items and deleting a group apply as a single metadata update. Deleting a group preserves all scenario YAML, runs, batch identities, notes, archives and analyses; its members become Ungrouped.
+
+All endpoints require a login session; mutations also require `X-KPL-Request: dashboard`. Responses use `Cache-Control: no-store`. A stale revision or a duplicate name returns `409`; reload the snapshot, review the change and explicitly retry. Unknown groups or unavailable items being assigned to a group return `404`. Invalid fields, malformed keys, invalid names and group/membership limit violations return `400`; unknown JSON fields and trailing values are rejected. Requests over 2 MiB return `413`. Storage failures return `500`. A failed validation does not partially move items; an uncertain network response should be resolved by reloading before retrying.
+
+Names are trimmed, contain 1–128 valid UTF-8 characters, exclude control characters and must be unique under Unicode case-insensitive comparison. The library supports up to 1,000 groups and 20,000 memberships, with 1–2,000 keys per move request. Metadata persists across Controller restarts in local `<data-dir>/library-groups.json`, limited to 4 MiB. Group changes do not modify experiment inputs or analysis hashes. An unreadable or invalid metadata file returns an error rather than an empty replacement. See [Scenario Library](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library) and [Results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) for the UI workflow.
 
 ## Submit, stop, and observe runs
 
