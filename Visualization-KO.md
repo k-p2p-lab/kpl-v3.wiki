@@ -4,7 +4,7 @@
 
 [문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-**Saved results → Images**에서 백그라운드 분석을 시작합니다. 서버가 로그 읽기·그래프 지표·전파 경로·분포 적합·저장 단계를 처리하고, 완료 데이터를 브라우저가 흰 배경의 가로 1,600px PNG로 만듭니다. **Graph images**는 기본으로 접힌 차트 제목 목록이며, 제목을 펼치면 이미지와 **PNG ↓ / CSV ↓** 링크를 표시합니다. **Download analysis JSON**은 서버에 저장된 전체 분석입니다.
+**Saved results → Images**에서 백그라운드 분석을 시작합니다. 서버가 로그 읽기·그래프 지표·전파 경로·분포 적합·저장 단계를 처리하고, 완료 데이터를 브라우저가 흰 배경의 가로 1,600px PNG로 만듭니다. **Graph images**는 기본으로 접힌 차트 제목 목록이며, 제목을 펼치면 이미지와 **PNG ↓ / CSV ↓** 링크를 표시합니다. **Analysis tools → Download analysis JSON**으로 서버에 저장된 전체 분석을 받으며 같은 메뉴에서 **Reanalyze**를 사용할 수 있습니다.
 
 **Metrics**에서 **Common**(기본값), **GossipSub**, **Kademlia**, **Transport**를 구분해서 표시합니다. Common에는 **Node Count**, 보고 중인 피어 수, 피어 상태와 전체·스트림별 트래픽을 둡니다. Node Count는 각 프로토콜에서 최신 관측 조건을 만족하는 참여 노드 수를 한 차트에서 비교합니다. 프로토콜 활성화 여부와 overlay 보고 조건에 따라 값이 다를 수 있으므로 하나의 합계로 더하지 않습니다. GossipSub에는 전달·전파·점수·제어·mesh 지표를, Kademlia와 Transport에는 각각의 그래프 지표를 표시합니다.
 
@@ -12,7 +12,7 @@
 
 Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/도달률/DRC·eager/lazy 추정을 All Peers와 수신 피어 그룹별로 함께 봅니다. 배치 평균과 PNG·CSV에도 같은 그룹 구분을 유지하며 과거 그룹 정보가 없으면 Unknown Group으로 표시합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#수신-그룹별-집계)을 참고하십시오.
 
-**Download all PNG + CSV (ZIP)**에는 검색·종류 필터·펼침 상태와 관계없이 모든 분류를 포함합니다. 개별 결과와 배치 결과에 같은 구성을 적용합니다. 배치 요약 표도 Common과 GossipSub를 구분하며, 저장된 `research.node_count` 통계는 기존 GossipSub 모집단을 유지하므로 **GossipSub Node Count**로 명시합니다.
+**Download ZIP**은 검색·종류 필터·펼침 상태와 관계없이 모든 분류의 PNG와 CSV를 ZIP으로 저장합니다. 개별 결과와 배치 결과에 같은 구성을 적용합니다. 배치 요약 표도 Common과 GossipSub를 구분하며, 저장된 `research.node_count` 통계는 기존 GossipSub 모집단을 유지하므로 **GossipSub Node Count**로 명시합니다.
 
 창이나 브라우저를 닫아도 접수한 서버 분석은 계속됩니다. 같은 실행의 중복 요청은 기존 작업을 재사용하며, 최대 32개의 대기·실행 작업을 접수하며 한 번에 하나씩 계산합니다. 읽기 100% 이후에도 그래프 계산과 저장이 남을 수 있습니다. 완료 데이터는 Controller 재시작 후에도 보존됩니다. 진행 중 재시작한 작업은 `interrupted`가 되며 **Retry**로 다시 시작합니다. 네트워크 요청만 실패한 경우 Retry는 기존 작업에 연결합니다. PNG 변환과 비교 수식 계산은 창을 열었을 때 브라우저에서 수행합니다.
 
@@ -31,13 +31,13 @@ Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/�
 - IHAVE/IWANT 등의 RPC 수, control entry 수, message-ID 참조 수, GRAFT/PRUNE 전이와 reciprocal 논리 간선 수.
 - 전체·프로토콜별 송수신 kbit/s와 누적 KiB. 대역폭은 libp2p 스트림 사용량이며 회선 용량, IP/TCP 헤더·재전송·관리 API 트래픽을 포함하지 않습니다.
 
-**Message images, repeated runs and v2 comparisons**를 펼쳐 메시지를 선택하고 **Message images**를 누르면 해당 메시지의 지연 CDF, hop 분포, 중복 누적곡선, 최초 수신 경로를 만듭니다. 전체 노드 ID·부모·시각·모집단은 분석 JSON에 있습니다. 근거 부족과 정의되지 않는 통계는 N/A 이미지로 표시합니다.
+**Advanced analysis**를 펼쳐 메시지를 선택하고 **Message images**를 누르면 해당 메시지의 지연 CDF, hop 분포, 중복 누적곡선, 최초 수신 경로를 만듭니다. 같은 영역에 반복 Run과 v2 비교 기능도 있습니다. 전체 노드 ID·부모·시각·모집단은 분석 JSON에 있으며 근거 부족과 정의되지 않는 통계는 N/A 이미지로 표시합니다.
 
 ## 같은 실험의 반복 run 통합 평균
 
 **Run experiment → Runs**를 2 이상으로 실행하면 **Saved results**에서 동일 `batchId`를 기본으로 접힌 시리즈 하나로 묶습니다. 헤더를 펼치면 개별 **Run m of n** 행의 **Images**·다운로드·삭제를 각각 사용할 수 있습니다. 목록 갱신은 펼침 상태를 유지하며 페이지를 새로 로드하면 다시 접힌 상태로 시작합니다.
 
-시리즈 헤더의 **Delete group**을 누르면 저장된 run 수를 보여주는 확인창이 열립니다. 확인하면 실패·취소 run과 개별 분석을 포함한 해당 배치의 모든 저장 run 및 통합 평균 분석을 영구 삭제합니다. 그룹을 접은 상태에서도 사용할 수 있습니다. 활성 배치와 다운로드 중인 구성원은 보호하며, 시나리오 이름이 같은 다른 그룹에는 영향을 주지 않습니다.
+시리즈 헤더의 **More → Delete group**을 누르면 저장된 run 수를 보여주는 확인창이 열립니다. 확인하면 실패·취소 run과 개별 분석을 포함한 해당 배치의 모든 저장 run 및 통합 평균 분석을 영구 삭제합니다. 그룹을 접은 상태에서도 사용할 수 있습니다. 활성 배치와 다운로드 중인 구성원은 보호하며, 시나리오 이름이 같은 다른 그룹에는 영향을 주지 않습니다.
 
 배치의 모든 run이 정지한 뒤 시리즈 헤더의 **Analyze batch mean**을 누르면 동일 `batchId`의 완료 run을 통합합니다. 이 분석 버튼은 그룹을 접어도 사용할 수 있습니다. 시나리오 이름이 같아도 다른 실행 제출이면 합치지 않습니다. 완료 run이 최소 2개 필요하며 실패·취소·중단 run은 제외하고, 누락되거나 읽을 수 없는 run은 요청한 반복 수와의 차이로 표시합니다. 시리즈 헤더와 완료 화면에서 포함 수를 확인할 수 있습니다. 완료됐지만 관측 수신이 0건인 run도 대상에 남습니다.
 
@@ -54,7 +54,7 @@ PNG/CSV ZIP에는 평균 차트 정의, 포함·제외 run 정보와 전체 요�
 1. **Load saved results**를 누르고 결과를 선택합니다. **Series**는 비교 집단, **Case**는 동일 조건입니다. 동일 Series/Case만 반복 실험으로 묶습니다. 실패한 전달이나 낮은 도달률 표본을 자동 제외하지 않습니다.
 2. Metric·X axis·Scatter color를 고릅니다. Baseline series는 같은 Case끼리의 기준 집단, Reference case는 화살표와 D 파라미터 변화의 기준 조건입니다. 생략하면 첫 집단/조건을 사용합니다.
 3. 모델이 필요하면 Parameters에 `i=1,f=0.5,p=90` 또는 `dLow=4,d=8,dHigh=12`를 입력합니다. `i1-f0.5-p90`, `4-8-12` 형태의 Case에서는 자동으로 읽습니다. 일반 실행 이름에서 값을 추측하지 않습니다. p는 백분율입니다.
-4. **Analyze selected results and generate comparison images**를 누릅니다. 선택된 서버 분석은 창을 닫아도 계속됩니다. 다시 비교할 때 완료 캐시를 사용합니다.
+4. **Compare selected runs**를 누릅니다. 선택된 서버 분석은 창을 닫아도 계속됩니다. 다시 비교할 때 완료 캐시를 사용합니다.
 
 저장 목록을 다시 불러오거나 창을 닫으면 이전 브라우저 작업을 취소합니다. 취소한 작업의 늦은 응답은 현재 선택이나 이미지를 덮어쓰거나 추가 분석 요청을 보내지 않습니다. 이미 접수된 서버 작업은 계속 실행됩니다.
 
@@ -66,7 +66,7 @@ PNG/CSV ZIP에는 평균 차트 정의, 포함·제외 run 정보와 전체 요�
 
 ## v2 자료와 정의
 
-Import에서 v2 `metrics.jsonl`, 전파 tree JSON/JSONL, 중복 시간 map, `x_case/y/yerr`·`x/y` JSON, 숫자 CSV, v3 분석 JSON을 읽습니다. 파일당 최대 32MiB이며 브라우저 안에서 처리합니다. `x_case/y/yerr`를 읽기 전에 해당 Metric을 선택하십시오. CSV overlay는 단위가 같은 파일끼리 사용합니다. Peak-normalized overlay는 각 곡선과 제공된 오차 범위를 그 곡선의 양수 최댓값으로 함께 나눕니다. 양수 최댓값이 없는 곡선은 정규화 값을 표시하지 않습니다. 이 값은 원래 확률/횟수가 아닙니다. **v2 fixed historical / ER reference images**는 v2 코드에 들어 있던 고정 참고자료이며 선택한 실험의 관측값이 아닙니다.
+Import에서 v2 `metrics.jsonl`, 전파 tree JSON/JSONL, 중복 시간 map, `x_case/y/yerr`·`x/y` JSON, 숫자 CSV, v3 분석 JSON을 읽습니다. 파일당 최대 32MiB이며 브라우저 안에서 처리합니다. `x_case/y/yerr`를 읽기 전에 해당 Metric을 선택하십시오. CSV overlay는 단위가 같은 파일끼리 사용합니다. Peak-normalized overlay는 각 곡선과 제공된 오차 범위를 그 곡선의 양수 최댓값으로 함께 나눕니다. 양수 최댓값이 없는 곡선은 정규화 값을 표시하지 않습니다. 이 값은 원래 확률/횟수가 아닙니다. **v2 historical / ER references**는 v2 코드에 들어 있던 고정 참고자료이며 선택한 실험의 관측값이 아닙니다.
 
 v2 숫자 자료는 유한한 숫자와 숫자 문자열을 허용하며 boolean과 배열을 측정값으로 바꾸지 않습니다. x/y 기록을 담은 JSONL 파일은 모든 기록을 서로 다른 원본 식별자와 곡선 이름으로 가져옵니다. 동일한 Series/Case는 계속 반복 실험으로 묶습니다. 한 파일 안에 x/y 기록과 다른 JSON 구조를 섞으면 일부 기록이 조용히 누락되지 않도록 가져오기를 거부합니다.
 
@@ -82,6 +82,6 @@ Eager Push/Lazy Pull 색상과 기여 값은 메타정보 추정입니다. 분�
 
 [백그라운드 분석 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#백그라운드-분석)는 작업 상태·버전·원본 snapshot 시점과 전체/경량 응답을 정의합니다. 원본 경계는 대기열 접수 시점이 아니라 해당 작업이 계산 슬롯을 얻은 뒤 잡힙니다. 완료 작업은 이 경계를 유지하므로 나중에 도착한 로그를 포함하려면 **Reanalyze**을 사용하십시오.
 
-서버는 완료 분석 JSON을 보존하고, PNG·CSV·비교 ZIP은 창을 열었을 때 브라우저에서 생성합니다. **Download results**의 원본 ZIP과 이 화면의 **Download analysis JSON**, **Download all PNG + CSV (ZIP)**은 서로 다른 파일입니다. 파일별 구성·보존 범위는 [분석 파일과 이미지 보존](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#분석-파일과-이미지-보존)을 참고하십시오.
+서버는 완료 분석 JSON을 보존하고, PNG·CSV·비교 ZIP은 창을 열었을 때 브라우저에서 생성합니다. **Download results**의 원본 ZIP과 이 화면의 **Download analysis JSON**, 차트의 **Download ZIP**은 서로 다른 파일입니다. 파일별 구성·보존 범위는 [분석 파일과 이미지 보존](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#분석-파일과-이미지-보존)을 참고하십시오.
 
 [실험 지표](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO) · [v2 기능 대조](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage-KO) · [Bandwidth](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth-KO)

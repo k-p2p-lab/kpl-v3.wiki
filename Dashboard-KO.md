@@ -10,6 +10,8 @@
 
 **Metrics** 아래의 **Network Overview**, **Exp Progress**, **Agent Status**, **Recent Network Events**, **Saved Results** 탭으로 화면을 전환합니다. 한 번에 하나의 작업 화면을 표시하며 메트릭 행은 모든 탭 위에서 공통으로 볼 수 있습니다. 키보드 사용자는 **Skip to dashboard** 링크로 상단 메뉴를 건너뛸 수 있습니다.
 
+상단 **Tools** 메뉴에는 **Prometheus**, **Grafana**, **Log out**이 있습니다. 보조 기능은 **More** 같은 메뉴에 모았습니다. Enter/Space로 메뉴를 열고 Up/Down과 Home/End로 사용 가능한 항목을 이동합니다. Escape는 메뉴를 닫고 버튼으로 초점을 돌려보냅니다. 메뉴 바깥을 클릭해도 닫힙니다.
+
 **Metrics**는 클러스터·전달·대역폭·관측 지표 카드 11개를 가로 한 행에 표시합니다. 가로로 스크롤하거나 **Previous metrics / Next metrics** 화살표 버튼으로 이동하십시오. 카드에 마우스를 올리면 해당 카드 하나만 가로로 넓어지면서 상세 수치와 설명을 보여 줍니다. 긴 상세 내용은 펼친 카드 안에서 세로로 스크롤합니다. 폭이 좁은 모바일 화면에서는 상세 내용을 지표 수치 아래로 펼쳐 텍스트를 읽기 쉽게 표시합니다.
 
 - 카드를 클릭하거나 탭하면 상세를 열고, 다시 선택하면 닫습니다. 터치 화면에서는 가로로 밀어 행을 이동합니다.
@@ -40,13 +42,19 @@ Run이 완료·실패·취소되면 해당 실험의 캐러셀 수치는 초기 
 
 URL의 `#network`, `#experiments`, `#agents`, `#events`, `#results`가 선택한 탭을 나타내므로 새로고침·직접 링크·브라우저 뒤로/앞으로 이동 시 해당 화면을 복원합니다. URL에 탭이 없으면 Network Overview를 먼저 표시합니다. 시나리오 편집기에서 실행을 제출하거나 저장된 배치를 이어하기·재시도하면 Exp Progress로 이동합니다.
 
-**Agent status → Refresh Agents**는 Offline을 포함한 등록 Agent를 다시 조회하여 Agent·Peer 상태를 갱신합니다. 버튼에 진행 상태를 표시하고, 갱신 수와 조회에 실패한 Agent를 알려주면서 기존 목록을 유지합니다. 실행 중인 Peer를 재시작하지 않고 현재 상태를 확인합니다. 한 번도 등록되지 않은 Agent는 먼저 Controller에 연결되어야 합니다.
+**Agent Status → Refresh**는 Offline을 포함한 등록 Agent를 다시 조회하여 Agent·Peer 상태를 갱신합니다. 버튼에 진행 상태를 표시하고, 갱신 수와 조회에 실패한 Agent를 알려주면서 기존 목록을 유지합니다. 실행 중인 Peer를 재시작하지 않고 현재 상태를 확인합니다. **More → Discover Agents**는 누락된 Swarm Agent도 찾아 재등록을 시도합니다.
 
 **Exp Progress → Refresh**는 **Saved Results → Refresh**와 같은 저장 결과 목록 갱신을 수행한 뒤 두 결과 화면을 갱신합니다. 두 버튼은 요청과 처리 중 상태를 공유합니다. 필터와 펼친 결과 그룹을 유지하며, 요청이 실패해도 마지막으로 불러온 목록을 보존합니다.
 
-**Agent Status**의 **KPL CPU**, **KPL Memory**는 Agent 컨테이너와 소속 Peer 합계이며 상단에 현재 전체 합계와 측정 Agent 수를 표시합니다. **Current CSV**, 기간 선택 후 **History CSV**·**Summary CSV**로 현재값·기록·평균과 최댓값을 다운로드합니다. [리소스 측정 범위와 단위](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#kpl-cpu와-메모리)를 확인하십시오. CPU는 Agent 호스트 전체를 100%로 표시하고 전체 Agent 값은 호스트 용량으로 가중 계산합니다. 일부 측정 실패 시에도 측정된 값은 유지하고 **46/47 containers**처럼 범위를 함께 표시합니다.
+**Agent Status**는 Agent + Peers, Agent only, Peers only 요약을 Agent 표 위에 표시하고 그 아래에 **Controller & Services**를 둡니다. 표는 각 영역 안에서 스크롤하며 측정 설명은 해당 영역에서 펼쳐 볼 수 있습니다. 일부 측정 실패 시에도 측정된 값은 유지하고 **46/47 containers**처럼 범위를 함께 표시합니다. CPU 환산·측정 범위·메모리 정의는 [리소스 측정 범위와 단위](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#kpl-cpu와-메모리)를 참고하십시오.
 
-**Start measurement → Stop measurement**로 구간을 정한 뒤 완료 구간을 선택해 **Interval CSV** 또는 **Interval summary CSV**를 받습니다. 공유 구간은 페이지 새로고침과 Controller 재시작 후에도 유지되며 최대 24시간 후 종료합니다. 다운로드는 Prometheus에 보존된 표본을 사용합니다.
+- **More → Current CSV**로 최신 자원 사용량을 다운로드합니다.
+- **Measurement & exports**를 열고 **Start measurement → Stop**으로 구간을 정합니다. 완료 구간을 선택한 뒤 **Actions → Interval CSV** 또는 **Interval summary CSV**로 다운로드합니다. 같은 메뉴에서 **Delete interval**을 사용할 수 있습니다.
+- **Resource history**에서는 기간을 선택한 뒤 **Export → History CSV** 또는 **Summary CSV**를 사용합니다.
+
+**Measurement & exports**가 접혀 있어도 측정 상태는 표시합니다. 공유 구간은 페이지 새로고침과 Controller 재시작 후에도 유지되며 최대 24시간 후 종료합니다. 다운로드는 Prometheus에 보존된 표본을 사용합니다. 갱신 상태·측정 오류·CSV 결과 안내도 접힌 조작 영역 밖에 표시합니다.
+
+**Saved Results**의 개별 Run에는 **Images**와 ZIP 다운로드를, 배치 헤더에는 **Analyze batch mean**을 바로 표시합니다. 해당 행의 **More** 메뉴에서 사용 가능한 **Add runs**, **Retry**, **Continue remaining**, 삭제 기능을 선택합니다. 배치를 펼치면 개별 Run에 접근합니다. 좁은 화면에서도 같은 기능을 메뉴로 제공하여 모든 버튼이 결과 위에 쌓이지 않게 합니다.
 
 탭을 바꿔도 실험·백그라운드 분석·실시간 갱신은 계속됩니다. Network Overview를 벗어나면 배치 애니메이션을 멈추며 돌아오면 최신 토폴로지를 표시합니다. 필터, 여전히 존재하는 Peer 선택과 Pause motion 설정을 유지합니다. 메트릭 행과 실시간 값은 모든 탭에서 공유하며 탭 전환 중에도 카드의 펼침 상태를 유지합니다.
 

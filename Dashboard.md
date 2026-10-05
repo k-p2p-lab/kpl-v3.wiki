@@ -10,6 +10,8 @@ Open the Controller address from `sh scripts/swarm.sh access` and log in with th
 
 Use the tabs beneath **Metrics** to switch between **Network Overview**, **Exp Progress**, **Agent Status**, **Recent Network Events**, and **Saved Results**. One workspace is displayed at a time; the metrics row remains available above every tab. Keyboard users can use **Skip to dashboard** to move past the header.
 
+The header's **Tools** menu contains **Prometheus**, **Grafana**, and **Log out**. Secondary actions are grouped in menus such as **More**. Open a menu with Enter/Space; Up/Down and Home/End move between available actions. Escape closes it and returns focus to its button. Clicking outside also closes it.
+
 **Metrics** places all 11 cluster, delivery, bandwidth and observation cards in one horizontal row. Scroll sideways or use the **Previous metrics / Next metrics** arrow buttons. Hover over a card to expand that card horizontally and reveal its detailed values and explanation; only one card expands at a time. Long details scroll vertically within the expanded card. On narrow mobile screens, expanded details appear below the metric value to keep the text readable.
 
 - Click or tap a card to open its details, and select it again to close them. On touch screens, swipe horizontally to move through the row.
@@ -40,11 +42,19 @@ Click or tap a tab to open its full-width workspace. With a tab focused, use Lef
 
 The URL records the selected tab (`#network`, `#experiments`, `#agents`, `#events`, or `#results`), so reload, direct links, and browser Back/Forward restore that view. Without a tab in the URL, Network Overview opens first. Submitting a run from the scenario editor, or continuing/retrying a saved batch, opens Exp Progress.
 
-**Agent status → Refresh Agents** queries registered Agents again, including offline ones, and updates their Agent/Peer state. The button shows progress and reports how many Agents refreshed; unavailable Agents are named while the existing list stays visible. This checks current status without restarting running Peers. Agents that have never registered must first connect to the Controller.
+**Agent Status → Refresh** queries registered Agents again, including offline ones, and updates their Agent/Peer state. The button shows progress and reports how many Agents refreshed; unavailable Agents are named while the existing list stays visible. This checks current status without restarting running Peers. **More → Discover Agents** also finds missing Swarm Agents and retries their registration.
 
 **Exp Progress → Refresh** performs the same saved-result list refresh as **Saved Results → Refresh**, then updates both result views. Both buttons share the request and busy state. Refresh preserves filters, open result groups and the last loaded list if the request fails.
 
-**Agent Status** shows **KPL CPU** and **KPL Memory** for the Agent container plus its Peers, with a current fleet sum and measured-Agent count above the table. Use **Current CSV**, or select a period for **History CSV** / **Summary CSV**, to download current values, recorded samples, or means and peaks. Use **Start measurement → Stop measurement**, then select the completed interval and download **Interval CSV** or **Interval summary CSV** for a fixed period. The shared interval survives page reloads and Controller restarts, ends after at most 24 hours, and uses retained Prometheus samples. See [resource scope and units](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#kpl-cpu-and-memory). CPU uses the whole Agent host as 100%, with a capacity-weighted fleet value. Partial samples retain measured usage and show counts such as **46/47 containers**, rather than hiding both metrics.
+**Agent Status** presents the Agent + Peers, Agent only, and Peers only summaries above the Agent table, followed by **Controller & Services**. Tables scroll within their sections; measurement explanations can be expanded beside each section. Partial samples retain measured usage and show counts such as **46/47 containers**. See [resource scope and units](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#kpl-cpu-and-memory) for CPU normalization, coverage, and memory definitions.
+
+- **More → Current CSV** downloads the latest resource values.
+- Open **Measurement & exports** to use **Start measurement → Stop**. Select a completed interval, then use **Actions → Interval CSV** or **Interval summary CSV**. The same menu contains **Delete interval**.
+- In **Resource history**, choose a period and use **Export → History CSV** or **Summary CSV**.
+
+The measurement status remains visible while **Measurement & exports** is collapsed. The shared interval survives page reloads and Controller restarts, ends after at most 24 hours, and uses retained Prometheus samples. Refresh, measurement errors, and CSV feedback remain visible outside the collapsed controls.
+
+**Saved Results** keeps **Images** and the ZIP download on each run, and **Analyze batch mean** on batch headers. Open that row's **More** menu for available **Add runs**, **Retry**, **Continue remaining**, or deletion actions. Expand a batch to access its individual runs. The same controls remain available on narrow screens without stacking every action above the results.
 
 Experiments, background analysis, and live updates continue across tab changes. Leaving Network Overview stops layout animation; returning displays the latest topology while preserving filters, selection when the Peer still exists, and the Pause motion preference. The metrics row and its live values are shared across all tabs; switching tabs also preserves an expanded metric card.
 

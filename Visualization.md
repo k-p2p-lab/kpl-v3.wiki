@@ -4,7 +4,7 @@
 
 [Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-Choose **Saved results → Images** to submit background analysis. The server reads logs, calculates graph and propagation metrics, fits distributions, and saves the result. The browser renders white-background, 1,600px PNGs. **Graph images** starts with a collapsed list of chart titles; expand a title to see its image and **PNG ↓ / CSV ↓** links. **Download analysis JSON** downloads the full server artifact.
+Choose **Saved results → Images** to submit background analysis. The server reads logs, calculates graph and propagation metrics, fits distributions, and saves the result. The browser renders white-background, 1,600px PNGs. **Graph images** starts with a collapsed list of chart titles; expand a title to see its image and **PNG ↓ / CSV ↓** links. **Analysis tools → Download analysis JSON** downloads the full server artifact; the same menu contains **Reanalyze**.
 
 **Metrics** separates **Common** (the default), **GossipSub**, **Kademlia**, and **Transport**. Common contains **Node Count**, reporting peers, peer lifecycle and total/per-stream traffic. Node Count compares each protocol's fresh participating-node count on one chart; protocol activation and overlay-report requirements can make the values differ, so they are not combined into one total. GossipSub contains delivery, propagation, score, control and mesh metrics; Kademlia and Transport contain their respective graph metrics.
 
@@ -12,7 +12,7 @@ Within the selected category, **Search Metrics** matches names, keywords and met
 
 Delivery & Propagation shows All Peers alongside receiving peer groups for latency, propagation, duplicate accumulation, hops, message FRT/reachability/DRC, and eager/lazy estimates. The same group series appear in batch means and PNG/CSV exports. Missing historical identities appear as Unknown Group. See [receiver-group definitions](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#receiver-group-breakdowns).
 
-**Download all PNG + CSV (ZIP)** includes every category, even when search, type filters or collapsed titles hide metrics. Individual and batch result views use the same organization. Batch summary tables separate Common and GossipSub; their saved `research.node_count` statistic is explicitly labeled **GossipSub Node Count** because it retains that protocol's original population.
+**Download ZIP** saves PNGs and CSVs for every category, even when search, type filters or collapsed titles hide metrics. Individual and batch result views use the same organization. Batch summary tables separate Common and GossipSub; their saved `research.node_count` statistic is explicitly labeled **GossipSub Node Count** because it retains that protocol's original population.
 
 Accepted server jobs continue after closing the window/browser. At most 32 queued/running jobs are admitted, with one computation at a time. Completed artifacts survive Controller restart; interrupted jobs require Retry. Reopening potentially changed sources first compares their content hashes in a background worker. An unchanged source revision immediately reuses the cache; managed archive moves and identical experiment metadata saves preserve it as described in [source changes](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#source-changes-and-reliability). Equal hashes reuse the saved artifact and show **Source unchanged; saved analysis reused**; only changed inputs or outdated/unhashed artifacts require automatic computation. **Reanalyze** forces computation even when hashes match. Regeneration cannot recreate missing source evidence. Starting, retrying and reanalyzing jobs reuse the dashboard login session. PNG conversion and cross-run calculations happen in the browser while the view is open.
 
@@ -29,13 +29,13 @@ Point marks are minimal so connected series appear as lines; isolated observatio
 - Control RPCs, entries, message-ID references, mesh transitions and reciprocal logical edges.
 - Total and per-protocol sent/received stream throughput and cumulative bytes. These measure libp2p stream use, not link capacity, IP/TCP framing, retransmissions or management traffic.
 
-Open **Message images, repeated runs and v2 comparisons**, select a message, and choose **Message images** for its latency, hop, duplicate and first-reception path images. Missing evidence and undefined statistics appear as N/A; full node IDs and membership remain in analysis JSON.
+Open **Advanced analysis**, select a message, and choose **Message images** for its latency, hop, duplicate and first-reception path images. This section also contains repeated-run and v2 comparison controls. Missing evidence and undefined statistics appear as N/A; full node IDs and membership remain in analysis JSON.
 
 ## Batch mean for repetitions of one experiment
 
 Submit **Run experiment → Runs** with two or more repetitions. **Saved results** groups the same `batchId` into one series, initially collapsed. Expand its header to access the individual **Run m of n** rows with their own **Images**, download and deletion controls. List refreshes preserve open groups; a new page load starts them collapsed again.
 
-**Delete group** in the series header opens a confirmation with the saved-run count. It permanently removes every saved run in that batch, including failed/canceled runs and individual analyses, plus its batch mean analysis. The group can stay collapsed. Active batches and members being downloaded are protected; other groups with the same scenario name are unaffected.
+**More → Delete group** in the series header opens a confirmation with the saved-run count. It permanently removes every saved run in that batch, including failed/canceled runs and individual analyses, plus its batch mean analysis. The group can stay collapsed. Active batches and members being downloaded are protected; other groups with the same scenario name are unaffected.
 
 After every member stops, choose **Analyze batch mean** in the series header, which remains accessible while the group is collapsed. The Controller selects completed runs with exactly the same `batchId`; an identical scenario name in another submission does not join the batch. At least two completed runs are required. Failed, canceled and interrupted runs are excluded, and missing/unreadable members are counted against the requested repetitions. The series header and completed view show inclusion counts. A completed run with zero observed receipts remains eligible.
 
@@ -52,7 +52,7 @@ The PNG/CSV ZIP includes the averaged chart definitions, included/excluded run m
 1. **Load saved results**, select runs, and assign **Series** and **Case** labels. Identical labels define repeats; low-reachability runs are retained.
 2. Choose Metric, X axis and Scatter color. Baseline series compares matching cases across groups. Reference case supplies arrow origins and fixed D parameters. Empty fields use the first series/case.
 3. Enter parameters such as `i=1,f=0.5,p=90` or `dLow=4,d=8,dHigh=12` when needed. Case labels `i1-f0.5-p90` and `4-8-12` are also recognized. Missing parameters are never guessed; p is a percentage.
-4. Select **Analyze selected results and generate comparison images**. Accepted analyses continue after closing; generate the comparison again to reuse completed artifacts.
+4. Select **Compare selected runs**. Accepted analyses continue after closing; generate the comparison again to reuse completed artifacts.
 
 Loading the saved list again or closing the view cancels the previous browser operation. Late responses from that operation cannot replace the current selection or images, or submit further analysis requests. Server jobs already accepted continue normally.
 
@@ -80,7 +80,7 @@ Reanalysis cannot recover message IDs, graph edges or session evidence absent fr
 
 The [background analysis API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#background-analysis) defines job state/version, source snapshot time and full/compact responses. The source boundary is captured after the job acquires its computation slot, not at queue admission. Completed work keeps that boundary; use **Reanalyze** to include later-arriving logs.
 
-The server retains completed analysis JSON. The browser generates PNGs, CSVs and comparison ZIPs while the view is open. The **Download results** source ZIP, **Download analysis JSON**, and **Download all PNG + CSV (ZIP)** are different artifacts. See [analysis and image retention](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#analysis-and-image-retention) for contents and persistence.
+The server retains completed analysis JSON. The browser generates PNGs, CSVs and comparison ZIPs while the view is open. The **Download results** source ZIP, **Download analysis JSON**, and the chart **Download ZIP** are different artifacts. See [analysis and image retention](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#analysis-and-image-retention) for contents and persistence.
 
 [Experiment metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics) · [v2 coverage](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage) · [Bandwidth](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth)
 
