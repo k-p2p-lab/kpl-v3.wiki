@@ -394,7 +394,9 @@ Node metadata의 문자열 값 `meshFreezeEnabled`는 설정된 허용 여부, `
 
 성공 `200` 응답은 `{nodeId, peerId, topologyId, stage, topic, frozen, neighbors}`이며 `neighbors`는 정확한 Peer ID 목록을 정렬한 값입니다. Apply 응답은 `frozen: true`여야 합니다. Agent와 Controller는 식별자·이웃 목록을 검사한 뒤 같은 Peer 실행 세대인지 다시 확인합니다. 각 명령은 30초, 전체 phase는 시나리오 timeout으로 제한합니다. 응답 유실 뒤에는 이미 적용한 동일 계획을 재시도할 수 있으며 물리 링크가 사라졌어도 멤버십 일치 시 성공합니다. 다른 적용 계획은 충돌입니다. Prepare 성공은 원격 상태를 예약하지 않으므로 apply에서 현재 조건을 다시 검사합니다.
 
-Agent는 잘못된 입력에 `400`, 대상 검사·전달·응답 검사 실패에 `502`를 반환합니다. Peer는 잘못된 필드에 `400`, 식별자·기능 허용·계획 충돌에 `409`, 취소에 `503`, timeout에 `504`를 반환합니다. 두 endpoint 모두 내부 인증(`401`)과 POST(`405`)를 요구합니다. 취소되거나 실패한 apply도 이미 적용되었을 수 있으며 분산 rollback은 제공하지 않습니다.
+준비 중 각 Peer는 최대 네 이웃에 동시에 연결합니다. 일시적인 연결 실패는 기존 명령 제한시간 안에서 재시도하며, 대기 간격은 250 ms부터 최대 2초까지 늘어납니다. 첫 시도에서 libp2p dial backoff가 발생하면 재시도 전에 해당 이웃의 backoff를 한 번 해제합니다. 이후 시도에서 발생한 backoff는 유지하며 다른 Peer나 전역 연결 설정은 바꾸지 않습니다. 취소 시 재시도 대기도 종료하고, 설정한 transport 연결 timeout을 계속 적용합니다. 이후 backoff가 발생해도 Peer의 timeout 진단에는 앞서 확인한 실제 연결 실패 원인을 보존합니다. 도달할 수 없는 Peer나 연결·자원 한도 문제는 재시도만으로 해결되지 않습니다.
+
+Agent는 잘못된 입력에 `400`, 대상 검사·전달·응답 검사 실패에 `502`를 반환합니다. Peer는 잘못된 필드에 `400`, 식별자·기능 허용·계획 충돌에 `409`, 취소에 `503`, timeout에 `504`를 반환합니다. 두 endpoint 모두 내부 인증(`401`)과 POST(`405`)를 요구합니다. Controller의 prepare 단계 오류에는 apply가 시작되지 않았음을 표시합니다. 취소되거나 실패한 apply도 이미 적용되었을 수 있으며 분산 rollback은 제공하지 않습니다.
 
 Controller의 `topology_generated`에는 모델·파라미터·실제 seed·생성기 버전·그래프 크기를 기록합니다. `topology_assignment`는 노드별 예정 이웃·선택적 좌표와 `evidence: "planned"`를 보존합니다. `topology_stage`는 prepare/apply 응답 수를 기록합니다. Peer의 `topology_applied`는 로컬에서 확인한 계획 ID·토픽·이웃을 한 번 기록하며 일반 telemetry의 전달·유실 규칙을 따릅니다. 전체 이웃 목록은 저장 로그에 보존하고 최근 이벤트 목록에서는 제외합니다. 활성 간선은 계속 런타임 메시 snapshot으로 관측합니다. 타입은 [`internal/model/topology_command.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/topology_command.go)에 있습니다.
 
