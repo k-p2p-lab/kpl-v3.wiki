@@ -15,9 +15,11 @@ The Dashboard stores reusable, validated YAML scenarios on the Controller. Libra
 5. Edit either the name or YAML and choose **Save changes** to update the selected record. Choose **Save as new** to keep the original and create another record.
 6. Choose the trash icon, then **Confirm delete**, to remove a record; **Cancel** keeps it. The refresh icon reloads the list from the Controller.
 
+To add a file from your device, use **Choose file** in the **Scenario editor** header. On mobile, open **+ New** or **Editor** first. Select a UTF-8 `.yaml` or `.yml` file up to 1 MiB. Its contents become a new unsaved draft, and **Saved scenario name** is filled from the filename without its last extension: `mesh.er.yaml` becomes `mesh.er`. Review the name and YAML, use **Validate**, then choose **Save scenario** to add it to the library. File selection alone does not save or run the scenario, and it leaves the YAML's top-level `name` unchanged.
+
 On desktop, the library and editor appear side by side. On mobile, switch between **Saved scenarios** and **Editor**; loading an item opens the editor without automatically opening the keyboard. The run controls remain visible below either view. Search by name or ID to filter the library while preserving the current editor contents and most-recent-first order. The summary shows how many items match; clear the search to restore the full list.
 
-**New** resets the editor to the built-in example and clears the selected record. Loading another item or starting a new one replaces unsaved editor changes without a recovery copy. The **Run** button always executes the YAML currently in the editor and can run it 1–100 times whether it has been saved or not.
+**New** resets the editor to the built-in example and clears the selected record. Loading another item, choosing a file, or starting a new one replaces unsaved editor changes without a recovery copy. The **Run** button always executes the YAML currently in the editor and can run it 1–100 times whether it has been saved or not.
 
 Names are trimmed, required, limited to 128 Unicode characters, and cannot contain control characters. YAML is required, limited to 1 MiB, and must pass normal scenario validation before it is stored. Names do not have to be unique; each record receives its own generated ID. The list is ordered by most recent update.
 
@@ -27,7 +29,7 @@ The library name and YAML's top-level `name` are independent: the former labels 
 
 Click **Validate** beside **YAML scenario** to check the current text with the same parser used for saving and running. The panel below the editor shows success with the scenario name and phase count, or the reason validation failed. YAML diagnostics include line numbers when available; configuration errors identify the relevant field or phase. Long errors can be scrolled and copied.
 
-Validation reuses the login session, requires no saved scenario name, and does not save or start anything. YAML must contain a single document and fit within 1 MiB. Editing the YAML, choosing **New**, or loading another scenario clears the previous result; late responses for older text are ignored. Request/network failures are distinguished from invalid YAML. A successful check does not test Agent capacity, Docker support, or runtime connectivity.
+Validation reuses the login session, requires no saved scenario name, and does not save or start anything. YAML must contain a single document and fit within 1 MiB. Editing the YAML, choosing **New** or a file, or loading another scenario clears the previous result; late responses for older text are ignored. Request/network failures are distinguished from invalid YAML. A successful check does not test Agent capacity, Docker support, or runtime connectivity.
 
 ## Estimated finish times
 
