@@ -24,7 +24,7 @@ File selection alone does not save or run scenarios. During an import, **Stop af
 
 On desktop, the library and editor appear side by side. On mobile, switch between **Saved scenarios** and **Editor**; loading an item opens the editor without automatically opening the keyboard. The run controls remain visible below either view. Search by name or ID to filter the library while preserving the current editor contents and most-recent-first order. The summary shows how many items match; clear the search to restore the full list.
 
-**New** resets the editor to the built-in example and clears the selected record. Loading another item, choosing one file, or starting a new one replaces unsaved editor changes without a recovery copy. Multiple-file review preserves the draft and disables **Run** until the review is closed. The **Run** button executes the YAML currently in the editor and can run it 1–100 times whether it has been saved or not.
+**New** resets the editor to the built-in example and clears the selected record. Loading another item, choosing one file, or starting a new one replaces unsaved editor changes without a recovery copy. Multiple-file review preserves the draft and hides the editor heading and run controls to give the file list more space. **Cancel** or **Done** restores them. The **Run** button executes the YAML currently in the editor and can run it 1–100 times whether it has been saved or not.
 
 Names are trimmed, required, limited to 128 Unicode characters, and cannot contain control characters. YAML is required, limited to 1 MiB, and must pass normal scenario validation before it is stored. Names do not have to be unique; each record receives its own generated ID. The list is ordered by most recent update.
 
