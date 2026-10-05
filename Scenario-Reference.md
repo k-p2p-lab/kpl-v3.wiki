@@ -4,15 +4,15 @@
 
 [Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This guide describes the version 2 YAML format, Peer profiles, protocol controls, network conditions, and background jobs. For saving reusable YAML in the Dashboard, see the [scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library).
+This guide describes the version 3 YAML format, Peer profiles, protocol controls, network conditions, and background jobs. For saving reusable YAML in the Dashboard, see the [scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library).
 
 ## Top-level fields
 
-Scenario format versions are independent of K-P2PLab release versions: `version: 2` is the recommended YAML format for the v3 executable. The parser also accepts `version: 1`; omitted or zero `version` resolves to `1`. Both use the same current validation and runner. Unknown YAML field names are rejected.
+Scenario format versions are independent of K-P2PLab release versions. Use `version: 3` for new scenarios; it adds `mesh-freeze`, model-based `topology` formation and their group/ID selectors. The parser still accepts versions `1` and `2` for existing scenarios; omitted or zero `version` resolves to `1`. Existing actions retain their behavior, while the two mesh control actions require version `3`. Unknown YAML field names are rejected.
 
 | Field | Required or default | Meaning |
 |---|---|---|
-| `version` | Recommended: `2` | Scenario schema version, not the application release. |
+| `version` | Recommended: `3` | Scenario schema version, not the application release. Versions `1` and `2` remain supported. |
 | `name` | Required, non-blank | Run name; independent of a saved library record's name. |
 | `seed` | `0` | Non-zero seed controls application sampling; zero selects a time-based seed. |
 | `onExit` | `cancel` | `cancel` or `drain` policy for background jobs at natural completion. |
@@ -96,11 +96,11 @@ The nested node configuration exposes scalar parameters and named callback/inter
 |---|---|
 | `libp2p` | `userAgent`, `natPortMap`, `relay`, `relayService`, `connectionLimit`, `connectionManager.lowWater`, `connectionManager.highWater`, `connectionManager.gracePeriod`, `dialTimeout` |
 | `kademlia` | `enabled`, `mode`, `protocolPrefix`, `protocolId`, `protocolExtension`, `bucketSize`, `concurrency`, `resiliency`, `lookupCheckConcurrency`, routing-table latency/refresh durations, `maxRecordAge`, provider/value/auto-refresh switches, optimistic-provide settings, bootstrap timeout/retry interval, and filter/diversity/datastore/validator/providerStore/bootstrapSource/requestHook policies |
-| `gossipsub` | `enabled`, `router`, `hopwave`, `topicMode`, `randomDegree`, `randomNetworkSize`, `subscribe`, `allowPublish`, `topics`, `floodPublish`, `peerExchange`, message/queue/validation limits, `signaturePolicy`, `seenMessagesTTL`, `subscriptionBufferSize`, `scoreInspectInterval`, and message-ID/topicOptions/filter/protocol/PeerGater/validator/RPC-inspector/discovery/author/publish policies |
+| `gossipsub` | `enabled`, `router`, `hopwave`, `meshFreeze`, `topicMode`, `randomDegree`, `randomNetworkSize`, `subscribe`, `allowPublish`, `topics`, `floodPublish`, `peerExchange`, message/queue/validation limits, `signaturePolicy`, `seenMessagesTTL`, `subscriptionBufferSize`, `scoreInspectInterval`, and message-ID/topicOptions/filter/protocol/PeerGater/validator/RPC-inspector/discovery/author/publish policies |
 | `gossipsub.params` | Every `GossipSubParams` field in the pinned library: mesh degrees, history, gossip factor/retransmission, heartbeat, fanout, prune/backoff, connectors, connection timeout, direct-connect and opportunistic-graft controls, IHAVE limits, IDONTWANT limits, and IWANT follow-up time |
 | `gossipsub.score` | Explicit `enabled` switch, global PeerScore weights including declarative P5 and decay settings, score thresholds, IP-colocation whitelist, and a complete `topics.<topic>` score block for mesh, first-delivery, failure, and invalid-message terms |
 
-GossipSub-only controls (`params`, `hopwave`, active score/inspection, `floodPublish`, `peerExchange`, `directPeers`, and `peerGater`) apply only to the `gossipsub` router. FloodSub and RandomSub reject active scoring but can retain an inactive tuning block.
+GossipSub-only controls (`params`, `hopwave`, `meshFreeze`, active score/inspection, `floodPublish`, `peerExchange`, `directPeers`, and `peerGater`) apply only to the `gossipsub` router. FloodSub and RandomSub reject active scoring but can retain an inactive tuning block.
 
 The base mesh defaults are `D=6`, `DLow=5`, `DHigh=12`, `DScore=4`, `DOut=2`, `DLazy=6`, history `5/3`, gossip factor `0.25`, and a `1s` heartbeat. When PubSub is enabled on `boot`, that preset uses `DScore=3`. `full`/`worker` and the role-focused GossipSub worker presets inherit the v2-derived `DLow=5`, `DScore=3`, `maxIHaveLength=5500`, and `1s` initial heartbeat. Most worker presets also use the v2 hard connection limit of `55`; `light` uses `32`. Kademlia defaults to bucket size `20` and protocol prefix `/k-p2p-lab/v3`. See [`internal/model/config.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/config.go) for resolved defaults and the [protocol reference source map](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#source-boundaries) for the split typed schema.
 
@@ -161,7 +161,7 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 
 #### Scheduled network changes
 
-The version 2 grammar accepts `network.schedule` in both profiles and inline `node` settings. Existing static settings remain the initial conditions. To change the delay from 10 ms to 100 ms ten minutes after the current experiment starts, and restore it at fifteen minutes:
+Both version 2 and version 3 accept `network.schedule` in profiles and inline `node` settings. Existing static settings remain the initial conditions. To change the delay from 10 ms to 100 ms ten minutes after the current experiment starts, and restore it at fifteen minutes:
 
 ```yaml
 network:
@@ -209,20 +209,111 @@ Timers end when their Peer stops, including cancellation and repeated-run cleanu
 
 ## Scenarios and jobs
 
-The recommended scenario format is version 2 YAML. It preserves the important v2 execution controls while adding explicit job tracking and readiness barriers. The old line-oriented `.kpl` DSL is not parsed directly; translate its commands into phases.
+The recommended scenario format is version 3 YAML. It retains version 2's execution controls, job tracking, and readiness barriers, and adds mesh freezing and graph formation. The old line-oriented `.kpl` DSL is not parsed directly; translate its commands into phases.
 
 | Action | Purpose |
 |---|---|
 | `join` | Creates nodes using available Agent capacity. |
 | `wait-ready` | Waits until a target percentage of a group/type is ready, optionally after named jobs or a `minCount` floor. |
 | `publish` | Selects ready nodes from a group to publish messages. `deliveryWindow` sets the per-message receipt deadline (default `10s`, positive, at most `1h`). |
+| `mesh-freeze` | Version 3 only. Freezes the GossipSub mesh on Peers selected by group, KPL node IDs, or libp2p Peer IDs, and waits for acknowledgments. |
+| `topology` | Version 3 only. Generates a graph over selected Peers, prepares its connections, then installs and freezes the specified topic mesh. |
 | `leave` | Selects and stops nodes from a group. |
 | `wait` / `sleep` | Waits for a fixed duration. `sleep` is a v2-compatible alias. |
 | `wait-jobs` | Waits for selected background job IDs, or all jobs when `jobs` is empty. |
 | `log` | Writes a scenario message to the Controller log. |
 | `stop-all` / `reset` | Cancels and drains every background job, then uses the run-generation fence to stop the experiment's current and older Peer generations. `reset` is an alias. |
 
-For `join`, `count` is the exact number of create operations. For `publish` and `leave`, it is a maximum capped by the number of eligible candidate nodes; publish candidates must have PubSub and publishing enabled and must have joined the requested topic. `repeat` repeats the entire phase. `parallel` selects sequential or concurrent replica execution, while `parallelism` optionally caps concurrent operations. `await` defaults to `true`; setting it to `false` starts a tracked background job named by `job`, allowing later phases to run while churn or publishing continues. A `wait-jobs` phase can join selected jobs by name.
+For `join`, `count` is the exact number of create operations. For `publish` and `leave`, it is a maximum capped by the number of eligible candidate nodes; publish candidates must have PubSub and publishing enabled and must have joined the requested topic. `repeat` repeats the entire phase. On these three actions, `parallel` selects sequential or concurrent replica execution, while `parallelism` optionally caps concurrent operations. `await` defaults to `true`; setting it to `false` starts a tracked background job named by `job`, allowing later phases to run while churn or publishing continues. A `wait-jobs` phase can join selected jobs by name.
+
+### Mesh freeze
+
+Enable `gossipsub.meshFreeze: true` when creating each target Peer, then issue `mesh-freeze` after readiness and a suitable settling period. Readiness alone does not establish mesh convergence. The [protocol reference](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#mesh-freeze) defines pinned membership and the behavior of disconnects, topic changes, and continuing message traffic.
+
+```yaml
+version: 3
+name: fixed-mesh
+profiles:
+  fixed:
+    type: full
+    gossipsub:
+      meshFreeze: true
+phases:
+  - action: join
+    group: workers
+    profile: fixed
+    count: 8
+    parallel: true
+  - action: wait-ready
+    group: workers
+  - action: wait
+    duration: 15s
+  - action: mesh-freeze
+    group: workers
+    timeout: 30s
+  - action: stop-all
+```
+
+At least one selector is required:
+
+| Selector | Meaning |
+|---|---|
+| `group` | All nonterminal Peers in that scenario group, restricted to the current run and generation. |
+| `nodeIds` | List of exact KPL node `id` values returned by `/api/v1/nodes`. These IDs are generated for an execution and are distinct from libp2p IDs. |
+| `peerIds` | List of exact libp2p `peerId` values returned by `/api/v1/nodes`. Each must be a valid, complete libp2p Peer ID. |
+| `type`, `role` | Optional additional filters; role is `boot` or `worker`. They do not replace the required group/ID selector. |
+
+IDs within one list are alternatives; different fields intersect. An explicit ID must resolve inside that intersection in the current run and generation. Unknown IDs, mismatched group/type/role filters, duplicate or blank IDs, and an empty selection are errors. Stopped and failed nodes are excluded from group selection. Every selected Peer must be ready, use enabled GossipSub with `meshFreeze: true`, and belong to an online Agent; a failed precheck prevents dispatch to the whole selection. Join future Peers separately and freeze them with a later command; an earlier group command does not apply to future members.
+
+The phase waits for every selected Peer to acknowledge. `timeout` bounds dispatch and acknowledgments for the whole selection and defaults to `30s`; it must be positive. Each Agent-to-Peer request and Peer handler still has a ten-second limit, so a longer phase timeout does not extend an individual request's deadline. `repeat` is allowed because freezing is idempotent. `await: false`, `parallel: true`, `parallelism`, `count`, `interval`, `lifetime`, `topic`, and `onError` are unsupported for this action. Targets are dispatched with bounded concurrency. Once dispatch begins, errors or timeouts can leave some Peers frozen; successful acknowledgments do not imply simultaneous application across Peers. There is no unfreeze action.
+
+[`examples/scenario-v3-mesh-freeze.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-mesh-freeze.yaml) includes publication after freezing. Runtime HTTP payloads are in the [internal API reference](https://github.com/k-p2p-lab/kpl-v3/wiki/API#mesh-freeze-command).
+
+### Topology formation
+
+A domain is the selected set of existing Peers. Use the same intersecting `group`, `nodeIds`, `peerIds`, `type` and `role` selectors as [mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#mesh-freeze). Each target must be ready in the current run/generation, have a connection address, enable GossipSub with `meshFreeze: true`, and subscribe to or relay the explicit `topic`. `count` is optional; when positive it requires exactly that many selected Peers and does not create or sample Peers. Use a preceding `join` and `wait-ready` to create the population.
+
+For group selection without explicit IDs, scenario validation requires a preceding matching `join` since the last `stop-all`/`reset`. Every such join must resolve to `gossipsub.meshFreeze: true` after preset, profile and inline overrides; omitted or `false` settings fail validation with the topology phase, group and offending join name. The check respects `type`/`role` filters and includes background joins. It conservatively checks all matching joins in that reset interval, even after `leave` or a configured lifetime, because validation does not predict which Peers survive. ID selections (including IDs combined with a group) resolve at runtime, where every selected Peer is checked before commands are sent. `topology` does not enable the capability automatically.
+
+For 500 selected Peers and an Erdős–Rényi graph:
+
+```yaml
+- action: topology
+  group: domain-a
+  count: 500
+  topic: kpl/graph
+  timeout: 5m
+  topology:
+    model: er
+    p: 0.05
+    seed: 1001
+```
+
+The complete [500-Peer example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-topology.yaml) includes creation, readiness, publication and cleanup. It needs Swarm capacity for the workers and bootstrap Peer. A separate `mesh-freeze` phase is unnecessary: `topology` installs the graph and freezes it. A previously frozen different mesh cannot be replaced; use new Peer processes for another graph.
+
+The `topology` block uses these lowercase model keys and requires every parameter shown. Parameters belonging to another model are rejected.
+
+| Model | Parameters | Graph definition |
+|---|---|---|
+| `er` | `p` in `[0,1]` | G(n,p): each unordered pair is independently connected with probability p. |
+| `ws` | even `k`, `2 ≤ k < n`; `p` in `[0,1]` | Ring with k neighbors per node, followed by Watts–Strogatz rewiring with probability p. Edge count stays n·k/2. |
+| `ba` | integer `m`, `1 ≤ m < n` | Barabási–Albert preferential attachment; initial star of m+1 nodes, then m distinct older neighbors per new node, weighted by degree. |
+| `rgg` | finite `radius ≥ 0` | Uniform positions in the unit square; connect pairs at Euclidean distance ≤ radius. |
+| `waxman` | `alpha`, `beta` in `(0,1]` | Uniform unit-square positions; connect with probability β·exp(−d/(α·L)), where L is the largest pair distance. |
+| `grid` | positive `rows`, `columns`; product equals n | Open rectangular grid, horizontal and vertical neighbors, row-major assignment. |
+| `triangular` | positive `rows`, `columns`; product equals n | Open triangular lattice, alternating rows shifted by half a unit; interior nodes have six neighbors. |
+
+These are simple undirected graphs: no self edges or duplicates. Connectivity is a model outcome; isolated components are retained without adding repair edges. Grid and triangular lattices have open boundaries. The geometric coordinates define graph edges and are saved with the plan; they do not configure netem latency or replace the Dashboard layout. The stochastic conventions follow the official NetworkX definitions for [ER](https://networkx.org/documentation/stable/reference/generated/networkx.generators.random_graphs.erdos_renyi_graph.html), [WS](https://networkx.org/documentation/stable/reference/generated/networkx.generators.random_graphs.watts_strogatz_graph.html), [BA](https://networkx.org/documentation/stable/reference/generated/networkx.generators.random_graphs.barabasi_albert_graph.html), [RGG](https://networkx.org/documentation/stable/reference/generated/networkx.generators.geometric.random_geometric_graph.html) and [Waxman](https://networkx.org/documentation/stable/reference/generated/networkx.generators.geometric.waxman_graph.html). KPL implements its own generator; matching another library's seed does not promise matching edges.
+
+Targets are ordered by KPL node ID. `topology.seed` overrides the run seed, including explicit zero. The same ordered population, graph parameters and seed reproduce the same graph. Generation is limited to 10,000 Peers and 1,000,000 undirected edges, checks cancellation, and fails before dispatch if a limit is exceeded. Each control request is also limited to 1 MiB.
+
+`timeout` defaults to `2m` and bounds generation, preparation and application together. At most 16 Peer commands run concurrently; each command has a 30-second limit and each Peer makes at most four concurrent connection attempts. Every target must acknowledge preparation before application begins. Each Peer then verifies and installs its exact neighbors and freezes its topic meshes in one router operation. The designated topic is replaced; other existing topic meshes retain their membership and also freeze. Existing degree, score and backoff selection do not substitute another graph. Direct peers, blacklisted/filtered neighbors and non-mesh protocols are rejected.
+
+`repeat` must resolve to `1`; background jobs, `parallel`, `parallelism`, pacing, lifetimes and `onError` are unsupported. A preparation failure installs no generated meshes, although preparation can establish transport links and ordinary GossipSub remains active. Application is atomic per Peer; network failures can leave a subset frozen, and a lost response may hide a successful application. Successful phases require every exact-plan acknowledgment. Applied plans allow identical retries, with no rollback or unfreeze.
+
+The graph fixes the GossipSub **mesh**. Transport/DHT connections, direct/flood publication and lazy gossip follow their existing rules and can use paths outside it. Set connection budgets high enough for the chosen graph and other enabled protocols. The example disables worker DHT/topic discovery to reduce extra connections; it retains bootstrap and normal lazy recovery.
+
+Saved `topology_generated`, per-node `topology_assignment` and `topology_stage` events preserve generator version, seed, intended adjacency and acknowledgment counts. Peer `topology_applied` events record local installation. Planned edges are not evidence of live links; the [live topology](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology) continues to report active mesh members. Full adjacency records are excluded from the recent-event feed. See the [runtime API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#topology-command).
 
 ### Phase fields and defaults
 
@@ -240,6 +331,8 @@ For `join`, `count` is the exact number of create operations. For `publish` and 
 | `deliveryWindow`, `onError` | `publish`; `onError` also on `leave` | Window defaults to `10s`. `onError: fail` is the default; `continue` records individual operation failures and continues churn. A publish with no eligible candidate is a no-op under `continue`. |
 | `group`, `type`, `readyRatio`, `minCount`, `jobs`, `timeout` | `wait-ready` | Empty group/type matches all current-generation nodes. Ratio defaults to `1` and must be finite and in `(0, 1]`; timeout defaults to `1m` and covers both job waiting and readiness. `minCount` is a cohort-size floor. |
 | `jobs`, `timeout` | `wait-jobs` | Empty jobs means all tracked jobs; timeout defaults to `5m`. |
+| `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `mesh-freeze` | Version 3 selectors intersect; timeout defaults to `30s` for the whole acknowledged phase. See [mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#mesh-freeze). |
+| `topology`, `topic`, `count`, `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `topology` | Version 3 graph formation over selected Peers. Explicit topic required; optional count verifies population; timeout defaults to `2m`. See [topology formation](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#topology-formation). |
 | `duration`; `message` | `wait` / `sleep`; `log` | Positive wait duration; Controller log message. |
 
 Background-job behavior at the natural end of the phase list is controlled by top-level `onExit`. Its default, `cancel`, cancels remaining jobs and then waits for them to stop. `onExit: drain` instead waits for them to complete naturally. A naturally successful single run applies this job policy but leaves Peer containers running unless the scenario contains an explicit `stop-all`. A Dashboard/API batch submitted with `repetitions > 1` automatically fences and cleans up Peers after every iteration, including the last, so they cannot overlap the next run. This is separate from a YAML phase's `repeat` field.

@@ -306,9 +306,11 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | Controller → Agent | `DELETE` | `/api/v1/nodes` | 기존 run을 fence 처리하고 남은 Peer와 대기 telemetry를 모두 정리한 뒤 `204` 반환. Controller 종료 시 사용 |
 | Controller → Agent | `DELETE` | `/api/v1/nodes/{nodeId}` | Peer 하나의 종료 요청 |
 | Controller → Agent | `POST` | `/api/v1/nodes/{nodeId}/publish` | publish 요청 중계 |
+| Controller → Agent | `POST` | `/api/v1/nodes/{nodeId}/mesh-freeze` | ready Peer에서 허용한 GossipSub 메시 동결을 적용하고 응답 반환 |
 | Peer → Agent | `POST` | `/api/v1/nodes/{nodeId}/status` | 해당 Peer의 최신 상태 보고 |
 | Peer → Agent | `POST` | `/api/v1/telemetry` | telemetry batch 제출 |
 | Agent → Peer | `GET` / `POST` | `/health` / `/publish` | Peer HTTP API로 readiness 확인 또는 publish |
+| Agent → Peer | `POST` | `/mesh-freeze` | 해당 node·Run·generation에 메시 동결 적용 |
 
 `CreateNodeRequest.experimentStartedAt`은 현재 실행의 `startedAt`을 복사한 RFC3339 시각이며 Peer 프로세스 설정에도 저장합니다. `config.network.schedule`에 변경 목록이 있고 `reference: experiment-start`이면 필수이며, 누락 시 Peer를 생성하기 전에 거부합니다. Controller가 자동으로 채우는 내부 요청 필드로 시나리오 YAML에는 넣지 않습니다. 정적 network 설정과 Peer 기준 예약에는 필요하지 않습니다.
 
@@ -334,7 +336,7 @@ Spool 복구는 파일 위치/Run 인덱스와 최대 5,000개 / 직렬화 기�
 
 Agent 정상 종료 또는 `DELETE /api/v1/nodes`의 telemetry drain은 마지막 Peer 이벤트를 포함해 대기 큐와 이미 전송 중인 batch 모두 Controller의 수신 확인을 받을 때까지 기다립니다. 실패한 batch는 순서를 유지해 재시도하며, 제한 시간 내 수신 확인을 완료하지 못하면 drain 실패를 보고합니다.
 
-JSON 본문에는 값 하나만 있어야 합니다. 본문 한도 내의 후행 공백은 허용하며, 두 번째 JSON 값·후행 쓰레기 데이터·디코더 본문 한도 초과는 `400`을 반환합니다. Controller/Agent의 일반 JSON handler는 10 MiB, Peer `/publish`는 1 MiB 한도를 사용합니다. 시나리오 요청 envelope에는 위에서 설명한 별도 한도가 적용됩니다. Peer 내부에서 생성된 이벤트가 JSON으로 인코딩되지 않거나 단일 batch 한도를 넘으면 로그와 `telemetry_drop`에 유실 수를 남기고, 소스 sequence의 빈 번호를 유지한 채 후속 이벤트를 전송합니다. 네트워크 실패 시에는 대기 중인 batch를 보존해 재시도합니다.
+JSON 본문에는 값 하나만 있어야 합니다. 본문 한도 내의 후행 공백은 허용하며, 두 번째 JSON 값·후행 쓰레기 데이터·디코더 본문 한도 초과는 `400`을 반환합니다. Controller/Agent의 일반 JSON handler는 10 MiB, Peer `/publish`는 1 MiB, `/mesh-freeze`는 4 KiB 한도를 사용합니다. 시나리오 요청 envelope에는 위에서 설명한 별도 한도가 적용됩니다. Peer 내부에서 생성된 이벤트가 JSON으로 인코딩되지 않거나 단일 batch 한도를 넘으면 로그와 `telemetry_drop`에 유실 수를 남기고, 소스 sequence의 빈 번호를 유지한 채 후속 이벤트를 전송합니다. 네트워크 실패 시에는 대기 중인 batch를 보존해 재시도합니다.
 
 Peer `/publish`의 10초 발행 제한시간에는 다른 로컬 발행 뒤에서 기다리는 시간도 포함됩니다. 요청 취소나 제한시간 만료 시 현재 발행의 종료를 기다리지 않고 대기에서 빠져나오며, gate/readiness 대기 중에는 `504`를 반환합니다. 대기 중 취소된 요청은 발행하거나 성공 `publish` 이벤트를 남기지 않습니다. 발행 시각은 기존처럼 gate와 readiness 대기 이후에 기록합니다.
 
@@ -347,7 +349,54 @@ Agent는 Controller가 cleanup에 사용하는 다음 endpoint도 제공합니�
 
 내부 endpoint는 운영자 API와 별개로 변경될 수 있습니다. 요청과 snapshot의 필드 정의는 [`internal/model/model.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/model.go), 대역폭 타입은 [`internal/model/bandwidth.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/bandwidth.go), handler는 [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go)와 [`internal/agent/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/api.go)에 있습니다.
 
-Scoring과 inspection이 활성화되면 Peer 상태에 `scoreSample: {observedAt, intervalSeconds, components}`를 포함합니다. 각 항목은 해당 관측 Peer가 평가한 유효한 상대 Peer 표본의 `{count, mean, min, max}`입니다. 키는 `p1`, `p2`, `p3`, `p3b`, `p4`, `p5`, `p6`, `p7`, `topicCap`, `total`입니다. Agent는 snapshot을 복사해 보존하고 오래된 구성 항목 보고를 거부합니다. 전체 node/network/snapshot REST에는 제공하지만 Dashboard SSE에서는 구성 항목 요약을 제외합니다. `peer_score` 이벤트는 같은 `scoreSample`을 소스 식별자·sequence와 함께 `events.jsonl`에 저장하며 최근 네트워크 이벤트 목록을 채우지 않습니다. 기존 상대 Peer별 `peerScores` 총점도 유지합니다. 이 값은 요약 통계이며 개별 상대 Peer·topic 쌍의 전체 행렬을 저장하지는 않습니다.
+<a id="score-components"></a>
+
+Scoring과 inspection이 활성화되면 Peer 상태에 `scoreSample: {observedAt, sequence, intervalSeconds, components}`를 포함합니다. 각 항목은 해당 관측 Peer가 평가한 유효한 상대 Peer 표본의 `{count, mean, min, max}`입니다. 키는 `p1`, `p2`, `p3`, `p3b`, `p4`, `p5`, `p6`, `p7`, `topicCap`, `total`입니다. Agent는 snapshot을 복사해 보존하고 오래된 구성 항목 보고를 거부합니다. 전체 node/network/snapshot REST에는 제공하지만 Dashboard SSE에서는 구성 항목 요약을 제외합니다. `peer_score` 이벤트는 같은 `scoreSample`을 소스 식별자·이벤트 sequence와 함께 `events.jsonl`에 저장하며 최근 네트워크 이벤트 목록을 채우지 않습니다. 기존 상대 Peer별 `peerScores` 총점도 유지합니다. 이 값은 요약 통계이며 개별 상대 Peer·topic 쌍의 전체 행렬을 저장하지는 않습니다.
+
+선택적 표본 `sequence`는 Peer 프로세스 안에서 증가하는 양수 inspection 순번이며 바깥 이벤트의 sequence와 독립적입니다. Agent는 이 값으로 Controller 시계 offset이 뒤로 보정된 뒤에도 더 최신인 관측과 빈 snapshot을 받아들입니다. `observedAt`은 보정한 snapshot 시각을 유지합니다. 순번이 없거나 0인 기존 표본은 순번 있는 표본이 도착할 때까지 `observedAt`으로 정렬하며, 순번 있는 표본을 덮어쓰지 못합니다. 새 Peer 프로세스는 Agent가 관리하는 상태 수명도 새로 시작합니다.
+
+### Mesh freeze command
+
+시나리오 v3의 [`mesh-freeze` action](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#mesh-freeze)은 내부 Bearer 인증으로 대상 Agent의 `POST /api/v1/nodes/{nodeId}/mesh-freeze`를 호출합니다. Agent는 내부 token과 `X-KPL-Node-ID: {nodeId}` 헤더를 붙여 같은 JSON을 Peer의 `POST /mesh-freeze`로 전달합니다. 요청과 성공 `200` 응답은 다음과 같습니다.
+
+```json
+{"runId":"run-id","generation":1}
+```
+
+```json
+{"nodeId":"node-id","peerId":"actual-libp2p-peer-id","frozen":true}
+```
+
+Agent는 전송 전에 readiness, GossipSub 활성화, `meshFreeze` 허용 설정, 정확한 Run·generation과 run fence를 검사합니다. 응답의 node/Peer ID를 확인하고 같은 프로세스·실행 범위가 유지되는지 다시 확인한 뒤 적용 응답을 수락합니다. Peer도 node ID·Run·generation 일치를 요구합니다. 지연된 요청이나 재사용된 컨테이너 주소로 다른 Peer를 동결하지 않도록 하는 검사입니다. 성공은 로컬 PubSub 이벤트 루프가 단방향·멱등 동결을 적용했다는 뜻이며 여러 Peer의 동시 적용을 보장하지 않습니다. 계속되는 토폴로지·메시지 동작은 [프로토콜 정의](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#mesh-freeze)를 참고하십시오.
+
+시나리오 timeout은 전체 선택 대상의 전송과 적용 응답을 함께 제한합니다. 각 Agent→Peer 요청과 Peer handler의 제한은 계속 10초이며 시나리오 timeout을 늘려도 개별 제한은 늘어나지 않습니다. 취소는 제어 요청을 따라 전달되어 이벤트 루프의 대기를 해제합니다.
+
+Agent는 잘못된 입력이나 누락된 `runId`에 `400`, 대상 검사·전달·적용 응답 확인 실패에 `502`를 반환합니다. Peer는 잘못되거나 알 수 없는 JSON 필드에 `400`, 식별자 또는 설정 불일치에 `409`, 종료나 취소에 `503`, 10초 적용 제한시간 만료에 `504`를 반환합니다. 두 endpoint는 내부 인증 누락·불일치에 `401`을 반환하고 `POST`를 요구하며 다른 method에는 `405`를 반환합니다. 적용 후 응답이 유실되면 요청이 실패했어도 Peer는 동결된 상태일 수 있습니다. 재시도는 멱등이며 rollback이나 동결 해제는 없습니다.
+
+Node metadata의 문자열 값 `meshFreezeEnabled`는 설정된 허용 여부, `meshFrozen`은 적용 확인 상태를 나타냅니다. `meshFrozen`이 true가 되면 이후 상태 보고가 이를 되돌리지 못합니다. Peer는 처음 동결을 확인할 때 `fields.frozen: true`, `scope: "peer"`, `membership: "pinned"`를 포함한 `mesh_freeze` 이벤트를 내보내며 반복 성공 시 이벤트를 중복 생성하지 않습니다. 일반 telemetry의 전달·유실 경계를 따릅니다. 요청·응답 타입은 [`internal/model/mesh_freeze.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/mesh_freeze.go)에 있습니다.
+
+### Topology command
+
+시나리오 v3의 [`topology`](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#topology-formation)는 Agent의 `POST /api/v1/nodes/{nodeId}/topology`를 호출하고 Agent가 Peer의 `POST /topology`로 전달합니다. 내부 Bearer 인증, `X-KPL-Node-ID`, 정확한 Run·generation, readiness와 run fence 검사는 mesh-freeze와 같습니다. 두 endpoint는 JSON 값 하나만 허용하고 알 수 없는 필드를 거부하며 요청과 응답을 1 MiB로 제한합니다.
+
+```json
+{
+  "runId": "run-id",
+  "generation": 0,
+  "topologyId": "controller-generated-sha256",
+  "stage": "prepare",
+  "topic": "kpl/graph",
+  "neighbors": [{"peerId": "actual-libp2p-peer-id", "addresses": ["/ip4/10.0.0.2/tcp/20000"]}]
+}
+```
+
+`prepare`는 전체 입력을 검사하고 필요한 연결과 PubSub 구독을 확인한 뒤 준비된 계획 하나를 보관하며 메시를 설치하지 않습니다. 모든 대상이 준비되면 같은 계획 ID·토픽·이웃 목록의 `apply`가 정확한 토픽 메시를 설치하고 모든 로컬 토픽 메시를 동결합니다. `topologyId`는 전체 그래프와 Peer 실행 세대를 식별하며 도메인 전체가 공유합니다. 자기 자신·중복 이웃과 잘못되거나 다른 Peer를 가리키는 `/p2p` 주소 suffix는 거부합니다. 한 Peer의 이웃은 최대 9,999개, 이웃별 주소는 1–32개, 주소 길이는 최대 2,048 byte입니다.
+
+성공 `200` 응답은 `{nodeId, peerId, topologyId, stage, topic, frozen, neighbors}`이며 `neighbors`는 정확한 Peer ID 목록을 정렬한 값입니다. Apply 응답은 `frozen: true`여야 합니다. Agent와 Controller는 식별자·이웃 목록을 검사한 뒤 같은 Peer 실행 세대인지 다시 확인합니다. 각 명령은 30초, 전체 phase는 시나리오 timeout으로 제한합니다. 응답 유실 뒤에는 이미 적용한 동일 계획을 재시도할 수 있으며 물리 링크가 사라졌어도 멤버십 일치 시 성공합니다. 다른 적용 계획은 충돌입니다. Prepare 성공은 원격 상태를 예약하지 않으므로 apply에서 현재 조건을 다시 검사합니다.
+
+Agent는 잘못된 입력에 `400`, 대상 검사·전달·응답 검사 실패에 `502`를 반환합니다. Peer는 잘못된 필드에 `400`, 식별자·기능 허용·계획 충돌에 `409`, 취소에 `503`, timeout에 `504`를 반환합니다. 두 endpoint 모두 내부 인증(`401`)과 POST(`405`)를 요구합니다. 취소되거나 실패한 apply도 이미 적용되었을 수 있으며 분산 rollback은 제공하지 않습니다.
+
+Controller의 `topology_generated`에는 모델·파라미터·실제 seed·생성기 버전·그래프 크기를 기록합니다. `topology_assignment`는 노드별 예정 이웃·선택적 좌표와 `evidence: "planned"`를 보존합니다. `topology_stage`는 prepare/apply 응답 수를 기록합니다. Peer의 `topology_applied`는 로컬에서 확인한 계획 ID·토픽·이웃을 한 번 기록하며 일반 telemetry의 전달·유실 규칙을 따릅니다. 전체 이웃 목록은 저장 로그에 보존하고 최근 이벤트 목록에서는 제외합니다. 활성 간선은 계속 런타임 메시 snapshot으로 관측합니다. 타입은 [`internal/model/topology_command.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/topology_command.go)에 있습니다.
 
 ## 상세 Peer 로그
 

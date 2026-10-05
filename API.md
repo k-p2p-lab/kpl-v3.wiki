@@ -306,9 +306,11 @@ These REST/JSON endpoints serve component communication. Registration, heartbeat
 | Controller → Agent | `DELETE` | `/api/v1/nodes` | Fence all retained runs, remove remaining Peers and drain queued telemetry before returning `204`; used during Controller shutdown |
 | Controller → Agent | `DELETE` | `/api/v1/nodes/{nodeId}` | Request one Peer's shutdown |
 | Controller → Agent | `POST` | `/api/v1/nodes/{nodeId}/publish` | Proxy a publish request |
+| Controller → Agent | `POST` | `/api/v1/nodes/{nodeId}/mesh-freeze` | Freeze this ready Peer's opted-in GossipSub mesh and return its acknowledgment |
 | Peer → Agent | `POST` | `/api/v1/nodes/{nodeId}/status` | Report this Peer's latest status |
 | Peer → Agent | `POST` | `/api/v1/telemetry` | Submit a telemetry batch |
 | Agent → Peer | `GET` / `POST` | `/health` / `/publish` | Check readiness or publish through the Peer HTTP API |
+| Agent → Peer | `POST` | `/mesh-freeze` | Apply a mesh freeze scoped to this node, run, and generation |
 
 `CreateNodeRequest.experimentStartedAt` is an RFC3339 timestamp copied from the current execution's `startedAt` and persisted in the Peer process configuration. It is required when `config.network.schedule` has nonempty changes with `reference: experiment-start`; omission is rejected before creating the Peer. The Controller fills it automatically. It is an internal request field, not a scenario YAML field. Static network settings and peer-relative schedules do not require it.
 
@@ -334,7 +336,7 @@ New spool writes coalesce into 4 MiB-target `.jsonl` segments and append checksu
 
 During orderly Agent shutdown or `DELETE /api/v1/nodes`, telemetry drain waits for Controller acknowledgement of both queued events and any batch already in flight, including final Peer events. A failed batch retains its order for retry; drain reports failure if acknowledgement cannot complete within its time limit.
 
-JSON bodies must contain one value. Trailing whitespace is allowed within the body limit; a second JSON value, trailing garbage, or a body over the decoder limit returns `400`. Generic Controller/Agent JSON handlers use a 10 MiB limit; Peer `/publish` uses 1 MiB. Scenario request envelopes have the separate limits described above. A locally generated Peer event that cannot be JSON-encoded or fit in a batch is logged and counted in `telemetry_drop`, preserving its source sequence gap while later events continue. Network failures retain the pending batch for retry.
+JSON bodies must contain one value. Trailing whitespace is allowed within the body limit; a second JSON value, trailing garbage, or a body over the decoder limit returns `400`. Generic Controller/Agent JSON handlers use a 10 MiB limit; Peer `/publish` uses 1 MiB and `/mesh-freeze` uses 4 KiB. Scenario request envelopes have the separate limits described above. A locally generated Peer event that cannot be JSON-encoded or fit in a batch is logged and counted in `telemetry_drop`, preserving its source sequence gap while later events continue. Network failures retain the pending batch for retry.
 
 Peer `/publish` has a 10-second publication timeout, including waiting behind another local publication. Request cancellation or deadline expiry releases queued requests without waiting for the current publisher and returns `504` while waiting for the gate/readiness. Queued canceled requests do not publish or emit a successful `publish` event; publication timestamps still start after the gate and readiness wait.
 
@@ -347,7 +349,54 @@ The Agent additionally exposes this Controller-driven cleanup endpoint:
 
 Internal endpoints may change independently of the operator API. Request and snapshot field definitions are in [`internal/model/model.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/model.go), with bandwidth types in [`internal/model/bandwidth.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/bandwidth.go); handlers are in [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go) and [`internal/agent/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/api.go).
 
-With scoring and inspection enabled, Peer status includes `scoreSample: {observedAt, intervalSeconds, components}`. Every component has `{count, mean, min, max}` over that observer's valid scored-peer snapshots. Keys are `p1`, `p2`, `p3`, `p3b`, `p4`, `p5`, `p6`, `p7`, `topicCap`, and `total`. Agent reports clone these snapshots and reject older component observations. Full node/network/snapshot REST responses retain them; Dashboard SSE omits component summaries. `peer_score` events carry the same `scoreSample` in `events.jsonl`, including source identity and sequence, but do not fill the recent network-event feed. Existing per-target `peerScores` totals remain available. These are summaries, not a saved matrix of individual scored-peer/topic pairs.
+<a id="score-components"></a>
+
+With scoring and inspection enabled, Peer status includes `scoreSample: {observedAt, sequence, intervalSeconds, components}`. Every component has `{count, mean, min, max}` over that observer's valid scored-peer snapshots. Keys are `p1`, `p2`, `p3`, `p3b`, `p4`, `p5`, `p6`, `p7`, `topicCap`, and `total`. Agent reports clone these snapshots and reject older component observations. Full node/network/snapshot REST responses retain them; Dashboard SSE omits component summaries. `peer_score` events carry the same `scoreSample` in `events.jsonl`, including source identity and event sequence, but do not fill the recent network-event feed. Existing per-target `peerScores` totals remain available. These are summaries, not a saved matrix of individual scored-peer/topic pairs.
+
+The optional sample `sequence` is a positive inspection counter within one Peer process, independent of the enclosing event's sequence. Agent uses it to accept newer observations, including empty snapshots, after a backwards Controller clock-offset correction. `observedAt` retains the corrected snapshot time. Legacy samples with absent/zero sequence are ordered by `observedAt` until a sequenced sample arrives; they cannot replace a sequenced sample. A new Peer process starts a new Agent-managed status lifetime.
+
+### Mesh freeze command
+
+The scenario v3 [`mesh-freeze` action](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#mesh-freeze) sends `POST /api/v1/nodes/{nodeId}/mesh-freeze` to each target's Agent using internal Bearer authentication. The Agent forwards the same JSON to the Peer's `POST /mesh-freeze` with its internal token and `X-KPL-Node-ID: {nodeId}`. Request and successful `200` response:
+
+```json
+{"runId":"run-id","generation":1}
+```
+
+```json
+{"nodeId":"node-id","peerId":"actual-libp2p-peer-id","frozen":true}
+```
+
+The Agent verifies readiness, enabled GossipSub, the `meshFreeze` capability, exact run/generation, and run fences before forwarding. It validates the returned node/Peer identity and rechecks the same process and scope before accepting the acknowledgment. The Peer also requires matching node identity, run, and generation. These checks prevent a delayed request or reused container address from freezing a different Peer. Success means the local PubSub event loop applied the one-way, idempotent freeze; it does not establish simultaneous application across Peers. [Protocol behavior](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#mesh-freeze) defines which topology and message operations continue.
+
+The scenario timeout covers dispatch and acknowledgments for the whole selection. Each Agent-to-Peer request and Peer handler retains a ten-second limit; increasing the scenario timeout does not extend those individual limits. Cancellation propagates through the control requests and releases event-loop waits.
+
+The Agent returns `400` for malformed input or a missing `runId`, and `502` when target validation, forwarding, or acknowledgment validation fails. The Peer rejects malformed/unknown JSON fields with `400`, identity or configuration mismatches with `409`, shutdown or cancellation with `503`, and its ten-second application deadline with `504`. Both endpoints return `401` for missing/invalid internal authentication, require `POST`, and return `405` for other methods. A failed request can leave a Peer frozen if application preceded a lost response; retries are idempotent, with no rollback or unfreeze.
+
+Node metadata exposes string values `meshFreezeEnabled` for the configured capability and `meshFrozen` for confirmed application. Once true, later status reports cannot reset `meshFrozen`. On its first confirmed freeze the Peer emits a `mesh_freeze` event with `fields.frozen: true`, `scope: "peer"`, and `membership: "pinned"`; repeated successful commands do not duplicate that event. This follows normal telemetry delivery and loss boundaries. Payload types are in [`internal/model/mesh_freeze.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/mesh_freeze.go).
+
+### Topology command
+
+Scenario v3 [`topology`](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#topology-formation) sends `POST /api/v1/nodes/{nodeId}/topology` to the Agent, which forwards to Peer `POST /topology`. Internal Bearer authentication, `X-KPL-Node-ID`, exact run/generation, readiness and run fences follow the mesh-freeze checks. Both endpoints require one JSON value, reject unknown fields, and limit requests and acknowledgments to 1 MiB.
+
+```json
+{
+  "runId": "run-id",
+  "generation": 0,
+  "topologyId": "controller-generated-sha256",
+  "stage": "prepare",
+  "topic": "kpl/graph",
+  "neighbors": [{"peerId": "actual-libp2p-peer-id", "addresses": ["/ip4/10.0.0.2/tcp/20000"]}]
+}
+```
+
+`prepare` validates all input, establishes required connections and waits for matching PubSub subscriptions. It stores one prepared plan without installing its mesh. After all targets prepare, `apply` with the same plan ID, topic and neighbor set installs the exact topic mesh and freezes all local topic meshes. The `topologyId` identifies the complete graph and Peer incarnation; it is shared across the domain. Self/duplicate neighbors and invalid or mismatched `/p2p` address suffixes are rejected. A Peer permits at most 9,999 neighbors, each with 1–32 addresses of at most 2,048 bytes.
+
+A successful `200` response has `{nodeId, peerId, topologyId, stage, topic, frozen, neighbors}`; `neighbors` is the exact sorted Peer ID list. An apply acknowledgment requires `frozen: true`. Both Agent and Controller validate identity and the neighbor set, then recheck the selected incarnation. Each command is limited to 30 seconds, and the scenario timeout bounds the whole phase. An already applied identical plan can be retried after a lost response, including when a physical link has since disappeared. Different applied plans conflict. A successful prepare reserves no remote state, so apply rechecks current eligibility.
+
+Agent returns `400` for malformed input and `502` for failed validation, forwarding or acknowledgments. Peer returns `400` for malformed fields, `409` for identity, capability or plan conflicts, `503` for cancellation and `504` for timeout. Both require internal authentication (`401`) and POST (`405` otherwise). A canceled or failed apply may already have taken effect; no distributed rollback is provided.
+
+Controller `topology_generated` records model, parameters, effective seed, generator version and graph size. `topology_assignment` records intended neighbors and optional coordinates per node with `evidence: "planned"`. `topology_stage` records prepare/apply acknowledgment counts. Peer `topology_applied` records the locally confirmed plan ID, topic and neighbors once, subject to normal telemetry delivery/drop reporting. Full adjacency stays in saved logs and is omitted from the recent-event feed. Active edges continue to come from runtime mesh snapshots. Types are in [`internal/model/topology_command.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/topology_command.go).
 
 ## Detailed Peer logs
 

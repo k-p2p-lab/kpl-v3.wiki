@@ -184,7 +184,9 @@ Student-t는 전체 그룹 GossipSub의 차수 확률에 직접 가중 최대우
 
 선택적 [HopWave](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#hopwave) wire 보고값은 Peer 로그에 별도로 보존합니다. 순환 카운터와 서명하지 않는 마지막 송신 표식은 복원 hop 수나 아래 추정을 대신하지 않으며, 해당 필드가 있어도 과거 분석 정의를 바꾸지 않습니다.
 
-현재 방법은 `originMethod: "message-id-preferred-graft-ihave-iwant-estimate-v1"`입니다. `linkEstimate`는 관측 발신자에서 수신자로 향하는 마지막 간선, `source`는 발행자부터 복원한 경로의 분류이며 `evidence`에 근거가 남습니다. Upstream trace 메타정보에 따른 추정이며 직접 관측한 발신 큐 원인이 아닙니다.
+현재 방법은 `originMethod: "message-id-preferred-graft-ihave-iwant-estimate-v2"`입니다. `linkEstimate`는 관측 발신자에서 수신자로 향하는 마지막 간선, `source`는 발행자부터 복원한 경로의 분류이며 `evidence`에 근거가 남습니다. Upstream trace 메타정보에 따른 추정이며 직접 관측한 발신 큐 원인이 아닙니다.
+
+관측한 `topology_applied`는 해당 Peer·토픽의 이전 mesh/control 근거를 초기화합니다. 명시적 그래프 설치는 GRAFT/PRUNE 교환 없이 멤버십을 바꾸기 때문입니다. 예정된 `topology_assignment`는 관측 링크를 만들거나 초기화할 수 없습니다. 초기화 시각 이하의 control은 이후 분류의 근거로 사용하지 않으며, 새 IHAVE/IWANT 관측은 새 pull 근거가 될 수 있습니다. 설정한 간선만으로 eager 송신을 확정하지 않습니다. 분석 형식 버전 7에 이 규칙을 포함하며, 대체 분석 실행 중에는 기존 완료 분석을 계속 제공합니다.
 
 - 최초 수신 때 활성 GRAFT는 eager 후보입니다. PRUNE은 그 mesh 근거를 해제하고, 연결 해제·구독 해제·측정 종료는 관련된 이전 근거를 무효화합니다.
 - 같은 방향의 발신자·수신자 쌍과 토픽에서 IHAVE보다 엄격히 나중인 IWANT는 lazy 후보입니다. 탐색 구간은 발행 시점, 해당 초기화 시점, 수신 5초 전 중 가장 나중부터 수신 직전까지입니다. 5초는 분석 규칙이며 프로토콜 timeout이 아닙니다.

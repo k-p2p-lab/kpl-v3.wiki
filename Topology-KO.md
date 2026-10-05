@@ -37,10 +37,12 @@ Agent 영역의 각도는 같으며 설정한 capacity만큼 빈 Peer 위치를 
 transport 연결, DHT가 아는 Peer, 로컬에서 알려진 PubSub topic Peer(`TopicPeers` / PubSub `ListPeers`), GRAFT mesh는 서로 다른 관계입니다. Topic Peer 항목만으로 원격 application subscription을 입증할 수는 없으며 publish-only나 relay 참가자도 가능합니다. 현재 그래프는 ADD_PEER 이벤트로 관계를 재구성하지 않고 각 레이어에 해당하는 Peer 상태 필드에서 관계를 가져옵니다.
 
 - **Kademlia**는 `dht.RoutingTable().ListPeers()`에서 얻습니다. 라우팅 테이블 포함만으로 현재 transport 연결이나 패킷 전송을 입증하지는 않습니다.
-- **GossipSub**는 Peer 내부의 동기 router callback으로 추적합니다. 수락된 `Graft`는 추가하고 `Prune`, topic `Leave`, `RemovePeer`는 제거합니다. telemetry 큐 유실, Controller 이벤트 도착 순서, 최근 300개 표시 한도와 독립적입니다. `floodsub`, `randomsub`, PubSub 비활성에는 GossipSub mesh가 없습니다. GRAFT mesh 밖의 direct/fanout 전달 경로는 포함하지 않습니다.
+- **GossipSub**는 평상시 Peer 내부의 동기 router callback으로 추적합니다. 수락된 `Graft`는 추가하고 `Prune`, topic `Leave`, `RemovePeer`는 제거합니다. [Mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#mesh-freeze) 이후에는 PubSub 이벤트 루프에서 고정 구성원 중 활성 부분만 상태에 보고합니다. 로컬 topic에 참여하고 상대 PubSub stream이 메시 라우팅을 지원하며 상대가 그 topic을 광고하는 구성원입니다. 연결이 끊긴 구성원 ID는 내부에 고정되어 남지만 표시 선은 사라집니다. 같은 구성원이 다시 연결되면 새 GRAFT 없이 선이 다시 나타날 수 있으며 가상의 GRAFT/PRUNE 이벤트는 만들지 않습니다. 두 관측 방식 모두 telemetry 전달 순서와 최근 300개 표시 한도에서 독립적입니다. `floodsub`, `randomsub`, PubSub 비활성에는 GossipSub mesh가 없습니다. GRAFT mesh 밖의 direct/fanout 전달 경로는 포함하지 않습니다.
 - **Transport**는 현재 host 연결 목록입니다. ADD_PEER 이벤트나 기존 연결만으로 Kademlia·GossipSub 선을 만들지 않습니다.
 
 선은 한쪽 또는 양쪽 endpoint의 보고를 무방향으로 표시한 것입니다. `reportedBy`가 실제 보고자를 나타내며, Kademlia 테이블과 갱신 중 mesh는 비대칭일 수 있습니다. 한쪽에서 PRUNE가 관측돼도 상대의 다음 보고가 오기까지 반대쪽 관계가 잠시 남을 수 있습니다. DHT·transport·mesh를 클러스터 전체의 단일 원자적 시점에 읽는 것은 아닙니다.
+
+시나리오 v3는 선택한 Peer 도메인에 [모델 기반 메시를 생성](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#topology-formation)하고 동결할 수 있습니다. 생성한 이웃 목록은 실험 로그에 저장하는 예정 그래프입니다. 이 화면은 계속 런타임의 활성 메시 멤버십을 표시하므로 연결 실패나 Peer 이탈 시 계획과 다를 수 있습니다. RGG·Waxman·Grid·삼각 격자의 좌표는 Agent 구역 기반 화면 배치나 링크 지연을 설정하지 않습니다.
 
 ## Bootstrap과 topic discovery
 
@@ -48,7 +50,7 @@ Bootstrap transport 연결과 GossipSub topic discovery는 서로 다른 절차�
 
 PubSub가 시작되면 Peer는 설정한 정확한 topic마다 Controller의 `/api/v1/discovery` registry를 즉시 조회하고 이후 3초 polling loop로 다시 조회합니다. Registry는 동일 run·topic에서 ready 상태이고 PubSub가 활성화되어 있으며 Agent가 online인 모든 Peer를 반환합니다. Peer가 rendezvous hash로 순서를 정하고 publish-only·relay 후보보다 실제 subscriber를 우선합니다. 현재 PubSub `ListPeers(topic)` 수를 `DHigh`에서 빼고, 전체 hard connection cap의 여유 범위 안에서 부족한 연결을 채웁니다. Dial이 실패하면 다음 순위 후보를 시도하고 실패한 Peer ID에는 15초 retry backoff를 적용합니다. Registry 요청과 각 dial round의 제한 시간은 5초이므로 느린 round는 다음 polling을 늦출 수 있습니다. 이 방식은 churn 중 후보 연결을 보강하며 의도적으로 all-to-all graph를 만들지는 않습니다. 수신 연결이나 다른 프로토콜 연결로 topic별 discovery 목표보다 많은 연결이 생길 수는 있습니다.
 
-Registry는 주소와 설정된 topic 참여 정보만 제공하며 전달 결과를 조회하거나 선택하지 않습니다. 발견한 연결은 libp2p 연결이 완료된 뒤 회색 transport 레이어에 나타납니다. GossipSub가 어떤 topic Peer를 mesh에 넣을지 계속 결정하며, 수락된 GRAFT만 주황 mesh 선으로 표시합니다. DHT routing-table entry는 별도의 청록 선입니다. 따라서 `DHigh`는 discovery 목표이며 화면에 정확히 그 수의 transport 또는 mesh 이웃이 표시된다는 보장은 아닙니다.
+Registry는 주소와 설정된 topic 참여 정보만 제공하며 전달 결과를 조회하거나 선택하지 않습니다. 발견한 연결은 libp2p 연결이 완료된 뒤 회색 transport 레이어에 나타납니다. GossipSub는 해당 Peer의 메시를 동결하기 전까지 수락된 GRAFT로 mesh에 들어갈 topic Peer를 결정합니다. 동결된 구성원은 위의 설명처럼 재연결 시 활성 선을 복원할 수 있지만 새 transport 후보는 동결된 mesh에 들어가지 못합니다. DHT routing-table entry는 별도의 청록 선입니다. 따라서 `DHigh`는 discovery 목표이며 화면에 정확히 그 수의 transport 또는 mesh 이웃이 표시된다는 보장은 아닙니다.
 
 ## 갱신과 노드 수명
 

@@ -17,6 +17,7 @@ All fields in this section are under `gossipsub`. Omitted optional library setti
 | `enabled` | Enable PubSub. Defaults to true; the `boot` preset disables it unless overridden. |
 | `router` | `gossipsub` (default), `floodsub`, or `randomsub`. |
 | `hopwave` | Optional [HopWave forwarding](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#hopwave), disabled by default. Only `true` enables it; requires the GossipSub router. |
+| `meshFreeze` | Opt in to the runtime [mesh freeze command](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#mesh-freeze). Defaults to false; requires enabled GossipSub. Setting true permits freezing later and leaves normal mesh formation active until the command. |
 | `topics` | Joined topic names; default `[kpl/default]`. Topic-specific configuration uses these exact strings. |
 | `topicMode` | `subscribe` (default), `relay`, or `publish`. Relay forwards without an application subscription; publish joins without subscribing. |
 | `subscribe` | Compatibility switch. `false` selects publish mode when `topicMode` is absent. |
@@ -35,7 +36,19 @@ All fields in this section are under `gossipsub`. Omitted optional library setti
 | `messageId` | `default` uses author and sequence number; `sha256` hashes message data; `topic-sha256` hashes a length-prefixed topic followed by data. Content-identical raw messages can therefore collapse into the same PubSub message. |
 | `scoreInspectInterval` | Score snapshot period, default `1s` only when scoring is explicitly enabled. `0s` disables inspection. Setting this field alone does not enable scoring. |
 
-GossipSub mesh parameters, HopWave, active scoring, flood publishing, peer exchange, direct peers, and PeerGater apply to the GossipSub router. FloodSub can use custom protocol IDs without mesh features; RandomSub does not support a custom protocol list. Shared filters, validation, message IDs, publication, and discovery policies apply through the common PubSub API.
+GossipSub mesh parameters, HopWave, mesh freeze, active scoring, flood publishing, peer exchange, direct peers, and PeerGater apply to the GossipSub router. FloodSub can use custom protocol IDs without mesh features; RandomSub does not support a custom protocol list. Shared filters, validation, message IDs, publication, and discovery policies apply through the common PubSub API.
+
+## Mesh freeze
+
+Set `gossipsub.meshFreeze: true` in a profile or join phase's `node` block to allow that Peer to freeze its GossipSub mesh later. The default is disabled. Let the mesh form, then use the scenario v3 [`mesh-freeze` action](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#mesh-freeze). This option alone does not freeze startup with an empty mesh. Each command freezes all current topic meshes on each selected Peer; there is no topic selector or unfreeze command. Repeated calls succeed without changing the pinned membership.
+
+The Peer adapter uses the vendored `WithMeshFreeze()` option and calls `PubSub.FreezeMesh(ctx)`. Success acknowledges application on the PubSub event loop. After that point, heartbeat degree repair, score pruning, and opportunistic grafting cannot change mesh membership. Incoming GRAFT/PRUNE, remote unsubscription, and peer removal cannot add or remove pinned members. Pending and retried GRAFT/PRUNE controls are discarded. Pre-existing controls already dequeued for transmission or in flight can still arrive after the acknowledgment, which does not establish a network-wide instantaneous barrier.
+
+The pinned mesh retains a bounded set of topic/Peer IDs for the lifetime of that PubSub instance. A disconnected member is not replaced; transport cleanup and the original positive/negative score-retention rules still apply. Reconnection restores an active mesh link only if the negotiated protocol supports mesh routing. Losing a local subscription or relay stops participation in that topic; rejoining an original topic can use its pinned members and clears publication-only fanout as usual. A newly joined topic receives no mesh members but can still exchange IHAVE/IWANT and heartbeat gossip. Starting new Peer processes creates a new unfrozen mesh.
+
+Physical connections and remote subscriptions can still disappear. Pinned membership therefore does not guarantee usable links or message delivery. Caches, validation, scoring, lazy gossip, fanout, direct peers, flood publishing, and optional HopWave forwarding continue under their own rules. Messages already being validated can still finish caching and forwarding after local unsubscription, following normal PubSub behavior. Enable the option and send the command to every participant whose mesh must remain fixed. A multi-Peer command is applied separately on each Peer, so it cannot create one simultaneous network-wide snapshot; a timeout or failure can leave a subset frozen. Updated Controller, Agent, and Peer images are required.
+
+The scenario [`topology` action](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#topology-formation) also uses `meshFreeze: true` to install an explicit graph before freezing. Its vendored `ValidateMeshPlan` and `SetMeshAndFreeze` APIs validate all requested neighbors; the latter replaces one participating topic and freezes all local topic meshes atomically on the router event loop. Identical frozen memberships are idempotent, while different frozen memberships conflict. Existing scoring arithmetic and connection accounting remain active; no synthetic GRAFT/PRUNE exchange is recorded.
 
 ## HopWave
 
@@ -64,6 +77,8 @@ New publications seed the counter at zero. Each outgoing transmission advances t
 
 Normal publication forwarding reports `eager-push`; IWANT responses report `lazy-pull`. Outgoing copies leave subscribers, cached arrivals and queued pushes unchanged, and repeated pull replies do not accumulate the counter. Missing, negative or overflowing counters remain unknown and use full publication forwarding.
 
+With HopWave enabled, the library removes these mutable fields from the input to default and per-topic message ID callbacks. This keeps IDs stable across forwarding, duplicate detection and IWANT lookup. The declarative `default`, `sha256` and `topic-sha256` policies already use stable fields. Disabled HopWave preserves callback inputs; custom callbacks used with mixed settings must also use stable fields.
+
 The wire `hopCount` is a **cyclic wave counter**, so it cannot replace absolute path length in research metrics. Propagation type describes the reported last transmission, not the complete publisher-to-receiver path. Both fields are unsigned mutable reports; the payload, topic, author and sequence remain signed. KPL retains them separately in [detailed Peer logs](https://github.com/k-p2p-lab/kpl-v3/wiki/API#detailed-peer-logs), and existing reconstructed-path and eager/lazy estimates retain their definitions. Historical logs without the fields remain uninstrumented.
 
 Protocol IDs remain GossipSub's, matching the reference fork. Unpatched signed-message verifiers do not support these wire fields. Use compatible builds and the same HopWave settings along the path; custom protocol IDs can isolate instrumented experiments through the existing protocol configuration. Updated Controller, Agent and Peer images are required. [Patch provenance and upgrade notes](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md) identify the exact source and adaptation.
@@ -73,6 +88,8 @@ Protocol IDs remain GossipSub's, matching the reference fork. Unpatched signed-m
 These fields live under `gossipsub.params`. Defaults below are KPL's base defaults before a node preset or profile override.
 
 Initial heartbeat and direct-peer connection timers stop when the Peer context is canceled. Periodic direct-peer reconnects use the bounded connector queue; if it is full, remaining peers are retried on a later eligible heartbeat.
+
+The router retains its address book until cancellation even if its event subscription fails or closes, and releases it on shutdown. A closed event stream does not trigger a polling loop.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -220,6 +237,8 @@ Scoring remains opt-in (`gossipsub.score.enabled: true`). A positive `scoreInspe
 Topic terms are summed across scored topics. Zero weights produce measured zeros; missing/disabled inspection produces gaps. Retained disconnected-peer scores are included, matching the router inspector. P3 may stay active after pruning, and P3b cannot be recovered reliably from a capped total. The pinned libp2p-pubsub copy has an [score inspection extension](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md) exposing the actual activation flag, sticky counter and snapshot time. Router scoring/decay/routing arithmetic is unchanged, and out-of-order callbacks cannot overwrite newer measurements.
 
 Each inspection emits one `peer_score` event per observing Peer with component count/mean/min/max across valid scored peers. No per-pair/topic matrix is serialized; this bounds event size rather than multiplying it by every observer/target/topic combination. Events follow existing telemetry buffering/drop reporting and local-first result storage. The node status also carries the latest `scoreSample`; the Controller records pair-count-weighted group statistics in `observations.jsonl` on its existing five-second observation cycle. Samples older than `max(30s, 2 × inspection interval + 5s)` are excluded. Group names identify the **observer**, not the scored target.
+
+Score samples carry an inspection sequence within each Peer process, so a backwards clock-offset correction cannot make the Agent reject a newer sample or an empty snapshot. `observedAt` retains the corrected observation time for freshness and analysis; it is not forced forward to establish ordering. See the [score API fields](https://github.com/k-p2p-lab/kpl-v3/wiki/API#score-components).
 
 **Saved Results → Metrics → GossipSub → Peer Scores** adds a separate graph for each component, P3b, cap adjustment and the matching measured total. Existing overall score graphs remain. Group lines use measured pair counts, not equal weight per observer. Repetition graphs use equal run weight and the existing sample-SD shading. Graphs can be exported through the existing image controls; run ZIPs retain events and observations. These fields cannot be reconstructed for old recordings that contain only totals. Updated Controller, Agent and Peer builds are required.
 

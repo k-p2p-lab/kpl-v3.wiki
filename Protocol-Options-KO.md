@@ -17,6 +17,7 @@ Duration에는 `250ms`, `1s`, `5m` 같은 Go 문자열을 사용합니다. 포�
 | `enabled` | PubSub 활성화. 기본 true이며 `boot` preset은 명시적으로 재설정하지 않으면 비활성입니다. |
 | `router` | `gossipsub`(기본), `floodsub`, `randomsub`. |
 | `hopwave` | 선택적 [HopWave 전달](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#hopwave). 기본 비활성이며 `true`로만 켭니다. GossipSub router에서만 지원합니다. |
+| `meshFreeze` | 실행 중 [메시 프리즈 명령](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#mesh-freeze)을 허용합니다. 기본 false이며 GossipSub가 활성화되어야 합니다. true는 이후 동결을 허용하는 설정으로, 명령 전까지 정상 메시 형성을 유지합니다. |
 | `topics` | 참여 topic 이름. 기본 `[kpl/default]`이며 topic별 설정은 정확히 같은 문자열을 사용합니다. |
 | `topicMode` | `subscribe`(기본), `relay`, `publish`. Relay는 애플리케이션 구독 없이 전달하며 publish는 참여하되 구독하지 않습니다. |
 | `subscribe` | 호환 설정. `topicMode`가 없을 때 false는 publish 모드를 선택합니다. |
@@ -35,7 +36,19 @@ Duration에는 `250ms`, `1s`, `5m` 같은 Go 문자열을 사용합니다. 포�
 | `messageId` | `default`는 author·sequence, `sha256`은 메시지 데이터 hash, `topic-sha256`은 길이를 앞에 붙인 topic과 데이터의 hash를 사용합니다. 내용이 같은 raw 발행은 같은 PubSub 메시지로 합쳐질 수 있습니다. |
 | `scoreInspectInterval` | 점수 snapshot 주기. 스코어링을 명시적으로 켰을 때만 기본 `1s`; `0s`는 관측을 끕니다. 이 필드만으로 스코어링을 켜지 않습니다. |
 
-GossipSub mesh parameter, HopWave, 활성 scoring, flood 발행, peer exchange, direct peer와 PeerGater는 GossipSub router에 적용됩니다. FloodSub는 mesh feature 없는 사용자 지정 protocol ID를 사용할 수 있으며 RandomSub는 사용자 지정 protocol 목록을 지원하지 않습니다. 공통 filter, validator, message ID, publication과 discovery 정책은 공통 PubSub API를 사용합니다.
+GossipSub mesh parameter, HopWave, mesh freeze, 활성 scoring, flood 발행, peer exchange, direct peer와 PeerGater는 GossipSub router에 적용됩니다. FloodSub는 mesh feature 없는 사용자 지정 protocol ID를 사용할 수 있으며 RandomSub는 사용자 지정 protocol 목록을 지원하지 않습니다. 공통 filter, validator, message ID, publication과 discovery 정책은 공통 PubSub API를 사용합니다.
+
+## Mesh freeze
+
+Profile 또는 join phase의 `node` 블록에 `gossipsub.meshFreeze: true`를 설정하면 해당 Peer의 GossipSub 메시를 나중에 동결할 수 있습니다. 기본값은 비활성입니다. 메시를 형성한 뒤 시나리오 v3의 [`mesh-freeze` action](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#mesh-freeze)을 사용하십시오. 옵션만으로 시작 시점의 빈 메시를 동결하지 않습니다. 명령은 선택한 각 Peer의 현재 모든 topic 메시를 동결하며 topic 선택이나 해제 명령은 없습니다. 반복 호출은 고정된 구성원을 바꾸지 않고 성공합니다.
+
+Peer adapter는 vendored `WithMeshFreeze()` 옵션과 `PubSub.FreezeMesh(ctx)`를 사용합니다. 성공 응답은 PubSub 이벤트 루프에서 적용을 마쳤다는 뜻입니다. 그 이후 heartbeat의 degree 복구, score 기반 prune, opportunistic graft는 메시 구성원을 바꿀 수 없습니다. 수신 GRAFT/PRUNE, 상대 구독 해제와 Peer 제거도 고정 구성원을 추가하거나 제거하지 못합니다. 대기 중이거나 재시도할 GRAFT/PRUNE 제어 메시지는 제거합니다. 이미 송신을 위해 큐에서 꺼냈거나 전송 중인 기존 제어 메시지는 응답 뒤에 도착할 수 있으므로 네트워크 전체에 같은 순간의 차단 경계를 보장하지 않습니다.
+
+고정 메시에는 해당 PubSub 인스턴스가 끝날 때까지 한정된 topic/Peer ID 집합이 남습니다. 연결이 끊긴 구성원을 대체하지 않으며 transport 정리와 원래의 양수·음수 점수 보존 규칙을 유지합니다. 재접속 시 협상된 프로토콜이 메시 라우팅을 지원할 때만 활성 메시 연결을 복원합니다. 로컬 구독이나 relay를 잃으면 그 topic의 참여를 중단합니다. 원래 topic에 다시 참여하면 고정 구성원을 사용하며 기존 규칙대로 발행 전용 fanout을 정리합니다. 새로 참여한 topic에는 메시 구성원을 추가하지 않지만 IHAVE/IWANT와 heartbeat gossip은 교환할 수 있습니다. Peer 프로세스를 새로 시작하면 동결되지 않은 새 메시를 만듭니다.
+
+실제 연결과 상대 구독은 계속 사라질 수 있으므로 고정 구성원만으로 사용 가능한 링크나 메시지 전달을 보장하지 않습니다. Cache, validation, scoring, lazy gossip, fanout, direct peer, flood 발행과 선택적 HopWave 전달은 각자의 규칙대로 계속됩니다. 이미 검증 중인 메시지는 로컬 구독 해제 뒤에도 원래 PubSub 동작대로 캐시 저장과 전달을 마칠 수 있습니다. 메시를 고정할 모든 참가자에서 옵션을 켜고 명령을 보내십시오. 여러 Peer에 대한 명령은 각 Peer에 개별 적용되므로 네트워크 전체의 한 시점 snapshot을 만들지 않으며, 시간 초과나 실패 시 일부만 동결된 상태일 수 있습니다. Controller·Agent·Peer 이미지를 함께 갱신해야 합니다.
+
+시나리오 [`topology` action](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#topology-formation)도 `meshFreeze: true`를 사용하여 명시적 그래프를 설치한 뒤 동결합니다. Vendored `ValidateMeshPlan`과 `SetMeshAndFreeze` API는 요청한 모든 이웃을 검사하며, 후자는 참여 중인 토픽 하나를 교체하고 Router 이벤트 루프에서 모든 로컬 토픽 메시를 원자적으로 동결합니다. 같은 동결 멤버십은 멱등이며 다른 멤버십은 충돌합니다. 기존 점수 산식과 연결 accounting은 유지하고 GRAFT/PRUNE 교환을 합성해 기록하지 않습니다.
 
 ## HopWave
 
@@ -64,6 +77,8 @@ Peer adapter는 서드파티 Go API의 `WithHopwavePublish(true)`로 기능을 �
 
 일반 발행 전달은 `eager-push`, IWANT 응답은 `lazy-pull`을 보고합니다. 송신용 복사본을 사용하므로 구독자·캐시의 수신 값·대기 중인 push는 유지되며 반복 pull 응답도 카운터를 누적하지 않습니다. 누락·음수·overflow 카운터는 unknown을 유지하고 전체 발행 전달을 사용합니다.
 
+HopWave가 활성화되면 라이브러리는 기본·topic별 메시지 ID callback 입력에서 이 가변 필드를 제외합니다. 전달·중복 제거·IWANT 조회에서 같은 ID를 유지하기 위한 처리입니다. 선언형 `default`, `sha256`, `topic-sha256` 정책은 이미 변하지 않는 필드를 사용합니다. HopWave 비활성 시 callback 입력은 기존과 같으므로 설정을 혼합할 때는 사용자 지정 callback도 변하지 않는 필드를 사용해야 합니다.
+
 Wire의 `hopCount`는 **순환하는 wave 카운터**이므로 연구 지표의 절대 경로 길이를 대신할 수 없습니다. 전파 타입은 보고된 마지막 송신 방식이며 발행자부터 수신자까지의 전체 경로 분류가 아닙니다. 두 필드는 서명하지 않는 가변 보고값이며 payload·topic·author·sequence는 계속 서명합니다. KPL은 [상세 Peer 로그](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#상세-peer-로그)에 별도로 보존하며 기존 복원 경로와 eager/lazy 추정의 정의를 유지합니다. 해당 필드가 없는 과거 로그에는 관측값을 만들지 않습니다.
 
 참조 fork처럼 GossipSub protocol ID를 유지합니다. 패치가 없는 서명 검증기는 이 wire 필드를 지원하지 않습니다. 경로 전체에 호환되는 빌드와 같은 HopWave 설정을 사용하십시오. 기존 protocol 설정의 사용자 지정 ID로 관측 실험을 격리할 수 있습니다. Controller·Agent·Peer 이미지를 모두 갱신해야 합니다. [패치 출처와 업그레이드 안내](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)에서 정확한 참조 소스와 이식 범위를 확인할 수 있습니다.
@@ -73,6 +88,8 @@ Wire의 `hopCount`는 **순환하는 wave 카운터**이므로 연구 지표의 
 `gossipsub.params` 아래에 설정합니다. 아래 기본값은 노드 preset 또는 profile을 적용하기 전의 KPL 기본값입니다.
 
 초기 heartbeat와 direct peer 연결 타이머는 Peer context가 취소되면 종료됩니다. 주기적인 direct peer 재연결은 크기가 제한된 connector 큐를 사용하며, 큐가 가득 차면 남은 Peer는 이후 재연결 주기에 다시 시도합니다.
+
+Router는 주소록 이벤트 구독이 실패하거나 닫혀도 취소 시점까지 주소록을 유지하고 종료 시 해제합니다. 닫힌 이벤트 스트림을 반복 조회하지 않습니다.
 
 | 필드 | 기본값 | 의미 |
 |---|---|---|
@@ -220,6 +237,8 @@ Scoring은 계속 명시적으로 활성화해야 합니다(`gossipsub.score.ena
 Topic 항목은 점수를 매기는 topic 전체를 합산합니다. 가중치가 0이면 측정된 0이며, 측정 누락·inspection 비활성은 빈 구간입니다. Router inspector와 동일하게 연결 해제 후 보존 중인 상대 Peer 점수도 포함합니다. P3는 prune 후에도 활성 상태일 수 있으며, P3b는 상한이 적용된 총점에서 정확히 역산할 수 없습니다. 고정한 libp2p-pubsub 소스에 [점수 관측 확장](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)을 적용하여 실제 활성 flag·누적 counter·snapshot 시각을 제공합니다. Router의 점수·감쇠·라우팅 산식은 유지하며, 늦게 실행된 callback이 최신 측정을 되돌리지 못하도록 했습니다.
 
 Inspection마다 관측 Peer당 `peer_score` 이벤트 하나에 유효한 상대 Peer들의 항목별 count/mean/min/max를 기록합니다. 개별 상대 Peer·topic 행렬은 직렬화하지 않아 관측자·상대·topic 조합 수만큼 이벤트 크기가 늘어나지 않도록 합니다. 기존 telemetry 버퍼·유실 보고와 로컬 우선 결과 저장을 따릅니다. Node 상태에는 최신 `scoreSample`도 보고하며, Controller는 기존 5초 관측 주기에 측정 쌍 수로 가중한 그룹 통계를 `observations.jsonl`에 기록합니다. `max(30초, inspection 간격 × 2 + 5초)`보다 오래된 표본은 제외합니다. 그룹은 평가받는 상대가 아닌 **관측자** 기준입니다.
+
+점수 표본은 각 Peer 프로세스 내 inspection 순번을 포함하므로 시계 offset이 뒤로 보정되어도 Agent가 더 최신인 표본이나 빈 snapshot을 거부하지 않습니다. `observedAt`은 신선도 판단과 분석에 사용할 실제 보정 시각을 유지하며, 순서를 맞추려고 앞으로 당기지 않습니다. [점수 API 필드](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#score-components)를 참고하십시오.
 
 **Saved Results → Metrics → GossipSub → Peer Scores**에 구성 항목별 그래프와 P3b·상한 조정·같은 표본의 총점 그래프를 추가합니다. 기존 전체 총점 그래프도 유지합니다. 그룹 선은 관측자마다 동일 비중이 아니라 실제 측정 쌍 수로 가중합니다. 반복 실험 그래프는 Run별 동일 비중과 기존 표본 표준편차 음영을 사용합니다. 기존 이미지 저장 기능으로 그래프를 내보낼 수 있으며 Run ZIP에는 이벤트와 관측값이 보존됩니다. 총점만 저장한 과거 기록에서 이 항목들을 복원할 수는 없습니다. Controller·Agent·Peer를 함께 업데이트해야 합니다.
 

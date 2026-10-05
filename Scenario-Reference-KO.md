@@ -4,15 +4,15 @@
 
 [문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index-KO) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-이 문서는 버전 2 YAML 형식, 피어 프로파일, 프로토콜 설정, 네트워크 조건과 백그라운드 잡을 설명합니다. 대시보드에서 재사용할 YAML을 저장하는 방법은 [시나리오 라이브러리](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO)를 참고하십시오.
+이 문서는 버전 3 YAML 형식, 피어 프로파일, 프로토콜 설정, 네트워크 조건과 백그라운드 잡을 설명합니다. 대시보드에서 재사용할 YAML을 저장하는 방법은 [시나리오 라이브러리](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO)를 참고하십시오.
 
 ## 최상위 필드
 
-시나리오 형식 버전은 K-P2PLab release 버전과 독립적입니다. v3 실행 파일에는 `version: 2` YAML을 권장합니다. Parser는 `version: 1`도 허용하며 `version`을 생략하거나 `0`으로 설정하면 `1`로 처리합니다. 두 버전 모두 현재의 동일한 검증과 runner를 사용합니다. 알 수 없는 YAML 필드 이름은 거부합니다.
+시나리오 형식 버전은 K-P2PLab release 버전과 독립적입니다. 새 시나리오에는 `version: 3`을 사용하십시오. 이 버전은 `mesh-freeze`, 모델 기반 `topology` 형성과 그룹/ID 선택자를 추가합니다. 기존 시나리오의 버전 `1`과 `2`도 계속 허용하며 `version`을 생략하거나 `0`으로 설정하면 `1`로 처리합니다. 기존 action의 동작은 유지하고 두 메시 제어 action에는 버전 `3`이 필요합니다. 알 수 없는 YAML 필드 이름은 거부합니다.
 
 | 필드 | 필수 여부 또는 기본값 | 의미 |
 |---|---|---|
-| `version` | 권장: `2` | 애플리케이션 release가 아닌 scenario schema 버전입니다. |
+| `version` | 권장: `3` | 애플리케이션 release가 아닌 scenario schema 버전입니다. 버전 `1`과 `2`도 계속 지원합니다. |
 | `name` | 필수, 공백만으로 구성 불가 | Run 이름이며 저장 라이브러리 항목 이름과 독립적입니다. |
 | `seed` | `0` | 0이 아닌 seed는 애플리케이션 sampling을 제어하고 0은 시각 기반 seed를 선택합니다. |
 | `onExit` | `cancel` | 자연 완료 시 background job에 적용하는 `cancel` 또는 `drain` 정책입니다. |
@@ -96,11 +96,11 @@ phases:
 |---|---|
 | `libp2p` | `userAgent`, `natPortMap`, `relay`, `relayService`, `connectionLimit`, `connectionManager.lowWater`, `connectionManager.highWater`, `connectionManager.gracePeriod`, `dialTimeout` |
 | `kademlia` | `enabled`, `mode`, `protocolPrefix`, `protocolId`, `protocolExtension`, `bucketSize`, `concurrency`, `resiliency`, `lookupCheckConcurrency`, routing-table latency/refresh duration, `maxRecordAge`, provider/value/auto-refresh switch, optimistic-provide 설정, bootstrap timeout/retry interval, filter·diversity·datastore·validator·providerStore·bootstrapSource·requestHook 정책 |
-| `gossipsub` | `enabled`, `router`, `hopwave`, `topicMode`, `randomDegree`, `randomNetworkSize`, `subscribe`, `allowPublish`, `topics`, `floodPublish`, `peerExchange`, message/queue/validation limit, `signaturePolicy`, `seenMessagesTTL`, `subscriptionBufferSize`, `scoreInspectInterval`, message ID·topicOptions·filter·protocol·PeerGater·validator·RPC inspector·discovery·author·publish 정책 |
+| `gossipsub` | `enabled`, `router`, `hopwave`, `meshFreeze`, `topicMode`, `randomDegree`, `randomNetworkSize`, `subscribe`, `allowPublish`, `topics`, `floodPublish`, `peerExchange`, message/queue/validation limit, `signaturePolicy`, `seenMessagesTTL`, `subscriptionBufferSize`, `scoreInspectInterval`, message ID·topicOptions·filter·protocol·PeerGater·validator·RPC inspector·discovery·author·publish 정책 |
 | `gossipsub.params` | 고정된 라이브러리의 모든 `GossipSubParams` 필드: mesh degree, history, gossip factor/retransmission, heartbeat, fanout, prune/backoff, connector, connection timeout, direct-connect 및 opportunistic-graft 제어값, IHAVE 제한, IDONTWANT 제한, IWANT follow-up time |
 | `gossipsub.score` | 명시적 `enabled` switch, 선언형 P5를 포함한 전체 PeerScore weight와 decay 설정, score threshold, IP-colocation whitelist, mesh·최초 전달·실패·잘못된 메시지 항목을 모두 포함한 `topics.<topic>` score block |
 
-GossipSub 전용 설정(`params`, `hopwave`, 활성 score/inspection, `floodPublish`, `peerExchange`, `directPeers`, `peerGater`)은 `gossipsub` router에서만 적용됩니다. FloodSub와 RandomSub에서는 활성 scoring을 거부하지만 비활성 tuning 블록은 보존할 수 있습니다.
+GossipSub 전용 설정(`params`, `hopwave`, `meshFreeze`, 활성 score/inspection, `floodPublish`, `peerExchange`, `directPeers`, `peerGater`)은 `gossipsub` router에서만 적용됩니다. FloodSub와 RandomSub에서는 활성 scoring을 거부하지만 비활성 tuning 블록은 보존할 수 있습니다.
 
 기본 mesh 설정은 `D=6`, `DLow=5`, `DHigh=12`, `DScore=4`, `DOut=2`, `DLazy=6`, history `5/3`, gossip factor `0.25`, heartbeat `1s`입니다. PubSub를 활성화한 `boot` preset은 `DScore=3`을 사용합니다. `full`/`worker`와 역할별 GossipSub worker preset은 v2에서 가져온 `DLow=5`, `DScore=3`, `maxIHaveLength=5500`, 초기 heartbeat `1s`를 상속합니다. 대부분의 worker preset은 v2의 hard connection limit `55`도 사용하며 `light`는 `32`를 사용합니다. Kademlia의 기본 bucket size는 `20`, protocol prefix는 `/k-p2p-lab/v3`입니다. 적용되는 기본값은 [`internal/model/config.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/config.go), 분리된 typed schema는 [프로토콜 설정 구현 위치](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#구현-경계)를 참고하십시오.
 
@@ -161,7 +161,7 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 
 #### 예약 네트워크 변경
 
-version 2 문법의 profile과 inline `node` 설정에서 `network.schedule`을 사용할 수 있습니다. 기존 정적 설정은 초기 조건으로 유지합니다. 현재 실험이 시작된 지 10분 후 delay를 10 ms에서 100 ms로 바꾸고, 15분 후 복원하려면 다음과 같이 작성합니다.
+version 2와 version 3 모두 profile과 inline `node` 설정에서 `network.schedule`을 사용할 수 있습니다. 기존 정적 설정은 초기 조건으로 유지합니다. 현재 실험이 시작된 지 10분 후 delay를 10 ms에서 100 ms로 바꾸고, 15분 후 복원하려면 다음과 같이 작성합니다.
 
 ```yaml
 network:
@@ -209,20 +209,111 @@ Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설�
 
 ## 시나리오와 잡
 
-권장 시나리오 형식은 version 2 YAML입니다. v2의 중요한 실행 제어를 유지하면서 명시적인 job 추적과 readiness barrier를 추가했습니다. 기존 줄 단위 `.kpl` DSL 자체를 직접 읽지는 않으므로 해당 명령을 phase로 변환해야 합니다.
+권장 시나리오 형식은 version 3 YAML입니다. version 2의 실행 제어, job 추적과 readiness barrier를 유지하며 메시 동결과 그래프 형성을 추가합니다. 기존 줄 단위 `.kpl` DSL 자체를 직접 읽지는 않으므로 해당 명령을 phase로 변환해야 합니다.
 
 | Action | 역할 |
 |---|---|
 | `join` | Agent 용량을 고려하여 노드를 생성합니다. |
 | `wait-ready` | 필요하면 지정 job 완료 또는 `minCount` 하한을 먼저 확인한 뒤 그룹/type의 목표 준비율을 기다립니다. |
 | `publish` | 준비된 노드를 그룹에서 선택해 메시지를 발행합니다. `deliveryWindow`는 메시지별 수신 기한입니다(기본 `10s`, 양수, 최대 `1h`). |
+| `mesh-freeze` | Version 3 전용입니다. 그룹, KPL node ID 또는 libp2p Peer ID로 선택한 Peer의 GossipSub 메시를 동결하고 적용 응답을 기다립니다. |
+| `topology` | Version 3 전용입니다. 선택한 Peer에 그래프를 생성하고 연결을 준비한 뒤 지정 토픽의 메시를 설치하고 동결합니다. |
 | `leave` | 지정 그룹에서 노드를 선택해 종료합니다. |
 | `wait` / `sleep` | 지정 시간 동안 기다립니다. `sleep`은 v2 호환 alias입니다. |
 | `wait-jobs` | `jobs`에 지정한 background job을 기다리며, 목록이 비어 있으면 모든 job을 기다립니다. |
 | `log` | Controller 로그에 시나리오 메시지를 기록합니다. |
 | `stop-all` / `reset` | 모든 background job을 취소하고 종료될 때까지 기다린 뒤 run generation fence를 사용해 해당 실험의 현재 및 이전 Peer generation을 종료합니다. `reset`은 alias입니다. |
 
-`join`에서 `count`는 정확한 생성 작업 수입니다. `publish`와 `leave`에서는 조건에 맞는 후보 노드 수로 제한되는 최댓값이며, publish 후보는 PubSub와 발행이 활성화되어 있고 요청한 topic에 참여해야 합니다. `repeat`는 phase 전체를 반복합니다. `parallel`은 replica의 순차 또는 동시 실행을 선택하며 `parallelism`으로 최대 동시 작업 수를 제한할 수 있습니다. `await`의 기본값은 `true`입니다. `false`로 설정하면 `job` 이름으로 추적되는 background job이 시작되어 churn이나 publish가 진행되는 동안 다음 phase를 실행할 수 있습니다. 이후 `wait-jobs`에서 이름으로 선택해 기다릴 수 있습니다.
+`join`에서 `count`는 정확한 생성 작업 수입니다. `publish`와 `leave`에서는 조건에 맞는 후보 노드 수로 제한되는 최댓값이며, publish 후보는 PubSub와 발행이 활성화되어 있고 요청한 topic에 참여해야 합니다. `repeat`는 phase 전체를 반복합니다. 이 세 action에서 `parallel`은 replica의 순차 또는 동시 실행을 선택하며 `parallelism`으로 최대 동시 작업 수를 제한할 수 있습니다. `await`의 기본값은 `true`입니다. `false`로 설정하면 `job` 이름으로 추적되는 background job이 시작되어 churn이나 publish가 진행되는 동안 다음 phase를 실행할 수 있습니다. 이후 `wait-jobs`에서 이름으로 선택해 기다릴 수 있습니다.
+
+### Mesh freeze
+
+대상 Peer를 생성할 때 `gossipsub.meshFreeze: true`를 켜고 준비 확인과 적절한 안정화 대기 뒤에 `mesh-freeze`를 실행하십시오. 준비 확인만으로 메시 수렴을 보장하지 않습니다. 고정 구성원, 연결 끊김, topic 변경과 계속되는 메시지 트래픽의 의미는 [프로토콜 레퍼런스](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#mesh-freeze)에서 정의합니다.
+
+```yaml
+version: 3
+name: fixed-mesh
+profiles:
+  fixed:
+    type: full
+    gossipsub:
+      meshFreeze: true
+phases:
+  - action: join
+    group: workers
+    profile: fixed
+    count: 8
+    parallel: true
+  - action: wait-ready
+    group: workers
+  - action: wait
+    duration: 15s
+  - action: mesh-freeze
+    group: workers
+    timeout: 30s
+  - action: stop-all
+```
+
+다음 중 하나 이상의 선택자가 필요합니다.
+
+| 선택자 | 의미 |
+|---|---|
+| `group` | 현재 Run·generation으로 제한한 해당 시나리오 그룹의 비종료 Peer 전체입니다. |
+| `nodeIds` | `/api/v1/nodes`에서 반환한 정확한 KPL node `id` 목록입니다. 실행별로 생성되며 libp2p ID와 다릅니다. |
+| `peerIds` | `/api/v1/nodes`에서 반환한 정확한 libp2p `peerId` 목록입니다. 각각 완전하고 유효한 libp2p Peer ID여야 합니다. |
+| `type`, `role` | 추가 필터이며 role은 `boot` 또는 `worker`입니다. 필수 그룹/ID 선택자를 대신하지 않습니다. |
+
+한 목록의 ID는 OR 조건이고 서로 다른 필드는 교집합입니다. 명시한 모든 ID가 현재 Run·generation의 교집합 안에서 확인되어야 합니다. 알 수 없는 ID, group/type/role 필터 불일치, 중복되거나 빈 ID, 빈 선택 결과는 오류입니다. 그룹 선택에서는 종료되거나 실패한 노드를 제외합니다. 선택된 모든 Peer가 ready 상태이고 `meshFreeze: true`를 켠 GossipSub를 사용하며 해당 Agent가 online이어야 합니다. 사전 검사가 실패하면 전체 선택 대상에 명령을 보내지 않습니다. 나중에 입장한 Peer는 후속 명령으로 동결하십시오. 앞선 그룹 명령이 미래 구성원에게 적용되지는 않습니다.
+
+Phase는 선택한 모든 Peer의 적용 응답을 기다립니다. `timeout`은 전체 선택 대상의 전송과 적용 응답을 함께 제한하며 기본 `30s`, 양수여야 합니다. 각 Agent→Peer 요청과 Peer handler의 제한은 계속 10초이므로 phase timeout을 늘려도 개별 요청의 제한시간은 늘어나지 않습니다. 반복 동결은 멱등이므로 `repeat`를 허용합니다. 이 action에는 `await: false`, `parallel: true`, `parallelism`, `count`, `interval`, `lifetime`, `topic`, `onError`를 지원하지 않습니다. 동시 요청 수를 제한하여 대상을 처리합니다. 전송 시작 뒤 오류나 시간 초과가 발생하면 일부만 동결될 수 있으며, 성공 응답도 여러 Peer의 동시 적용을 뜻하지 않습니다. 동결 해제 action은 없습니다.
+
+[`examples/scenario-v3-mesh-freeze.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-mesh-freeze.yaml)은 동결 후 발행까지 보여 줍니다. 실행 중 HTTP 요청 형식은 [내부 API 레퍼런스](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#mesh-freeze-command)를 참고하십시오.
+
+### Topology formation
+
+도메인은 선택한 기존 Peer의 집합입니다. [Mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#mesh-freeze)와 같은 `group`, `nodeIds`, `peerIds`, `type`, `role` 교집합 선택자를 사용합니다. 각 대상은 현재 Run·generation에서 ready 상태이며 연결 주소가 있고, GossipSub와 `meshFreeze: true`를 활성화하며 명시한 `topic`을 구독하거나 relay해야 합니다. `count`는 선택적이며 양수이면 선택한 Peer 수가 정확히 일치해야 합니다. Peer를 새로 만들거나 일부를 추출하는 값이 아니므로 앞선 `join`과 `wait-ready`로 개체 수를 준비하십시오.
+
+명시적인 ID 없이 그룹으로 선택하면 시나리오 검증은 마지막 `stop-all`/`reset` 이후에 조건에 맞는 선행 `join`이 있는지 확인합니다. 해당하는 모든 join의 preset·profile·개별 override를 결합한 설정에 `gossipsub.meshFreeze: true`가 있어야 합니다. 생략하거나 `false`이면 topology phase, 그룹, 문제가 있는 join 이름을 포함한 오류로 검증에 실패합니다. `type`/`role` 필터를 반영하고 background join도 검사합니다. 검증 단계에서는 어떤 Peer가 살아남는지 예측하지 않으므로 `leave`나 lifetime 설정이 있어도 같은 reset 구간의 해당 join을 모두 보수적으로 검사합니다. ID 선택(group과 ID를 함께 지정한 경우 포함)은 실행 시 대상을 확정하고, 모든 선택 Peer를 검사한 뒤 명령을 보냅니다. `topology`가 이 기능을 자동으로 활성화하지는 않습니다.
+
+선택한 Peer 500개에 Erdős–Rényi 그래프를 만드는 예입니다.
+
+```yaml
+- action: topology
+  group: domain-a
+  count: 500
+  topic: kpl/graph
+  timeout: 5m
+  topology:
+    model: er
+    p: 0.05
+    seed: 1001
+```
+
+전체 [500-Peer 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-topology.yaml)는 생성·준비·발행·정리를 포함합니다. Worker와 bootstrap Peer를 수용할 Swarm 용량이 필요합니다. `topology`가 그래프 설치와 동결을 함께 수행하므로 별도 `mesh-freeze` phase는 필요하지 않습니다. 이미 동결한 다른 메시는 교체할 수 없으며, 다른 그래프에는 새 Peer 프로세스를 사용합니다.
+
+`topology` 블록의 모델 키는 아래 소문자이며 표시된 파라미터를 모두 지정해야 합니다. 다른 모델의 파라미터는 거부합니다.
+
+| 모델 | 파라미터 | 그래프 정의 |
+|---|---|---|
+| `er` | `[0,1]`의 `p` | G(n,p): 순서 없는 각 Peer 쌍을 독립적으로 확률 p에 따라 연결합니다. |
+| `ws` | 짝수 `k`, `2 ≤ k < n`; `[0,1]`의 `p` | 노드별 k개 이웃을 갖는 고리에서 확률 p로 Watts–Strogatz 재배선을 수행합니다. 간선 수 n·k/2를 유지합니다. |
+| `ba` | 정수 `m`, `1 ≤ m < n` | Barabási–Albert 우선 연결입니다. 초기 m+1개 노드는 star이며, 이후 새 노드마다 기존 degree에 비례하여 서로 다른 이전 노드 m개에 연결합니다. |
+| `rgg` | 유한한 `radius ≥ 0` | 단위 정사각형의 균등 위치에서 Euclidean 거리 ≤ radius인 쌍을 연결합니다. |
+| `waxman` | `(0,1]`의 `alpha`, `beta` | 단위 정사각형의 균등 위치에서 확률 β·exp(−d/(α·L))로 연결합니다. L은 전체 쌍의 최대 거리입니다. |
+| `grid` | 양수 `rows`, `columns`; 곱은 n | 열린 직사각 격자의 수평·수직 이웃이며 행 우선으로 Peer를 배치합니다. |
+| `triangular` | 양수 `rows`, `columns`; 곱은 n | 한 행씩 번갈아 반 칸 이동한 열린 삼각 격자입니다. 내부 노드는 이웃 6개를 가집니다. |
+
+모두 자기 간선과 중복이 없는 단순 무방향 그래프입니다. 연결성은 모델의 결과이며, 분리된 성분을 합치기 위한 간선을 임의로 추가하지 않습니다. Grid·삼각 격자는 열린 경계입니다. 기하 좌표는 간선을 결정하고 계획과 함께 저장하지만 netem 지연이나 Dashboard 배치를 설정하지 않습니다. 확률 모델은 공식 NetworkX의 [ER](https://networkx.org/documentation/stable/reference/generated/networkx.generators.random_graphs.erdos_renyi_graph.html), [WS](https://networkx.org/documentation/stable/reference/generated/networkx.generators.random_graphs.watts_strogatz_graph.html), [BA](https://networkx.org/documentation/stable/reference/generated/networkx.generators.random_graphs.barabasi_albert_graph.html), [RGG](https://networkx.org/documentation/stable/reference/generated/networkx.generators.geometric.random_geometric_graph.html), [Waxman](https://networkx.org/documentation/stable/reference/generated/networkx.generators.geometric.waxman_graph.html) 정의를 따릅니다. KPL 자체 생성기를 사용하므로 다른 라이브러리에 같은 seed를 넣었을 때 간선까지 같다는 뜻은 아닙니다.
+
+대상은 KPL node ID 순으로 정렬합니다. `topology.seed`는 0을 포함해 명시한 경우 Run seed보다 우선합니다. 같은 순서의 개체 집합·파라미터·seed는 같은 그래프를 재현합니다. 생성 상한은 Peer 10,000개와 무방향 간선 1,000,000개이며, 취소를 확인하고 상한 초과 시 명령 전송 전에 실패합니다. 개별 제어 요청은 1 MiB로 제한합니다.
+
+`timeout` 기본값은 `2m`이며 생성·준비·적용을 합쳐 제한합니다. Peer 명령은 최대 16개를 동시에 실행하며 각 명령은 30초, 각 Peer의 동시 연결 시도는 최대 4개입니다. 모든 대상의 준비 응답을 받은 뒤에만 적용을 시작합니다. 각 Peer는 정확한 이웃을 다시 검사하고 한 번의 Router 작업에서 설치와 메시 동결을 수행합니다. 지정 토픽을 교체하며 다른 기존 토픽의 멤버십은 유지한 채 함께 동결합니다. 기존 degree·score·backoff 선택 규칙으로 다른 그래프를 만들지 않습니다. Direct peer, blacklist·filter로 거절한 이웃과 mesh 미지원 프로토콜은 거부합니다.
+
+`repeat`는 `1`이어야 하며 background job, `parallel`, `parallelism`, 간격·수명 및 `onError`는 지원하지 않습니다. 준비가 실패하면 생성한 메시를 설치하지 않지만, 준비 중 transport 연결은 생길 수 있고 기존 GossipSub는 계속 동작합니다. 적용은 Peer별로 원자적이므로 네트워크 실패 시 일부만 동결되거나 응답 유실로 성공이 확인되지 않을 수 있습니다. 모든 대상의 정확한 계획 응답이 있어야 phase가 성공합니다. 적용한 계획은 같은 내용으로 재시도할 수 있으며 rollback이나 동결 해제는 없습니다.
+
+이 그래프는 GossipSub **메시**를 고정합니다. Transport·DHT 연결, direct·flood 발행과 lazy gossip은 기존 규칙을 따르므로 메시 밖 경로를 사용할 수 있습니다. 그래프와 함께 활성화한 프로토콜을 수용하도록 연결 예산을 설정하십시오. 예제는 추가 연결을 줄이기 위해 Worker의 DHT·topic discovery를 끄고 bootstrap과 기존 lazy 복구를 유지합니다.
+
+저장되는 `topology_generated`, 노드별 `topology_assignment`, `topology_stage` 이벤트에는 생성기 버전·seed·예정 이웃과 응답 수를 보존합니다. Peer의 `topology_applied`는 로컬 설치를 기록합니다. 예정 간선은 실제 활성 링크의 증거가 아니며 [라이브 토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO)는 계속 활성 메시 멤버를 보고합니다. 전체 이웃 목록은 최근 이벤트 목록에서 제외합니다. [런타임 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#topology-command)를 참고하십시오.
 
 ### Phase 필드와 기본값
 
@@ -240,6 +331,8 @@ Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설�
 | `deliveryWindow`, `onError` | `publish`; `onError`는 `leave`에도 적용 | Window 기본값은 `10s`입니다. 기본값 `onError: fail` 대신 `continue`를 사용하면 개별 작업 실패를 기록하고 churn을 계속합니다. Publish 후보가 없을 때 `continue`는 아무 작업 없이 성공합니다. |
 | `group`, `type`, `readyRatio`, `minCount`, `jobs`, `timeout` | `wait-ready` | 빈 group/type은 현재 generation의 모든 노드에 대응합니다. Ratio 기본값은 `1`이며 유한한 `(0, 1]` 값이어야 합니다. Timeout 기본값은 `1m`이며 job 대기와 readiness를 함께 제한합니다. `minCount`는 cohort 크기의 하한입니다. |
 | `jobs`, `timeout` | `wait-jobs` | 빈 jobs는 추적하는 모든 job을 뜻하며 timeout 기본값은 `5m`입니다. |
+| `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `mesh-freeze` | Version 3의 선택자는 교집합이며 적용 응답까지 포함한 phase 전체 timeout은 기본 `30s`입니다. [Mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#mesh-freeze)를 참고하십시오. |
+| `topology`, `topic`, `count`, `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `topology` | Version 3의 선택한 Peer 대상 그래프 형성입니다. 토픽은 필수이며 선택적 count는 개체 수를 검사합니다. Timeout 기본값은 `2m`입니다. [토폴로지 형성](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#topology-formation)을 참고하십시오. |
 | `duration`; `message` | `wait` / `sleep`; `log` | 양수 대기 시간과 Controller 로그 메시지입니다. |
 
 phase 목록이 자연스럽게 끝났을 때 background job을 처리하는 방식은 최상위 `onExit`으로 결정합니다. 기본값 `cancel`은 남은 job을 취소한 다음 종료될 때까지 기다립니다. `onExit: drain`은 job이 자연스럽게 완료될 때까지 기다립니다. 단일 실행의 자연스러운 성공에는 이 job 정책만 적용하며, 명시적인 `stop-all` phase가 없으면 Peer 컨테이너는 계속 실행됩니다. Dashboard/API에서 `repetitions > 1`로 제출한 배치는 마지막 iteration을 포함한 매 iteration 종료 때 Peer를 자동으로 fence하고 정리하여 다음 실행과 겹치지 않게 합니다. 이는 YAML phase의 `repeat`와 별개의 기능입니다.
