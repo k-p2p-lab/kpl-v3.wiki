@@ -307,7 +307,11 @@ Phase는 선택한 모든 Peer의 적용 응답을 기다립니다. `timeout`은
 
 대상은 KPL node ID 순으로 정렬합니다. `topology.seed`는 0을 포함해 명시한 경우 Run seed보다 우선합니다. 같은 순서의 개체 집합·파라미터·seed는 같은 그래프를 재현합니다. 생성 상한은 Peer 10,000개와 무방향 간선 1,000,000개이며, 취소를 확인하고 상한 초과 시 명령 전송 전에 실패합니다. 개별 제어 요청은 1 MiB로 제한합니다.
 
-`timeout` 기본값은 `2m`이며 생성·준비·적용을 합쳐 제한합니다. Peer 명령은 최대 16개를 동시에 실행하며 각 명령은 30초, 각 Peer의 동시 연결 시도는 최대 4개입니다. 모든 대상의 준비 응답을 받은 뒤에만 적용을 시작합니다. 각 Peer는 정확한 이웃을 다시 검사하고 한 번의 Router 작업에서 설치와 메시 동결을 수행합니다. 지정 토픽을 교체하며 다른 기존 토픽의 멤버십은 유지한 채 함께 동결합니다. 기존 degree·score·backoff 선택 규칙으로 다른 그래프를 만들지 않습니다. Direct peer, blacklist·filter로 거절한 이웃과 mesh 미지원 프로토콜은 거부합니다.
+`timeout`은 대상 선택·그래프 생성·준비·적용을 합쳐 제한합니다. 생략하면 선택한 Peer 수 N에 따라 `2m + 5s × (ceil(N / 16) − 1)`로 계산합니다. 16개 이하는 `2m`, 500개는 `4m35s`, 1,000개는 `7m10s`입니다. 양수 timeout을 명시하면 그 값이 그대로 전체 상한이 됩니다. 기존 시나리오의 `timeout: 2m`도 자동으로 연장하지 않습니다. 선택 인원에 따른 기본값을 사용하려면 필드를 지우고, 그래프와 네트워크에 시간이 더 필요하면 더 긴 값을 지정하십시오.
+
+Peer 명령은 최대 16개를 동시에 실행하며 각 Peer의 동시 연결 시도는 최대 4개입니다. Controller는 일시적인 준비 실패만 같은 전체 제한시간 안에서 같은 생성 계획으로 재시도합니다. 적용은 자동 재시도하지 않습니다. 개별 요청 제한시간과 재시도 조건·간격은 [토폴로지 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#topology-command)에 정의합니다.
+
+모든 대상의 준비 응답을 받은 뒤에만 적용을 시작합니다. 각 Peer는 정확한 이웃을 다시 검사하고 한 번의 Router 작업에서 설치와 메시 동결을 수행합니다. 지정 토픽을 교체하며 다른 기존 토픽의 멤버십은 유지한 채 함께 동결합니다. 기존 degree·score·backoff 선택 규칙으로 다른 그래프를 만들지 않습니다. Direct peer, blacklist·filter로 거절한 이웃과 mesh 미지원 프로토콜은 거부합니다.
 
 `repeat`는 `1`이어야 하며 background job, `parallel`, `parallelism`, 간격·수명 및 `onError`는 지원하지 않습니다. 준비가 실패하면 생성한 메시를 설치하지 않지만, 준비 중 transport 연결은 생길 수 있고 기존 GossipSub는 계속 동작합니다. 적용은 Peer별로 원자적이므로 네트워크 실패 시 일부만 동결되거나 응답 유실로 성공이 확인되지 않을 수 있습니다. 모든 대상의 정확한 계획 응답이 있어야 phase가 성공합니다. 적용한 계획은 같은 내용으로 재시도할 수 있으며 rollback이나 동결 해제는 없습니다.
 
@@ -332,7 +336,7 @@ Phase는 선택한 모든 Peer의 적용 응답을 기다립니다. `timeout`은
 | `group`, `type`, `readyRatio`, `minCount`, `jobs`, `timeout` | `wait-ready` | 빈 group/type은 현재 generation의 모든 노드에 대응합니다. Ratio 기본값은 `1`이며 유한한 `(0, 1]` 값이어야 합니다. Timeout 기본값은 `1m`이며 job 대기와 readiness를 함께 제한합니다. `minCount`는 cohort 크기의 하한입니다. |
 | `jobs`, `timeout` | `wait-jobs` | 빈 jobs는 추적하는 모든 job을 뜻하며 timeout 기본값은 `5m`입니다. |
 | `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `mesh-freeze` | Version 3의 선택자는 교집합이며 적용 응답까지 포함한 phase 전체 timeout은 기본 `30s`입니다. [Mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#mesh-freeze)를 참고하십시오. |
-| `topology`, `topic`, `count`, `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `topology` | Version 3의 선택한 Peer 대상 그래프 형성입니다. 토픽은 필수이며 선택적 count는 개체 수를 검사합니다. Timeout 기본값은 `2m`입니다. [토폴로지 형성](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#topology-formation)을 참고하십시오. |
+| `topology`, `topic`, `count`, `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `topology` | Version 3의 선택한 Peer 대상 그래프 형성입니다. 토픽은 필수이며 선택적 count는 개체 수를 검사합니다. Timeout을 생략하면 선택 인원에 따라 계산합니다. [토폴로지 형성](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#topology-formation)을 참고하십시오. |
 | `duration`; `message` | `wait` / `sleep`; `log` | 양수 대기 시간과 Controller 로그 메시지입니다. |
 
 phase 목록이 자연스럽게 끝났을 때 background job을 처리하는 방식은 최상위 `onExit`으로 결정합니다. 기본값 `cancel`은 남은 job을 취소한 다음 종료될 때까지 기다립니다. `onExit: drain`은 job이 자연스럽게 완료될 때까지 기다립니다. 단일 실행의 자연스러운 성공에는 이 job 정책만 적용하며, 명시적인 `stop-all` phase가 없으면 Peer 컨테이너는 계속 실행됩니다. Dashboard/API에서 `repetitions > 1`로 제출한 배치는 마지막 iteration을 포함한 매 iteration 종료 때 Peer를 자동으로 fence하고 정리하여 다음 실행과 겹치지 않게 합니다. 이는 YAML phase의 `repeat`와 별개의 기능입니다.

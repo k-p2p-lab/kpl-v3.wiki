@@ -178,9 +178,11 @@ JSON
 
 ## 실행 제출, 중지와 관측
 
-`POST /api/v1/experiments`는 첫 run의 experiment 객체와 `202`를 반환합니다. `{scenario, repetitions}`를 제출하려면 `Content-Type: application/json`을 사용하십시오. `scenario`는 YAML 문자열이며 `repetitions`를 생략하면 기본값은 `1`입니다. 다른 content type은 원시 YAML로 처리합니다. 원시 YAML과 JSON에서 해석한 `scenario` 문자열의 한도는 각각 1 MiB입니다. JSON 요청 본문은 escape를 고려해 `6 * 1 MiB + 64 KiB`까지 허용합니다. 요청 본문 자체가 한도를 넘으면 `413`, 해석한 YAML 문자열이 한도를 넘거나 scenario/repetition이 유효하지 않으면 `400`입니다.
+`POST /api/v1/experiments`는 첫 run의 experiment 객체와 `202`를 반환합니다. `{scenario, repetitions, scenarioId?}`를 제출하려면 `Content-Type: application/json`을 사용하십시오. `scenario`는 YAML 문자열이며 `repetitions`를 생략하면 기본값은 `1`입니다. 선택적인 `scenarioId`는 그룹을 상속할 저장 시나리오를 식별합니다. 다른 content type은 원시 YAML로 처리합니다. 원시 YAML과 JSON에서 해석한 `scenario` 문자열의 한도는 각각 1 MiB입니다. JSON 요청 본문은 escape를 고려해 `6 * 1 MiB + 64 KiB`까지 허용합니다. 요청 본문 자체가 한도를 넘으면 `413`, 해석한 YAML 문자열이 한도를 넘거나 scenario/repetition이 유효하지 않으면 `400`입니다.
 
-`Idempotency-Key`는 호환성을 위해 선택 사항이지만 자동화에서는 고유 키(최대 128바이트)를 지정하고 응답이 불확실하면 같은 시나리오·반복 수로 재사용하십시오. UI는 session storage로 자동 처리합니다. 중복 요청은 Controller 재시작 후에도 기존 접수 Run을 반환하며 재실행하지 않습니다. 같은 키에 다른 입력은 `409`, 원래 결과가 삭제된 키는 `410`입니다. 키를 생략하면 성공한 요청마다 새 그룹을 만듭니다. `run-submissions/`를 백업하십시오.
+`scenarioId`는 소문자 16진수 32자로 된 저장 시나리오 ID입니다. Controller는 제출한 `scenario` 본문을 실행하므로 편집기의 미저장 변경도 사용할 수 있습니다. 신규 접수 시 `scenario:<scenarioId>`의 현재 소속을 읽고 `batch:<newBatchId>`에 복사합니다. `repetitions`가 `1`이어도 배치 키를 사용합니다. 시나리오에 그룹이 없거나 ID를 생략하거나 원시 YAML로 제출하면 결과는 Ungrouped가 됩니다. 이후 원본 시나리오를 이동·삭제해도 복사한 소속을 바꾸지 않습니다. 재시도·이어하기·추가 실행은 기존 결과 소속을 유지합니다. 잘못된 ID는 `400`, 신규 접수 시 저장 시나리오가 없으면 `404`입니다. 저장 시나리오 읽기 오류와 그룹 조회·저장 실패는 `500`, 소속 개수 한도 초과는 `400`을 반환합니다. 초기 그룹 소속은 실행 접수 확정 전에 저장하므로 이 오류들은 실험 시작 전에 접수를 거부합니다.
+
+`Idempotency-Key`는 호환성을 위해 선택 사항이지만 자동화에서는 고유 키(최대 128바이트)를 지정하고 응답이 불확실하면 같은 시나리오 본문·반복 수·`scenarioId`로 재사용하십시오. UI는 session storage로 자동 처리합니다. 중복 요청은 Controller 재시작 또는 원본 시나리오 삭제 후에도 기존 접수 Run을 반환하며 재실행하지 않습니다. 그룹 상속을 다시 수행하거나 이후 수동으로 이동한 결과 소속을 덮어쓰지 않습니다. 같은 키에 다른 입력(`scenarioId` 변경 포함)은 `409`, 원래 결과가 삭제된 키는 `410`입니다. 키를 생략하면 성공한 요청마다 새 배치를 만듭니다. `run-submissions/`를 백업하십시오.
 
 최초 제출·재시도·이어하기·추가 실행마다 새 `executionId`를 부여합니다. 현재 Run 객체의 값을 `X-KPL-Execution: <executionId>`에 넣어 `POST /api/v1/experiments/{id}/stop`을 호출하십시오. 로그인과 `X-KPL-Request: dashboard`도 필요합니다. 실행 ID 누락·불일치와 과거 구성원 중지는 `409`입니다. 같은 실행에 대해 접수된 중지를 반복해도 안전하며 SSE의 `stopRequested`로 새로고침 후에도 취소 진행을 확인합니다.
 
@@ -417,13 +419,23 @@ Node metadata의 문자열 값 `meshFreezeEnabled`는 설정된 허용 여부, `
 
 `prepare`는 전체 입력을 검사하고 필요한 연결과 PubSub 구독을 확인한 뒤 준비된 계획 하나를 보관하며 메시를 설치하지 않습니다. 모든 대상이 준비되면 같은 계획 ID·토픽·이웃 목록의 `apply`가 정확한 토픽 메시를 설치하고 모든 로컬 토픽 메시를 동결합니다. `topologyId`는 전체 그래프와 Peer 실행 세대를 식별하며 도메인 전체가 공유합니다. 자기 자신·중복 이웃과 잘못되거나 다른 Peer를 가리키는 `/p2p` 주소 suffix는 거부합니다. 한 Peer의 이웃은 최대 9,999개, 이웃별 주소는 1–32개, 주소 길이는 최대 2,048 byte입니다.
 
-성공 `200` 응답은 `{nodeId, peerId, topologyId, stage, topic, frozen, neighbors}`이며 `neighbors`는 정확한 Peer ID 목록을 정렬한 값입니다. Apply 응답은 `frozen: true`여야 합니다. Agent와 Controller는 식별자·이웃 목록을 검사한 뒤 같은 Peer 실행 세대인지 다시 확인합니다. 각 명령은 30초, 전체 phase는 시나리오 timeout으로 제한합니다. 응답 유실 뒤에는 이미 적용한 동일 계획을 재시도할 수 있으며 물리 링크가 사라졌어도 멤버십 일치 시 성공합니다. 다른 적용 계획은 충돌입니다. Prepare 성공은 원격 상태를 예약하지 않으므로 apply에서 현재 조건을 다시 검사합니다.
+성공 `200` 응답은 `{nodeId, peerId, topologyId, stage, topic, frozen, neighbors}`이며 `neighbors`는 정확한 Peer ID 목록을 정렬한 값입니다. Apply 응답은 `frozen: true`여야 합니다. Agent와 Controller는 식별자·이웃 목록을 검사한 뒤 같은 Peer 실행 세대인지 다시 확인합니다. Peer 작업 제한은 30초이고, 하위 단계의 timeout 응답을 받을 여유를 두어 Agent→Peer 요청은 35초, Controller→Agent 요청은 40초까지 기다립니다. 전체 [시나리오 timeout](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#topology-formation)이 더 짧으면 해당 제한을 우선합니다. 응답 유실 뒤 이미 적용한 동일 계획을 명시적으로 다시 제출하는 것은 허용하며, 물리 링크가 사라졌어도 멤버십 일치 시 성공합니다. 다른 적용 계획은 충돌입니다. Prepare 성공은 원격 상태를 예약하지 않으므로 apply에서 현재 조건을 다시 검사합니다.
+
+Controller는 Peer별 준비 명령을 최대 세 번(최초 요청과 두 번의 재시도) 보냅니다. 일시적인 HTTP `503`/`504`, 네트워크 오류, 개별 요청 timeout만 재시도합니다. 재시도 전 각각 250 ms와 500 ms를 기다리며 취소 시 대기도 종료합니다. 매 시도마다 선택한 Peer의 실행 세대를 다시 검사하고 같은 계획을 보냅니다. 모든 시도는 같은 전체 phase 제한시간을 공유합니다. 검증 오류, Peer `409` 같은 영구 충돌과 잘못된 적용 응답은 재시도하지 않습니다. 정확한 계획의 prepare 응답을 모든 대상에서 받은 뒤에만 apply를 시작하며, apply는 자동 재시도하지 않습니다.
 
 준비 중 각 Peer는 최대 네 이웃에 동시에 연결합니다. 일시적인 연결 실패는 기존 명령 제한시간 안에서 재시도하며, 대기 간격은 250 ms부터 최대 2초까지 늘어납니다. 첫 시도에서 libp2p dial backoff가 발생하면 재시도 전에 해당 이웃의 backoff를 한 번 해제합니다. 이후 시도에서 발생한 backoff는 유지하며 다른 Peer나 전역 연결 설정은 바꾸지 않습니다. 취소 시 재시도 대기도 종료하고, 설정한 transport 연결 timeout을 계속 적용합니다. 이후 backoff가 발생해도 Peer의 timeout 진단에는 앞서 확인한 실제 연결 실패 원인을 보존합니다. 도달할 수 없는 Peer나 연결·자원 한도 문제는 재시도만으로 해결되지 않습니다.
 
-Agent는 잘못된 입력에 `400`, 대상 검사·전달·응답 검사 실패에 `502`를 반환합니다. Peer는 잘못된 필드에 `400`, 식별자·기능 허용·계획 충돌에 `409`, 취소에 `503`, timeout에 `504`를 반환합니다. 두 endpoint 모두 내부 인증(`401`)과 POST(`405`)를 요구합니다. Controller의 prepare 단계 오류에는 apply가 시작되지 않았음을 표시합니다. 취소되거나 실패한 apply도 이미 적용되었을 수 있으며 분산 rollback은 제공하지 않습니다.
+Agent는 잘못된 입력에 `400`, 대상 검사 실패·영구 Peer 오류·잘못된 적용 응답에 `502`를 반환합니다. Peer의 일시적인 `503`/`504` 응답은 그대로 전달하고, 일시적인 전달 오류는 `503`, 자체 요청 timeout은 `504`로 반환합니다. Peer는 잘못된 필드에 `400`, 식별자·기능 허용·계획 충돌에 `409`, 취소에 `503`, timeout에 `504`를 반환합니다. 두 endpoint 모두 내부 인증(`401`)과 POST(`405`)를 요구합니다. Controller의 prepare 단계 오류에는 apply가 시작되지 않았음을 표시합니다. 취소되거나 실패한 apply도 이미 적용되었을 수 있으며 분산 rollback은 제공하지 않습니다.
 
-Controller의 `topology_generated`에는 모델·파라미터·실제 seed·생성기 버전·그래프 크기를 기록합니다. `topology_assignment`는 노드별 예정 이웃·선택적 좌표와 `evidence: "planned"`를 보존합니다. `topology_stage`는 prepare/apply 응답 수를 기록합니다. Peer의 `topology_applied`는 로컬에서 확인한 계획 ID·토픽·이웃을 한 번 기록하며 일반 telemetry의 전달·유실 규칙을 따릅니다. 전체 이웃 목록은 저장 로그에 보존하고 최근 이벤트 목록에서는 제외합니다. 활성 간선은 계속 런타임 메시 snapshot으로 관측합니다. 타입은 [`internal/model/topology_command.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/topology_command.go)에 있습니다.
+Controller의 `topology_generated`에는 모델·파라미터·실제 seed·생성기 버전·그래프 크기를 기록합니다. `topology_assignment`는 노드별 예정 이웃·선택적 좌표와 `evidence: "planned"`를 보존합니다. `topology_stage`는 prepare/apply 응답 수와 아래 필드를 기록합니다. Peer의 `topology_applied`는 로컬에서 확인한 계획 ID·토픽·이웃을 한 번 기록하며 일반 telemetry의 전달·유실 규칙을 따릅니다. 전체 이웃 목록은 저장 로그에 보존하고 최근 이벤트 목록에서는 제외합니다. 활성 간선은 계속 런타임 메시 snapshot으로 관측합니다. 타입은 [`internal/model/topology_command.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/topology_command.go)에 있습니다.
+
+| `topology_stage` 필드 | 의미 |
+|---|---|
+| `attempts` | 해당 단계에서 실제로 보낸 Controller→Agent HTTP 요청 수이며 최초 시도와 재시도를 포함합니다. |
+| `retries` | 실제 추가 시도 수이며 apply는 항상 `0`입니다. |
+| `elapsedSeconds` | 해당 prepare 또는 apply 단계 시작부터 경과한 초입니다. |
+| `timeoutSeconds` | 대상 선택 시작을 기준으로 전체 phase에 적용한 유효 허용 시간(초)입니다. 상위 context 제한시간이 더 짧으면 그 값을 우선합니다. |
+| `timeoutScope` | Timeout 실패 시 선택적으로 기록합니다. 전체 phase 제한시간 만료는 `phase`, 개별 요청 제한시간 만료 또는 Agent `504`는 `command`입니다. 둘 다 해당하면 `phase`를 우선합니다. |
 
 ## 상세 Peer 로그
 

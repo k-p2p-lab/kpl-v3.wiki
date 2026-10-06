@@ -18,6 +18,8 @@ Within a repetition batch in **Saved results**, rows are ordered by numeric **Ru
 
 Use **Groups** to manage the same groups available in **Saved scenarios**, then **Select → Move** to organize existing results. The group filter is shared between the two views. Follow the [shared group workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library#shared-groups) for creation, renaming, selection, moving to **Ungrouped**, deletion and refresh behavior.
 
+New results from a selected saved scenario inherit its group when the submission is accepted, including a single run and unsaved editor changes. New unsaved inputs and ungrouped saved scenarios produce **Ungrouped** results. Later moves or deletion of the source scenario leave existing results in place. Retry, resume and **Add runs** retain the result set’s current group. See the [scenario group workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library#shared-groups) for details.
+
 The group dropdown counts result sets: an entire repetition batch counts as one, and a standalone run counts as one. The result-list summary counts saved runs. A batch's previous attempts, retries and added runs share its membership. Group changes affect organization only; they do not change batch membership, source files, analysis hashes or batch means. **Delete group** preserves the results under **Ungrouped**; **More → Delete batch** deletes the batch's results after confirmation.
 
 ## Notes for individual results
@@ -142,6 +144,7 @@ Preserve the entire Controller data directory, including hidden entries:
 | `.archived-deletions/` | Completed archive deletion bookkeeping |
 | `scenarios/` | Reusable scenario library |
 | `library-groups.json` | Shared groups and memberships for saved scenarios and result sets |
+| `library-group-admission.json` | Temporary local record for recovering an interrupted result group assignment; preserve when present |
 | `result-groups/` | Batch notes, committed totals, admission journals, current-attempt ownership and deleted-attempt outcomes |
 | `run-ownership/` | Durable Agent ownership used for Peer cleanup after restart or attempt deletion |
 | `run-submissions/` | Initial submission receipts used to prevent duplicate execution |
@@ -149,6 +152,8 @@ Preserve the entire Controller data directory, including hidden entries:
 | `agent-capacities.json` | Per-Agent capacity overrides keyed by Agent ID |
 | `.deleted-results/` | Deletion markers that prevent late telemetry recreating removed runs |
 | `logs/` | Rotating access and authentication history |
+
+If group assignment is interrupted, Controller startup checks the local batch commit record. It preserves the current membership of an accepted batch and rolls back the pending assignment of a batch that was not accepted. It then removes `library-group-admission.json`; later manual moves or group deletion are preserved. An unreadable recovery or batch record stops startup with an error so the Controller does not guess which assignment to keep.
 
 A run ZIP preserves one experiment, not the entire Controller. Back up Prometheus and Grafana volumes separately for their history/settings; see [monitoring retention](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#retention-and-operation). Restoring run files makes results available; it does not restore sessions, live counters, or execute unfinished runs automatically. Use [recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments) deliberately. See [deployment storage and restart](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#data-storage-and-restart) for volume location, write durability, and shutdown conditions.
 

@@ -18,6 +18,8 @@
 
 **Groups**에서 **Saved scenarios**와 같은 그룹을 관리하고 **Select → Move**로 기존 결과를 정리합니다. 그룹 필터도 두 화면에서 공유합니다. 생성·이름 변경·선택·**Ungrouped** 이동·삭제·새로고침 방법은 [공유 그룹 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO#shared-groups)을 참고하십시오.
 
+저장 시나리오를 선택해 실행한 새 결과는 접수 시 해당 시나리오의 그룹을 상속합니다. 한 번 실행하는 경우와 편집기의 미저장 변경에도 적용합니다. 새 미저장 입력과 그룹 없는 저장 시나리오의 결과는 **Ungrouped**가 됩니다. 이후 원본 시나리오를 이동하거나 삭제해도 기존 결과는 현재 그룹에 남습니다. 재시도·이어하기와 **Add runs**도 결과 묶음의 현재 그룹을 유지합니다. 자세한 흐름은 [시나리오 그룹 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO#shared-groups)을 참고하십시오.
+
 그룹 드롭다운의 수는 결과 묶음 기준으로, 반복 배치 전체가 하나이고 단독 run도 하나입니다. 결과 목록 요약은 저장 run 수를 표시합니다. 배치의 이전 시도·재시도·추가 회차는 같은 그룹 소속을 공유합니다. 그룹 변경은 정리 용도이며 배치 구성, 원본 파일, 분석 해시나 배치 평균을 바꾸지 않습니다. **Delete group**은 결과를 **Ungrouped**에 보존하며, **More → Delete batch**는 확인 후 해당 배치의 결과를 삭제합니다.
 
 ## 실험 결과별 메모
@@ -142,6 +144,7 @@ Swarm에서 `KPL_STACK_NAME=kpl`이면 control 노드의 `kpl_controller-data` v
 | `.archived-deletions/` | 완료된 NAS 삭제 작업 기록 |
 | `scenarios/` | 재사용 시나리오 라이브러리 |
 | `library-groups.json` | 저장 시나리오와 결과 묶음의 공유 그룹 및 소속 |
+| `library-group-admission.json` | 중단된 결과 그룹 배정을 복구하는 임시 로컬 기록. 파일이 있으면 함께 보존 |
 | `result-groups/` | 배치 메모, 확정 총합, 접수 예약, 최신 시도와 삭제한 시도의 결과 이력 |
 | `run-ownership/` | 재시작·시도 삭제 후 Peer 정리에 사용하는 Agent 소유 정보 |
 | `run-submissions/` | 최초 제출의 중복 실행을 막는 접수 기록 |
@@ -149,5 +152,7 @@ Swarm에서 `KPL_STACK_NAME=kpl`이면 control 노드의 `kpl_controller-data` v
 | `agent-capacities.json` | Agent ID별 용량 예외 |
 | `.deleted-results/` | 늦은 telemetry가 삭제 결과를 재생성하지 못하게 하는 표식 |
 | `logs/` | 회전하는 접근·인증 이력 |
+
+그룹 배정 도중 중단되면 Controller 시작 시 로컬 배치 접수 확정 기록을 확인합니다. 접수가 확정된 배치는 현재 소속을 유지하고, 접수되지 않은 배치의 대기 중 배정은 되돌립니다. 이후 `library-group-admission.json`을 제거하며, 나중에 수동으로 이동한 소속이나 삭제한 그룹은 그대로 유지합니다. 복구 또는 배치 기록을 읽을 수 없으면 어떤 배정을 유지할지 추정하지 않고 오류로 시작을 중단합니다.
 
 실험 ZIP은 하나의 실험 기록이며 전체 Controller 백업이 아닙니다. Prometheus·Grafana 이력과 설정은 별도 volume을 백업합니다. [모니터링 보존](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#보존과-운영)을 참고하십시오. 실행 파일을 복원하면 결과를 조회할 수 있지만 세션·실시간 카운터를 복원하거나 미완료 실행을 자동 시작하지 않습니다. [복구 절차](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO)를 선택해 사용하십시오. Volume 위치, 쓰기 내구성과 종료 조건은 [배포 저장소와 재시작](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO#데이터-저장소와-재시작)을 참고하십시오.
