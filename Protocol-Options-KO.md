@@ -8,6 +8,8 @@
 
 Duration에는 `250ms`, `1s`, `5m` 같은 Go 문자열을 사용합니다. 포인터로 표현하는 숫자·boolean 설정은 유효한 범위에서 명시적인 `0`·`false`를 보존합니다. List와 map은 상속된 list·map 전체를 교체합니다. `score`, `peerGater`, `discovery` 같은 선택적 객체 블록도 상속된 객체 전체를 교체하므로 유지하려는 설정을 다시 작성해야 합니다. `enabled: true`가 없는 `score` 블록은 활성 profile score를 교체한 경우에도 비활성입니다.
 
+Version 3의 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#profile-schedules)는 선택한 기존·이후 입장 Peer의 정해진 routing parameter와 네트워크 조건을 바꿀 수 있습니다. 생성 시에만 설정하는 값은 유지합니다. 지원 필드·시간 기준·대상 선택·실패 동작은 schedule 레퍼런스를 기준으로 합니다.
+
 ## PubSub 활성화와 공통 설정
 
 이 절의 필드는 모두 `gossipsub` 아래에 둡니다. 생략한 라이브러리 선택 설정은 고정 버전의 기본값을 유지합니다. 기본 노드 preset은 아래에서 설명하는 별도 mesh 설정을 제공할 수 있습니다.

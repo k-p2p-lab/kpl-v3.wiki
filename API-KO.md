@@ -437,6 +437,16 @@ Controller의 `topology_generated`에는 모델·파라미터·실제 seed·생�
 | `timeoutSeconds` | 대상 선택 시작을 기준으로 전체 phase에 적용한 유효 허용 시간(초)입니다. 상위 context 제한시간이 더 짧으면 그 값을 우선합니다. |
 | `timeoutScope` | Timeout 실패 시 선택적으로 기록합니다. 전체 phase 제한시간 만료는 `phase`, 개별 요청 제한시간 만료 또는 Agent `504`는 `command`입니다. 둘 다 해당하면 `phase`를 우선합니다. |
 
+### Profile update command
+
+Scenario v3의 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#profile-schedules)는 Agent의 `POST /api/v1/nodes/{nodeId}/profile`을 호출하고 Agent는 Peer `POST /profile`로 전달합니다. 두 endpoint는 내부 인증·POST·단일 JSON 값을 요구하며 알 수 없는 필드를 거부하고 요청·응답을 32 KiB로 제한합니다. Agent는 `X-KPL-Node-ID`를 포함합니다. 두 경로는 정확한 Run·generation·준비 상태·Peer 개체를 검사하고 Agent는 전달 전후 Run fence를 검사합니다.
+
+요청은 `{runId, generation, revision, stage, set}`입니다. `revision`은 Run 세대 내에서 증가하는 1–2147483647 정수이며 `stage`는 `prepare` 또는 `apply`입니다. `set`의 타입과 필드는 시나리오 레퍼런스에 정의합니다. `200` 응답은 `{nodeId, peerId, revision, stage, effective}`이며 `effective`는 요청한 섹션의 완전한 구체적 설정입니다. Agent·Controller가 요청 값과 대상 식별자를 확인합니다. Prepare는 적용 없이 한 개의 준비 설정을 검증·보관합니다. Apply에는 동일 revision·패치의 준비가 필요합니다. 성공한 동일 요청은 다시 응답할 수 있지만 오래된 revision이나 같은 revision의 다른 값은 실패합니다. 신규 Peer는 Run의 최신 profile revision과 해당 패치를 상속하므로 지연된 이전 명령이 시작 설정을 되돌리지 못합니다.
+
+Controller는 전체 대상의 prepare 완료 후 apply를 시작하며 apply를 자동 재시도하지 않습니다. 로컬 네트워크 변경과 PubSub 변경은 별도 연산이므로 나중 단계 실패 시 Peer 설정도 일부만 적용됐을 수 있습니다. Peer는 실패를 기록하고 후속 profile 명령을 거부합니다. 네트워크 연산은 5초, Peer 요청은 8초, Agent 전달은 10초, Controller 전달은 12초 한도이며 취소와 각 변경의 timeout이 더 짧으면 이를 따릅니다. Peer는 잘못된 입력 `400`, 충돌·적용 오류 `409`, 취소 `503`, 기한 초과 `504`를 반환합니다. Agent는 검증·전달·응답 오류에 `502`, 잘못된 입력에 `400`을 반환합니다. 인증·메서드 오류는 `401`·`405`입니다.
+
+확인된 Peer 상태는 `profileRevision`, `runtimeProfile`, `profileAppliedAt`을 제공합니다. Agent는 응답의 변경 섹션을 합치고 더 새로운 Peer 상태로 유실된 응답을 복구할 수 있습니다. 불확실한 apply는 Agent의 `profilePending: true`를 설정하며 네트워크 적용도 불확실하면 확인될 때까지 `networkPending: true`를 설정합니다. 이전에 확인한 설정은 과거 근거이며 실패한 명령의 결과를 증명하지 않습니다. 이후 shaping 대상은 내부 생성 요청의 `networkMutable: true`로 컨테이너 `NET_ADMIN`을 준비하고 초기 상속 revision은 `profileRevision`으로 전달합니다. [설정 이벤트](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#profile-schedules)는 요청 값·확인 값·부분 실패를 구분해 보존합니다.
+
 ## 상세 Peer 로그
 
 새 Peer는 `events.jsonl`에 upstream libp2p에서 실제 제공하는 메타정보를 추가합니다. 기존 `publish`/`deliver`/`duplicate`와 메인 Metrics 집계는 유지됩니다. `messageId`는 envelope의 애플리케이션 ID 또는 raw의 `pubsub-<hex native ID>`이며, `fields.pubsubMessageId` 및 아래 상세 ID 목록은 pubsub wire ID의 hex 표현입니다.

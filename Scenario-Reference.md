@@ -146,7 +146,7 @@ node:
 
 See the [v2 reproduction audit and mapping](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction) and [churn example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/v2-churn.yaml). They cover placement (`balanced`, per-node `random`, batch `single-agent`, or explicit `agentId`), `onError: continue` for churn, `payloadEncoding: raw` for exact PubSub data length, and `topic: '*'` for all topics. Network scope and payload encoding retain their existing defaults. Worker bootstrap now uses seeded first-success selection, and the transport stack is explicitly TCP/Noise/Yamux.
 
-Peers with network conditions require Linux `NET_ADMIN` and host-kernel `sch_netem` support. The Docker runtime adds `NET_ADMIN` only to those Peers. Missing kernel support or a failed `tc` command fails node startup explicitly.
+Peers with network conditions require Linux `NET_ADMIN` and host-kernel `sch_netem` support. The Docker runtime also grants `NET_ADMIN` to joins that can receive a version 3 `schedule` network change, even before the first impairment. Missing kernel support or a failed `tc` command fails node startup explicitly.
 
 [`examples/network-conditions.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-conditions.yaml) creates two bootstrap nodes and four constrained workers, waits for initialization, publishes sample messages, and stops all nodes. Run it from the dashboard or submit it with:
 
@@ -209,7 +209,7 @@ Timers end when their Peer stops, including cancellation and repeated-run cleanu
 
 ## Scenarios and jobs
 
-The recommended scenario format is version 3 YAML. It retains version 2's execution controls, job tracking, and readiness barriers, and adds mesh freezing and graph formation. The old line-oriented `.kpl` DSL is not parsed directly; translate its commands into phases.
+The recommended scenario format is version 3 YAML. It retains version 2's execution controls, job tracking, and readiness barriers, and adds mesh freezing, graph formation and runtime profile schedules. The old line-oriented `.kpl` DSL is not parsed directly; translate its commands into phases.
 
 | Action | Purpose |
 |---|---|
@@ -217,6 +217,7 @@ The recommended scenario format is version 3 YAML. It retains version 2's execut
 | `wait-ready` | Waits until a target percentage of a group/type is ready, optionally after named jobs or a `minCount` floor. |
 | `publish` | Selects ready nodes from a group to publish messages. `deliveryWindow` sets the per-message receipt deadline (default `10s`, positive, at most `1h`). |
 | `mesh-freeze` | Version 3 only. Freezes the GossipSub mesh on Peers selected by group, KPL node IDs, or libp2p Peer IDs, and waits for acknowledgments. |
+| `schedule` | Version 3 only. Changes selected existing and future Peers' runtime profile settings at scheduled times. |
 | `topology` | Version 3 only. Generates a graph over selected Peers, prepares its connections, then installs and freezes the specified topic mesh. |
 | `leave` | Selects and stops nodes from a group. |
 | `wait` / `sleep` | Waits for a fixed duration. `sleep` is a v2-compatible alias. |
@@ -225,6 +226,49 @@ The recommended scenario format is version 3 YAML. It retains version 2's execut
 | `stop-all` / `reset` | Cancels and drains every background job, then uses the run-generation fence to stop the experiment's current and older Peer generations. `reset` is an alias. |
 
 For `join`, `count` is the exact number of create operations. For `publish` and `leave`, it is a maximum capped by the number of eligible candidate nodes; publish candidates must have PubSub and publishing enabled and must have joined the requested topic. `repeat` repeats the entire phase. On these three actions, `parallel` selects sequential or concurrent replica execution, while `parallelism` optionally caps concurrent operations. `await` defaults to `true`; setting it to `false` starts a tracked background job named by `job`, allowing later phases to run while churn or publishing continues. A `wait-jobs` phase can join selected jobs by name.
+
+### Profile schedules
+
+Version 3 `schedule` changes the effective profile of selected Peers and subsequent matching joins in the same run generation. `group`, `profile`, `type`, `role`, `nodeIds` and `peerIds` intersect. At least one of group, profile or an ID list is required. A profile selector can select several groups; a group selector changes only that group even if another group uses the same profile. Profile templates and saved scenario YAML remain unchanged. Explicit IDs must resolve to active Peers; an empty group/profile cohort still changes later matching joins. Readiness is checked before dispatch, including containers already admitted but still starting.
+
+```yaml
+- action: schedule
+  group: workers
+  profile: baseline
+  job: conditions
+  await: false
+  timeout: 2m
+  schedule:
+    reference: phase-start
+    changes:
+      - after: 10s
+        set:
+          gossipsub: {params: {d: 8}}
+          network: {delay: 100ms}
+      - after: 30s
+        set:
+          gossipsub: {params: {d: 6}}
+          network: {delay: 10ms}
+```
+
+| Schedule field | Contract |
+|---|---|
+| `reference` | `phase-start` by default, or `experiment-start` for the current Run's actual start. Each deadline is anchored once to the Controller's monotonic clock. |
+| `changes` | 1–128 cumulative patches. `after` is a required non-negative Go duration; times must strictly increase. `0s` applies immediately. Late changes execute in order without adding preceding request duration to later deadlines. |
+| `set.gossipsub.params` | `d`, `dLow`, `dHigh`, `dScore`, `dOut`, `dLazy`, `gossipFactor`, `hopwaveFactor`, `hopwaveInterval`. Omitted fields remain unchanged; explicit zero is preserved where valid. The merged degree bounds must remain valid. |
+| `set.network` | Concrete network conditions such as delay, jitter, loss, rate, scope and queue/TBF settings. Nested `schedule` and `delayDistribution` are unsupported here. |
+| Phase `timeout` | Default `2m` for each due change, including admission coordination, readiness, preparation and application. It does not include the wait until `after`. |
+| Phase `await`, `job` | Standard tracked-job semantics. Default `await: true` waits for all changes. Use `await: false` with `wait-jobs` or `onExit: drain` to overlap publishing/churn. |
+
+Only the listed runtime settings are supported; construction settings such as router, topics, heartbeat timers, queue sizes and scoring cannot be changed by this action. GossipSub changes require enabled GossipSub. Degree repair follows ordinary heartbeats; already frozen mesh membership stays frozen. Parameter changes do not guarantee an immediate target degree. HopWave factor/interval changes retain the existing activation setting.
+
+For group/profile selection, validation checks each matching join and the cumulative states of this schedule, including future joins in the generation. ID selections check actual targets at runtime. Matching joins that may receive network changes are automatically created with `NET_ADMIN`, including when initial conditions have no impairment. A `schedule` network patch cannot target a Peer with an active `network.schedule`; GossipSub-only updates may coexist with that existing local network timer. Changes to delay alone preserve the qdisc tree; structural network changes follow the existing netem replacement behavior.
+
+Before changing existing Peers, the Controller validates the full cohort and waits for every prepare acknowledgment. It dispatches up to 16 requests concurrently, then applies the same prepared values. New admissions are coordinated with this operation: an already admitted Peer joins the cohort; later admissions inherit the successful patches. Each Peer command is bounded separately (8 seconds at the Peer, 10 at the Agent, 12 at the Controller). HTTP/OS scheduling and shaping can make changes late; this is not simultaneous cluster-wide application. After apply begins, failures or missing acknowledgments may leave partial changes. They fail the action and Run; no automatic apply retry or distributed rollback is performed. Peers with failed applications reject further profile updates. Uncertain Agent network acknowledgments mark the current conditions pending until observed again.
+
+`stop-all`/`reset` cancels and drains schedule jobs and clears inherited patches for the next generation. Stop, failure and normal `onExit: cancel` cancel pending timers. A naturally completed retained Peer keeps its last applied settings, with no remaining Controller schedule job. Retry, resume and repeated Runs begin with their original templates and new schedule state. Concurrent schedules are serialized when applying; overlapping selectors with equal deadlines do not promise a seed-determined order. Use one ordered changes list or explicit job barriers when ordering matters.
+
+Controller `schedule_change` events preserve requested patches, revisions, stage, acknowledgment counts and lateness. Peer `profile_config_applied` records confirmed effective settings; `profile_config_failed` reports incomplete application. These are configuration observations, not measured latency or mesh convergence. See the [internal command API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#profile-update-command) and complete [schedule example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-schedule.yaml). Rebuild and deploy Controller, Agent and Peer images together.
 
 ### Mesh freeze
 
@@ -324,7 +368,7 @@ Saved `topology_generated`, per-node `topology_assignment` and `topology_stage` 
 | Fields | Applies to | Meaning and default |
 |---|---|---|
 | `name`, `repeat` | All actions | Display name defaults to `<action>-<phase number>`; omitted or zero `repeat` resolves to `1`. |
-| `job`, `await` | `join`, `publish`, `leave` | `await: false` creates a background job; omitted `job` becomes `phase-<phase number>`. Job IDs must be unique until `stop-all` resets tracking. |
+| `job`, `await` | `join`, `publish`, `leave`, `schedule` | `await: false` creates a background job; omitted `job` becomes `phase-<phase number>`. Job IDs must be unique until `stop-all` resets tracking. |
 | `group`, `count` | `join`, `publish`, `leave` | Required group and positive operation count. Each publish repetition selects distinct eligible publishers up to `count`. |
 | `type` | `join`, `publish`, `leave`, `wait-ready` | Chooses the join preset or filters existing nodes by resolved type. |
 | `role`, `profile`, `node` | `join` | Role is `boot` or `worker` (default); profile and inline node settings customize the preset. |
@@ -337,6 +381,7 @@ Saved `topology_generated`, per-node `topology_assignment` and `topology_stage` 
 | `jobs`, `timeout` | `wait-jobs` | Empty jobs means all tracked jobs; timeout defaults to `5m`. |
 | `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `mesh-freeze` | Version 3 selectors intersect; timeout defaults to `30s` for the whole acknowledged phase. See [mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#mesh-freeze). |
 | `topology`, `topic`, `count`, `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `topology` | Version 3 graph formation over selected Peers. Explicit topic required; optional count verifies population; omitted timeout scales with the selected population. See [topology formation](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#topology-formation). |
+| `schedule`, `group`, `profile`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `schedule` | See [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#profile-schedules); timeout applies to each due change. |
 | `duration`; `message` | `wait` / `sleep`; `log` | Positive wait duration; Controller log message. |
 
 Background-job behavior at the natural end of the phase list is controlled by top-level `onExit`. Its default, `cancel`, cancels remaining jobs and then waits for them to stop. `onExit: drain` instead waits for them to complete naturally. A naturally successful single run applies this job policy but leaves Peer containers running unless the scenario contains an explicit `stop-all`. A Dashboard/API batch submitted with `repetitions > 1` automatically fences and cleans up Peers after every iteration, including the last, so they cannot overlap the next run. This is separate from a YAML phase's `repeat` field.

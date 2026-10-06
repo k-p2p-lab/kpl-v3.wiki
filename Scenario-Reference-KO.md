@@ -146,7 +146,7 @@ node:
 
 v2 실험을 옮기실 때는 [재현 검토와 설정 대응표](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction-KO), [churn 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/v2-churn.yaml)를 참고하십시오. 여기에는 배치(`balanced`, 노드별 `random`, batch별 `single-agent`, 명시적 `agentId`), churn을 위한 `onError: continue`, 정확한 PubSub 데이터 크기를 위한 `payloadEncoding: raw`, 전체 topic 발행을 위한 `topic: '*'`를 설명합니다. Network scope와 payload encoding은 기존 기본값을 유지합니다. Worker bootstrap은 seed 기반 첫 연결 성공 선택을 사용하며 transport stack은 TCP/Noise/Yamux로 명시합니다.
 
-네트워크 조건을 적용하는 Peer에는 Linux `NET_ADMIN`과 호스트 커널의 `sch_netem` 지원이 필요합니다. Docker 런타임은 해당 Peer에만 `NET_ADMIN`을 추가합니다. 커널 지원이 없거나 `tc` 명령이 실패하면 노드 시작도 명시적인 오류로 실패합니다.
+네트워크 조건을 적용하는 Peer에는 Linux `NET_ADMIN`과 호스트 커널의 `sch_netem` 지원이 필요합니다. Docker 런타임은 version 3 `schedule`로 네트워크 변경을 받을 join에도 첫 제한 적용 전부터 `NET_ADMIN`을 부여합니다. 커널 지원이 없거나 `tc` 명령이 실패하면 노드 시작도 명시적인 오류로 실패합니다.
 
 [`examples/network-conditions.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-conditions.yaml)은 bootstrap 노드 두 개와 네트워크 조건이 적용된 worker 네 개를 생성하고, 초기화 대기와 메시지 발행 후 모든 노드를 종료합니다. 대시보드에서 실행하거나 다음과 같이 제출할 수 있습니다.
 
@@ -209,7 +209,7 @@ Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설�
 
 ## 시나리오와 잡
 
-권장 시나리오 형식은 version 3 YAML입니다. version 2의 실행 제어, job 추적과 readiness barrier를 유지하며 메시 동결과 그래프 형성을 추가합니다. 기존 줄 단위 `.kpl` DSL 자체를 직접 읽지는 않으므로 해당 명령을 phase로 변환해야 합니다.
+권장 시나리오 형식은 version 3 YAML입니다. version 2의 실행 제어, job 추적과 readiness barrier를 유지하며 메시 동결·그래프 형성·런타임 profile schedule을 추가합니다. 기존 줄 단위 `.kpl` DSL 자체를 직접 읽지는 않으므로 해당 명령을 phase로 변환해야 합니다.
 
 | Action | 역할 |
 |---|---|
@@ -217,6 +217,7 @@ Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설�
 | `wait-ready` | 필요하면 지정 job 완료 또는 `minCount` 하한을 먼저 확인한 뒤 그룹/type의 목표 준비율을 기다립니다. |
 | `publish` | 준비된 노드를 그룹에서 선택해 메시지를 발행합니다. `deliveryWindow`는 메시지별 수신 기한입니다(기본 `10s`, 양수, 최대 `1h`). |
 | `mesh-freeze` | Version 3 전용입니다. 그룹, KPL node ID 또는 libp2p Peer ID로 선택한 Peer의 GossipSub 메시를 동결하고 적용 응답을 기다립니다. |
+| `schedule` | Version 3 전용입니다. 지정한 시각에 선택한 기존·이후 입장 Peer의 런타임 profile 설정을 변경합니다. |
 | `topology` | Version 3 전용입니다. 선택한 Peer에 그래프를 생성하고 연결을 준비한 뒤 지정 토픽의 메시를 설치하고 동결합니다. |
 | `leave` | 지정 그룹에서 노드를 선택해 종료합니다. |
 | `wait` / `sleep` | 지정 시간 동안 기다립니다. `sleep`은 v2 호환 alias입니다. |
@@ -225,6 +226,49 @@ Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설�
 | `stop-all` / `reset` | 모든 background job을 취소하고 종료될 때까지 기다린 뒤 run generation fence를 사용해 해당 실험의 현재 및 이전 Peer generation을 종료합니다. `reset`은 alias입니다. |
 
 `join`에서 `count`는 정확한 생성 작업 수입니다. `publish`와 `leave`에서는 조건에 맞는 후보 노드 수로 제한되는 최댓값이며, publish 후보는 PubSub와 발행이 활성화되어 있고 요청한 topic에 참여해야 합니다. `repeat`는 phase 전체를 반복합니다. 이 세 action에서 `parallel`은 replica의 순차 또는 동시 실행을 선택하며 `parallelism`으로 최대 동시 작업 수를 제한할 수 있습니다. `await`의 기본값은 `true`입니다. `false`로 설정하면 `job` 이름으로 추적되는 background job이 시작되어 churn이나 publish가 진행되는 동안 다음 phase를 실행할 수 있습니다. 이후 `wait-jobs`에서 이름으로 선택해 기다릴 수 있습니다.
+
+### Profile schedules
+
+Version 3의 `schedule`은 선택한 Peer와 같은 Run 세대에서 이후 입장하는 Peer의 유효 profile 설정을 변경합니다. `group`, `profile`, `type`, `role`, `nodeIds`, `peerIds`는 교집합으로 적용하며 group·profile·ID 목록 중 하나 이상이 필요합니다. Profile 선택은 여러 그룹을 선택할 수 있고, group 선택은 같은 profile을 쓰는 다른 그룹에 영향을 주지 않습니다. Profile 원본과 저장 시나리오 YAML은 유지합니다. 명시적 ID는 활성 Peer에 대응해야 하며, group/profile에 현재 Peer가 없어도 이후 입장 설정은 변경합니다. 이미 접수되어 시작 중인 컨테이너도 준비 상태를 확인합니다.
+
+```yaml
+- action: schedule
+  group: workers
+  profile: baseline
+  job: conditions
+  await: false
+  timeout: 2m
+  schedule:
+    reference: phase-start
+    changes:
+      - after: 10s
+        set:
+          gossipsub: {params: {d: 8}}
+          network: {delay: 100ms}
+      - after: 30s
+        set:
+          gossipsub: {params: {d: 6}}
+          network: {delay: 10ms}
+```
+
+| Schedule 필드 | 계약 |
+|---|---|
+| `reference` | 기본 `phase-start`, 선택적으로 현재 Run의 실제 시작 기준 `experiment-start`입니다. 각 기한은 Controller의 monotonic clock에 한 번 고정합니다. |
+| `changes` | 1–128개의 누적 패치입니다. `after`는 필수인 0 이상 Go duration이며 엄격히 증가해야 합니다. `0s`는 즉시 적용합니다. 지연된 변경은 순서대로 실행하고 이전 요청 소요 시간을 다음 기한에 더하지 않습니다. |
+| `set.gossipsub.params` | `d`, `dLow`, `dHigh`, `dScore`, `dOut`, `dLazy`, `gossipFactor`, `hopwaveFactor`, `hopwaveInterval`입니다. 생략한 값은 유지하고 유효한 명시적 0을 보존합니다. 합성한 degree 범위가 유효해야 합니다. |
+| `set.network` | Delay, jitter, loss, rate, scope, queue/TBF 등의 구체적 네트워크 조건입니다. 이 위치의 중첩 `schedule`·`delayDistribution`은 지원하지 않습니다. |
+| Phase `timeout` | 각 변경 시점부터 기본 `2m`이며 입장 조정·ready 대기·준비·적용을 포함합니다. `after`까지 기다리는 시간은 제외합니다. |
+| Phase `await`, `job` | 기존 추적 잡과 같습니다. 기본 `await: true`는 전체 변경 완료를 기다립니다. 발행·churn과 병행하려면 `await: false`와 `wait-jobs` 또는 `onExit: drain`을 사용합니다. |
+
+나열한 런타임 설정을 지원하며 router·topics·heartbeat timer·queue 크기·scoring 등의 생성 설정은 이 액션으로 바꿀 수 없습니다. GossipSub 변경에는 활성 GossipSub가 필요합니다. Degree 조정은 일반 heartbeat를 따르며 이미 동결된 메시 멤버십은 유지합니다. 설정 변경이 즉시 목표 degree 달성을 보장하지는 않습니다. HopWave factor/interval 변경은 기존 활성화 상태를 유지합니다.
+
+Group/profile 선택은 validation에서 현재 세대의 이후 join을 포함한 모든 해당 join과 이 schedule의 누적 설정을 검사합니다. ID 선택은 실제 대상을 runtime에서 검사합니다. 네트워크 변경 대상이 될 수 있는 join에는 초기 제한이 없어도 `NET_ADMIN`을 자동 준비합니다. 활성 `network.schedule`이 있는 Peer에는 `schedule`의 네트워크 패치를 함께 적용할 수 없으며 GossipSub만 바꾸는 경우에는 기존 로컬 네트워크 타이머와 병행할 수 있습니다. Delay만 바꾸면 qdisc 구조를 유지하고 구조적 변경은 기존 netem 교체 동작을 따릅니다.
+
+Controller는 기존 대상 전체를 검사하고 모든 prepare 응답을 받은 다음 같은 준비 값을 적용합니다. 동시 요청은 최대 16개입니다. 이 작업과 신규 입장을 조정하여 이미 접수한 Peer는 대상에 포함하고 이후 입장 Peer에는 성공한 패치를 적용합니다. 개별 요청 한도는 Peer 8초·Agent 10초·Controller 12초입니다. HTTP·OS 스케줄링과 네트워크 조건으로 적용이 늦어질 수 있으며 클러스터 전체의 동시 적용을 보장하지 않습니다. Apply가 시작된 후 실패하거나 응답이 누락되면 일부만 적용됐을 수 있습니다. 액션과 Run은 실패하며 자동 apply 재시도나 분산 롤백은 수행하지 않습니다. 적용 실패 Peer는 후속 profile 변경을 거부합니다. Agent가 네트워크 적용을 확인하지 못하면 다시 관측될 때까지 현재 조건을 pending으로 표시합니다.
+
+`stop-all`/`reset`은 schedule 잡을 취소하고 종료를 기다린 뒤 다음 세대의 상속 패치를 비웁니다. 중지·실패·자연 종료의 `onExit: cancel`은 남은 타이머를 취소합니다. 자연 완료 후 유지되는 Peer는 마지막 적용 설정을 유지하고 Controller 예약 잡은 남지 않습니다. 재시도·이어하기·반복 Run은 원래 profile과 새 예약 상태로 시작합니다. 여러 schedule은 적용 시 직렬화하며 같은 기한에 겹치는 선택자의 순서를 seed로 고정하지 않습니다. 순서가 중요하면 하나의 변경 목록이나 명시적 잡 장벽을 사용합니다.
+
+Controller `schedule_change`는 요청 패치·revision·단계·응답 수·지연을 보존합니다. Peer `profile_config_applied`는 확인한 유효 설정을, `profile_config_failed`는 불완전 적용을 기록합니다. 이는 설정 관측이며 측정 지연이나 메시 수렴을 의미하지 않습니다. [내부 명령 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#profile-update-command)와 [전체 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-schedule.yaml)를 참고하십시오. Controller·Agent·Peer 이미지를 함께 재빌드·배포해야 합니다.
 
 ### Mesh freeze
 
@@ -324,7 +368,7 @@ Peer 명령은 최대 16개를 동시에 실행하며 각 Peer의 동시 연결 
 | 필드 | 적용 action | 의미와 기본값 |
 |---|---|---|
 | `name`, `repeat` | 모든 action | 표시 이름은 기본적으로 `<action>-<phase number>`이며 `repeat`를 생략하거나 0으로 설정하면 `1`입니다. |
-| `job`, `await` | `join`, `publish`, `leave` | `await: false`가 background job을 만들며 `job`을 생략하면 `phase-<phase number>`입니다. Job ID는 `stop-all`로 추적 상태를 초기화하기 전까지 고유해야 합니다. |
+| `job`, `await` | `join`, `publish`, `leave`, `schedule` | `await: false`가 background job을 만들며 `job`을 생략하면 `phase-<phase number>`입니다. Job ID는 `stop-all`로 추적 상태를 초기화하기 전까지 고유해야 합니다. |
 | `group`, `count` | `join`, `publish`, `leave` | 필수 group과 양수 작업 수입니다. Publish의 각 반복은 조건에 맞는 서로 다른 publisher를 최대 `count`개 선택합니다. |
 | `type` | `join`, `publish`, `leave`, `wait-ready` | Join preset을 선택하거나 적용 완료된 type으로 기존 노드를 필터링합니다. |
 | `role`, `profile`, `node` | `join` | Role은 `boot` 또는 기본값 `worker`이며 profile과 inline node 설정으로 preset을 조정합니다. |
@@ -337,6 +381,7 @@ Peer 명령은 최대 16개를 동시에 실행하며 각 Peer의 동시 연결 
 | `jobs`, `timeout` | `wait-jobs` | 빈 jobs는 추적하는 모든 job을 뜻하며 timeout 기본값은 `5m`입니다. |
 | `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `mesh-freeze` | Version 3의 선택자는 교집합이며 적용 응답까지 포함한 phase 전체 timeout은 기본 `30s`입니다. [Mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#mesh-freeze)를 참고하십시오. |
 | `topology`, `topic`, `count`, `group`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `topology` | Version 3의 선택한 Peer 대상 그래프 형성입니다. 토픽은 필수이며 선택적 count는 개체 수를 검사합니다. Timeout을 생략하면 선택 인원에 따라 계산합니다. [토폴로지 형성](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#topology-formation)을 참고하십시오. |
+| `schedule`, `group`, `profile`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `schedule` | [Profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#profile-schedules)를 참고하십시오. Timeout은 각 변경 시점부터 적용합니다. |
 | `duration`; `message` | `wait` / `sleep`; `log` | 양수 대기 시간과 Controller 로그 메시지입니다. |
 
 phase 목록이 자연스럽게 끝났을 때 background job을 처리하는 방식은 최상위 `onExit`으로 결정합니다. 기본값 `cancel`은 남은 job을 취소한 다음 종료될 때까지 기다립니다. `onExit: drain`은 job이 자연스럽게 완료될 때까지 기다립니다. 단일 실행의 자연스러운 성공에는 이 job 정책만 적용하며, 명시적인 `stop-all` phase가 없으면 Peer 컨테이너는 계속 실행됩니다. Dashboard/API에서 `repetitions > 1`로 제출한 배치는 마지막 iteration을 포함한 매 iteration 종료 때 Peer를 자동으로 fence하고 정리하여 다음 실행과 겹치지 않게 합니다. 이는 YAML phase의 `repeat`와 별개의 기능입니다.

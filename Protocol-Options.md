@@ -8,6 +8,8 @@ This reference covers the declarative node configuration for the pinned `go-libp
 
 Duration fields use Go strings such as `250ms`, `1s`, and `5m`. Numeric tuning pointers preserve explicit `0`, and boolean pointers preserve explicit `false`, wherever those values are valid. Lists and maps replace inherited lists and maps. Optional object blocks such as `score`, `peerGater`, and `discovery` replace the inherited object as a whole: repeat the settings you want to retain. A `score` block without `enabled: true` remains disabled, including after replacing an enabled profile score.
 
+Version 3 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#profile-schedules) can update a defined subset of routing parameters and network conditions on existing and future selected Peers. Construction-only settings remain fixed. The schedule reference owns supported fields, timing, selection and failure behavior.
+
 ## PubSub activation and common controls
 
 All fields in this section are under `gossipsub`. Omitted optional library settings retain the pinned library defaults. Built-in node presets can supply different mesh settings, as listed below.
