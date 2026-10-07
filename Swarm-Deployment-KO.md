@@ -161,6 +161,8 @@ Agent는 배치된 노드의 로컬 Docker socket만 사용하며 manager API �
 
 초기화는 비활성 Agent를 포함한 등록 Agent 모두의 Peer 정리 확인과 새 입장 차단을 기다립니다. 확인 응답이 없거나 초기화가 실패하면 phase를 시작하지 않습니다. 모든 Agent 활성화 후 실험 시계를 시작합니다. 식별자·복구·시간 제한은 [API 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#실험-네트워크-준비)을 참고하십시오. 모든 Swarm 노드가 Ready여야 하며 Peer overlay에는 helper 소유권 label과 기본 IPv4 설정이 필요합니다. 사용자 지정 또는 서비스가 연결된 Peer network는 거절합니다.
 
+Manager는 `docker network ls --quiet --no-trunc`의 전체 network ID를 `docker network inspect`와 비교한 뒤 네트워크를 수락합니다. Docker는 `--quiet`만 지정해도 목록 ID를 축약하므로 [Docker network 목록 문서](https://docs.docker.com/reference/cli/docker/network/ls/)를 참고하십시오. 거절 시 식별자·overlay 설정·IPAM 설정을 구분하고 관측한 값을 함께 표시합니다. 식별자 불일치는 `attachable`이나 IPv4가 꺼졌다는 의미가 아닙니다. 소유권·사용자 지정 설정·사용 중 네트워크 검사는 계속 적용합니다.
+
 **유휴 상태에서 업그레이드:** 실행·예약 실험을 완료하거나 취소하고 Peer 정리를 확인한 다음 이미지를 재빌드·게시하고 갱신한 stack을 배포합니다. Controller/Agent 네트워크 연결과 새 Manager 서비스를 함께 갱신해야 합니다. Control 노드는 manager여야 하며 보존된 데이터 volume을 이전하지 않고 ID를 바꾸지 마십시오. 소스·설정 파일만 수정해도 현재 배포가 바뀌지는 않습니다. **Preparing network** 실패 시 `sh scripts/swarm.sh logs network-manager`를 확인하십시오. 작은 호스트 간 실험과 대규모 반복 실행은 별도 운영 검증이 필요합니다.
 
 `network-manager-data`는 control 노드의 `/var/lib/kpl/network`에 할당 설정과 준비 식별자를 저장합니다. 재시작과 stack 제거 후에도 보존합니다. Gateway는 다음 정리 확인 또는 검증된 stack 제거까지 유지되어 남은 Peer의 통신을 지원하며 제어 서비스 자원 모니터링에 포함됩니다. 아래의 `reset-peer-network`는 유휴 유지보수용으로 계속 사용할 수 있고 Manager의 실행 표식도 허용합니다.
