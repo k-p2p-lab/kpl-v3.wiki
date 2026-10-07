@@ -163,6 +163,10 @@ Agent는 배치된 노드의 로컬 Docker socket만 사용하며 manager API �
 
 Manager는 `docker network ls --quiet --no-trunc`의 전체 network ID를 `docker network inspect`와 비교한 뒤 네트워크를 수락합니다. Docker는 `--quiet`만 지정해도 목록 ID를 축약하므로 [Docker network 목록 문서](https://docs.docker.com/reference/cli/docker/network/ls/)를 참고하십시오. 거절 시 식별자·overlay 설정·IPAM 설정을 구분하고 관측한 값을 함께 표시합니다. 식별자 불일치는 `attachable`이나 IPv4가 꺼졌다는 의미가 아닙니다. 소유권·사용자 지정 설정·사용 중 네트워크 검사는 계속 적용합니다.
 
+자동 초기화 시 `network inspect`에는 실험 gateway와 함께 Docker 내부 `lb-<network-name>` sandbox가 표시될 수 있습니다. Manager는 해당 Peer overlay에 맞는 키와 `<network-name>-endpoint` 이름, Docker 형식의 endpoint ID가 모두 일치하는 경우에만 내부 항목으로 구분합니다. 이를 일반 컨테이너로 조회하거나 삭제하지 않고 Docker가 수명주기를 관리하게 합니다. 나머지 endpoint는 계속 gateway 소유권 검사를 거칩니다. 다른 컨테이너가 남아 있거나 조회할 수 없으면 초기화를 거부하며 endpoint 키·이름을 표시하고 조회 오류가 있으면 함께 보존합니다. 서비스 참조와 원격 attachment에 대한 거부도 유지합니다. [Docker LB sandbox 명명 구현](https://github.com/moby/moby/blob/v28.5.1/libnetwork/network.go#L1981)을 참고하십시오.
+
+자동 교체는 Docker의 삭제 반영 지연을 고려해 이전 Peer network 이름이 사라질 때까지 기다린 뒤 새 네트워크를 만듭니다. 일시적인 `network with name ... already exists` 거절은 제한 시간 안에서 상태를 확인하고 재시도합니다. 다른 실행의 교체 네트워크가 나타나면 그대로 보존하고 충돌로 보고합니다. 시간 제한과 생성 응답이 불확실한 경우의 복구는 [네트워크 준비 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#실험-네트워크-준비)를 참고하십시오.
+
 **유휴 상태에서 업그레이드:** 실행·예약 실험을 완료하거나 취소하고 Peer 정리를 확인한 다음 이미지를 재빌드·게시하고 갱신한 stack을 배포합니다. Controller/Agent 네트워크 연결과 새 Manager 서비스를 함께 갱신해야 합니다. Control 노드는 manager여야 하며 보존된 데이터 volume을 이전하지 않고 ID를 바꾸지 마십시오. 소스·설정 파일만 수정해도 현재 배포가 바뀌지는 않습니다. **Preparing network** 실패 시 `sh scripts/swarm.sh logs network-manager`를 확인하십시오. 작은 호스트 간 실험과 대규모 반복 실행은 별도 운영 검증이 필요합니다.
 
 `network-manager-data`는 control 노드의 `/var/lib/kpl/network`에 할당 설정과 준비 식별자를 저장합니다. 재시작과 stack 제거 후에도 보존합니다. Gateway는 다음 정리 확인 또는 검증된 stack 제거까지 유지되어 남은 Peer의 통신을 지원하며 제어 서비스 자원 모니터링에 포함됩니다. 아래의 `reset-peer-network`는 유휴 유지보수용으로 계속 사용할 수 있고 Manager의 실행 표식도 허용합니다.
