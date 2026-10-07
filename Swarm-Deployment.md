@@ -229,6 +229,7 @@ Makefile targets forward `NODES` unchanged, so `make swarm-add-node NODES='--wor
 | `sh scripts/swarm.sh add-node worker-c` | Add an Agent placement node to the existing service. Requires Linux, Ready, and Active status |
 | `sh scripts/swarm.sh remove-node worker-b` | Exclude the target node from the service, confirm clean Agent shutdown, then remove its placement label |
 | `sh scripts/swarm.sh remove` | Directly delete stack services, including unhealthy tasks; retain data volumes and the Peer network |
+| `sh scripts/swarm.sh reset-peer-network` | Recreate an unused helper-owned Peer overlay after stack removal; preserve its IPv4 allocation settings |
 
 For web access and login records, use `logs access` and `logs auth`. To read a Controller on another node, add `--context NAME` for that node’s Docker daemon while keeping the caller connected to a manager. See [web access and authentication logs](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring#web-access-and-authentication-logs) for examples and file retention.
 
@@ -237,6 +238,26 @@ After a server is added, subsequent joins can use its capacity; existing Peers d
 A full `remove` verifies that the configured stack contains only recognized KPL services, then deletes those service IDs with `docker service rm`. It follows with `docker stack rm` to remove stack-owned configs and monitoring networks, and confirms that no stack services remain. Failed/rejected tasks, missing history, and offline workers do not block this path. Placement labels are cleared afterward on a best-effort basis: lookup/update failures are reported, and another `remove` retries remaining stack resources and labels even when services are already gone. Manager API errors or services still present cause a nonzero exit. Experiment, Prometheus, and Grafana **data volumes and the external Peer network are preserved**.
 
 `remove-node` still excludes the selected nodes from the Agent service, waits for clean container exits, then clears their placement labels and temporary exclusions. Clearing labels first can cause Swarm to record even a clean exit as `Rejected`. Offline nodes, failed tasks (including retained historical failures), and missing task history stop this command because Peer cleanup cannot be verified. Placement changes already performed are not rolled back; inspect the reported tasks/nodes before retrying. To run an Agent again, `add-node` also clears any remaining exclusion.
+
+### Recreate the Peer overlay during maintenance
+
+Repeated container creation and removal can expose Docker overlay synchronization problems. An IP allocation failure at container startup and a TCP timeout between already Ready Peers require different diagnosis. Check Docker daemon logs on the affected hosts for repeated `peerDbAdd` conflicts, `Neighbor entry already present`, bulk-sync failures, and growing NetworkDB queues. Container cleanup completion does not prove that remote overlay tables have converged. IP assignment remains Docker IPAM's responsibility; KPL does not implement a modulo IP allocator.
+
+After finishing or canceling experiments and queued submissions, confirm Peer cleanup and preserve the results. Record the current Agent node selection before removing services: `remove` clears their placement labels. Then remove the stack separately using the procedure above. With every Swarm node Ready and the old network unused, run:
+
+```sh
+sh scripts/swarm.sh reset-peer-network
+# Redeploy separately to the previously selected nodes; substitute their IDs/names.
+sh scripts/swarm.sh deploy worker-a worker-b
+```
+
+The reset command uses the loaded `KPL_STACK_NAME` and `KPL_PEER_NETWORK`. It refuses to proceed while any service in that stack remains, including an otherwise idle Controller. It also rejects unavailable nodes, locally attached containers, missing/ambiguous networks, foreign or missing ownership labels, and failed inspections. Docker's removal API rejects service references and active network-attachment tasks on other nodes. Do not run deployment or other network maintenance concurrently with reset; inspection does not lock the cluster.
+
+Only the helper-created baseline is supported: a Swarm-scoped attachable IPv4 overlay, default IPAM, one subnet, the two KPL ownership labels, and no custom driver/IPAM options, address ranges, auxiliary addresses, or extra labels. Docker's generated VXLAN ID is replaced. The existing subnet and gateway are preserved, including when `KPL_PEER_SUBNET` was omitted during creation; a configured subnet mismatch fails before deletion. Custom/encrypted networks require a separate operator-reviewed reconstruction procedure.
+
+The command rechecks preconditions, removes the captured network ID, creates the replacement, and verifies its settings and new ID. It does not stop services, disconnect containers, restart Docker, change configuration or placement labels, delete volumes, or deploy automatically. Data retention follows the [storage contract](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#data-storage-and-restart). There is no force override. Each Docker call is bounded by `KPL_DOCKER_TIMEOUT`.
+
+Before deletion it prints the exact reconstruction command. If removal, creation, or verification fails, the command exits unsuccessfully and reports the uncertain or incomplete state. Inspect the network before retrying: a timed-out request may already have succeeded. Use the printed reconstruction command only if the network is absent; do not delete an existing replacement to retry. Once redeployed, verify cross-host connectivity with a small experiment before returning to repeated large runs. Recreating the overlay is a recovery operation, not a guarantee against recurrence of Docker synchronization problems. This host-side script change requires no KPL image rebuild.
 
 ## Dashboard login
 

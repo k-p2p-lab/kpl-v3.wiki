@@ -12,11 +12,19 @@ Use this guide after [Swarm deployment](https://github.com/k-p2p-lab/kpl-v3/wiki
 2. Use **Validate** and inspect Agent availability. Validation checks the input, not runtime capacity or connectivity. [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml) is a small first experiment.
 3. Set **Runs**, then choose **Run**. Follow **Experiment progress** and inspect the resulting records in [Saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results).
 
+## Queue the next experiments
+
+You can submit **Run experiment → Run** repeatedly while another experiment runs. Each accepted submission joins the Controller's FIFO queue; all repetitions of one submission run before the next submission. Retry, continuation and **Add runs** also join this queue. The submitted YAML, seeds and inherited result group are captured at admission. Closing the browser does not cancel accepted work.
+
+**Experiment progress** shows how many submissions are ahead of each waiting batch. Its stop control cancels only that submission, including its repetitions. Stopping or failing the active batch cancels its own remaining repetitions, then the Controller advances to the next submission after Peer cleanup and final telemetry collection. A successful single run's retained Peers are also removed before another submission starts. If cleanup cannot be confirmed, the next submission stays queued with **Waiting for previous Peer cleanup** and the Controller retries every three seconds after each failed attempt. Canceling that waiter does not bypass cleanup for later submissions.
+
+Waiting does not advance a run's start time, phase timeout or `schedule` clock. Controller restarts retain the reserved results as `interrupted`; use **Retry experiment** / **Retry from run** to recover them manually. The Controller does not automatically replay the queue after restart.
+
 ## Run the same scenario several times
 
 In **Run experiment**, paste the YAML and set **Runs** beside **Run** to an integer from 1 to 100. The Controller queues all iterations and executes them sequentially, even if you close the browser. Each iteration gets a unique run ID, a separate result directory, and `batchId`, `iteration`, and `repetitions` in its metadata.
 
-For more than one iteration, the Controller cancels or drains background jobs according to the scenario's exit policy, fences and removes that iteration's Peers, and refreshes Agent state before starting the next iteration. An execution or cleanup failure cancels all remaining iterations. **Stop batch** on any running or queued member cancels the active iteration and the remaining queue. Other independently submitted experiments can still run concurrently; keep them stopped when comparing repetitions.
+For more than one iteration, the Controller cancels or drains background jobs according to the scenario's exit policy, fences and removes that iteration's Peers, and refreshes Agent state before starting the next iteration. An execution or cleanup failure cancels all remaining iterations of that batch. **Stop batch** on any running or queued member cancels that submission's active iteration and remaining repetitions. Other submissions keep their place in the queue.
 
 The scenario YAML is unchanged in every iteration. An explicit nonzero `seed` is reused; zero or an omitted seed creates a new recorded seed per iteration. Reusing a seed repeats sampling inputs, but Docker timing, eligible populations, and network execution can still differ. Queues are not automatically resumed after a Controller restart. Retained `queued` or `running` records are displayed as `interrupted`.
 
@@ -73,11 +81,11 @@ Both modes wait for prior Peer cleanup before new work starts. Resolve unreachab
 
 ## Progress and result order
 
-**Experiment progress** shows running runs first, queued runs next, and terminal runs last. **Saved results** serves a different task: iterations within a batch stay in numeric **Run n of M** order, with previous attempts separate. See [result browsing](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) for filters, exports, and deletion.
+**Experiment progress** shows running runs first, queued runs in submission order next, and terminal runs last. Repetitions within each queued submission stay in numeric order. **Saved results** serves a different task: iterations within a batch stay in numeric **Run n of M** order, with previous attempts separate. See [result browsing](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) for filters, exports, and deletion.
 
 ## Estimated finish times
 
-**Experiment progress** shows **Est. finish** and approximate remaining time for each running or queued Run. A summary above the cards shows **Group est. finish** for each active repeated series. Times use the browser's local time zone; remaining time is calculated by the Controller, including earlier Runs in the same group's queue. Separate groups execute independently.
+**Experiment progress** shows **Est. finish** and approximate remaining time for each running or queued Run. A summary above the cards shows **Group est. finish** for each active repeated series. Times use the browser's local time zone; remaining time is calculated by the Controller, including earlier Runs in the same group's queue. Submissions behind another batch, or waiting for previous Peer cleanup, show **Estimating…** until they can start; no absolute finish is promised while that preceding work is unresolved.
 
 The initial **Scenario estimate** combines waits, repeats and sampled intervals while accounting for overlapping background jobs, `wait-jobs`, `stop-all`, and `onExit`. Readiness barriers initially use their configured timeout allowance. Request counts use the configured maxima; actual eligible publishers/leavers may be fewer. Node startup, capacity waits, request processing and cleanup are not known in advance. As phases finish, their actual boundaries replace predictions. Completed successful Runs in the same active group supply average phase and total times, including cleanup, for later estimates; **Based on N completed runs** identifies this correction.
 

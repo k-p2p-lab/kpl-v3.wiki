@@ -178,6 +178,8 @@ JSON
 
 ## 실행 제출, 중지와 관측
 
+신규 제출·재시도·이어하기·추가 실행은 Controller 전체의 접수 순서 대기열을 공유합니다. `202`는 접수 완료이며 즉시 실행을 뜻하지 않습니다. 차례가 오기 전에는 첫 Run도 `state: "queued"`, 0인 `startedAt`을 유지하며 여러 제출을 예약할 수 있습니다. 실시간 experiment의 선택 필드 `queuePosition`은 앞선 제출 수(회차 수 아님)이고 0이면 생략합니다. 같은 제출의 반복은 동일한 위치를 사용하며 결과 manifest에는 저장하지 않습니다. 실패·취소는 해당 제출의 남은 반복만 끝내고, 이전 Peer 정리 확인 후 다음 제출을 시작합니다. 정리가 실패하면 다음 제출의 `phaseName`에 원인을 표시하며 자동 재시도합니다. 그 대기 항목을 중지해도 이후 제출의 정리 조건은 유지됩니다. 단일 Run이 유지한 Peer도 다음 제출 전에 정리합니다. 예약 대기는 phase나 schedule 시간을 소모하지 않습니다. Controller 재시작 후 남은 예약은 `interrupted`로 표시하며 수동 복구합니다. [실험 예약](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO#다음-실험-예약)을 참고하십시오.
+
 `POST /api/v1/experiments`는 첫 run의 experiment 객체와 `202`를 반환합니다. `{scenario, repetitions, scenarioId?}`를 제출하려면 `Content-Type: application/json`을 사용하십시오. `scenario`는 YAML 문자열이며 `repetitions`를 생략하면 기본값은 `1`입니다. 선택적인 `scenarioId`는 그룹을 상속할 저장 시나리오를 식별합니다. 다른 content type은 원시 YAML로 처리합니다. 원시 YAML과 JSON에서 해석한 `scenario` 문자열의 한도는 각각 1 MiB입니다. JSON 요청 본문은 escape를 고려해 `6 * 1 MiB + 64 KiB`까지 허용합니다. 요청 본문 자체가 한도를 넘으면 `413`, 해석한 YAML 문자열이 한도를 넘거나 scenario/repetition이 유효하지 않으면 `400`입니다.
 
 `scenarioId`는 소문자 16진수 32자로 된 저장 시나리오 ID입니다. Controller는 제출한 `scenario` 본문을 실행하므로 편집기의 미저장 변경도 사용할 수 있습니다. 신규 접수 시 `scenario:<scenarioId>`의 현재 소속을 읽고 `batch:<newBatchId>`에 복사합니다. `repetitions`가 `1`이어도 배치 키를 사용합니다. 시나리오에 그룹이 없거나 ID를 생략하거나 원시 YAML로 제출하면 결과는 Ungrouped가 됩니다. 이후 원본 시나리오를 이동·삭제해도 복사한 소속을 바꾸지 않습니다. 재시도·이어하기·추가 실행은 기존 결과 소속을 유지합니다. 잘못된 ID는 `400`, 신규 접수 시 저장 시나리오가 없으면 `404`입니다. 저장 시나리오 읽기 오류와 그룹 조회·저장 실패는 `500`, 소속 개수 한도 초과는 `400`을 반환합니다. 초기 그룹 소속은 실행 접수 확정 전에 저장하므로 이 오류들은 실험 시작 전에 접수를 거부합니다.

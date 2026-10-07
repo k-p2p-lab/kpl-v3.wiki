@@ -12,11 +12,19 @@
 2. **Validate**를 누르고 Agent 가용 상태를 확인합니다. 검증은 입력을 검사하며 실행 용량·연결까지 확인하지 않습니다. 작은 첫 실험은 [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml)을 사용할 수 있습니다.
 3. **Runs**를 지정하고 **Run**을 누릅니다. **Experiment progress**에서 진행을 확인하고 기록은 [Saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO)에서 확인합니다.
 
+## 다음 실험 예약
+
+다른 실험이 실행 중이어도 **Run experiment → Run**을 여러 번 제출할 수 있습니다. 접수한 순서대로 Controller 대기열에 들어가며, 한 제출의 반복 회차가 모두 끝난 다음 제출을 실행합니다. 재시도·이어하기·**Add runs**도 같은 대기열을 사용합니다. YAML·seed·상속한 결과 그룹은 접수 시 확정합니다. 브라우저를 닫아도 접수한 작업은 유지됩니다.
+
+**Experiment progress**에서 대기 중인 배치 앞에 몇 개의 제출이 있는지 표시합니다. 해당 항목의 중지 버튼은 그 제출과 반복 회차만 취소합니다. 실행 중인 배치를 중지하거나 실행이 실패하면 그 배치의 남은 회차만 취소하고, Peer 정리와 최종 telemetry 수집 후 다음 제출로 넘어갑니다. 성공한 단일 Run이 유지한 Peer도 다음 제출 시작 전에 제거합니다. 정리를 확인하지 못하면 다음 제출은 **Waiting for previous Peer cleanup**으로 대기하며, 정리 시도가 실패할 때마다 3초 후 재시도합니다. 그 대기 항목을 취소해도 이후 제출이 정리를 건너뛰지는 않습니다.
+
+예약 대기 시간은 Run 시작 시각·phase timeout·`schedule` 시계에 포함하지 않습니다. Controller 재시작 시 예약한 결과는 `interrupted`로 남으며 **Retry experiment** / **Retry from run**으로 수동 복구합니다. 재시작 후 대기열을 자동 재실행하지 않습니다.
+
 ## 같은 시나리오 여러 번 실행
 
 **Run experiment**에서 YAML을 입력하고 **Run** 옆의 **Runs**를 1~100 정수로 지정하십시오. Controller가 모든 회차를 대기열에 등록한 뒤 순서대로 실행하므로 브라우저를 닫아도 계속됩니다. 회차마다 고유 run ID, 별도 결과 디렉터리, 메타데이터의 `batchId`, `iteration`, `repetitions`가 부여됩니다.
 
-2회 이상이면 각 회차의 종료 정책에 따라 백그라운드 작업을 취소하거나 완료까지 기다리고, 해당 회차의 Peer 생성을 차단하고 제거한 뒤 Agent 상태를 갱신해야 다음 회차가 시작됩니다. 실행·정리 실패는 남은 회차를 취소합니다. 실행 중이거나 대기 중인 항목의 **Stop batch**는 현재 회차와 나머지 대기열을 함께 취소합니다. 별도로 제출한 다른 실험은 동시에 실행될 수 있으므로 반복 결과 비교 시 중지해 두십시오.
+2회 이상이면 각 회차의 종료 정책에 따라 백그라운드 작업을 취소하거나 완료까지 기다리고, 해당 회차의 Peer 생성을 차단하고 제거한 뒤 Agent 상태를 갱신해야 다음 회차가 시작됩니다. 실행·정리 실패는 해당 배치의 남은 회차를 취소합니다. 실행 중이거나 대기 중인 항목의 **Stop batch**는 그 제출의 현재 회차와 나머지 반복만 취소합니다. 다른 제출의 대기 순서는 유지합니다.
 
 모든 회차의 YAML은 동일합니다. 명시한 0이 아닌 `seed`는 재사용하고, 0이거나 생략되면 회차별로 새 seed를 생성해 기록합니다. 동일 seed는 표본 추출 입력을 반복하지만 Docker 타이밍, 후보 집합, 네트워크 실행 결과까지 동일하게 만들지는 않습니다. Controller 재시작 시 대기열을 자동으로 재개하지 않으며 남은 `queued`·`running` 기록은 `interrupted`로 표시합니다.
 
@@ -73,11 +81,11 @@ Controller 재시작 후에도 저장 결과에서 재개할 수 있습니다. �
 
 ## 진행과 결과의 정렬
 
-**Experiment progress**는 진행 중 → 대기 → 종료 순서로 표시합니다. **Saved results**의 배치 내부는 **Run n of M**의 회차 숫자 순서를 유지하며 이전 시도는 별도로 표시합니다. 검색·내보내기·삭제는 [결과 관리](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO)를 참고하십시오.
+**Experiment progress**는 진행 중 → 제출 순서의 대기 항목 → 종료 순서로 표시합니다. 대기 중인 같은 제출의 반복은 회차 숫자 순서를 유지합니다. **Saved results**의 배치 내부는 **Run n of M**의 회차 숫자 순서를 유지하며 이전 시도는 별도로 표시합니다. 검색·내보내기·삭제는 [결과 관리](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO)를 참고하십시오.
 
 ## 예상 종료 시각
 
-**Experiment progress**의 실행 중·대기 중인 각 Run에 **Est. finish**와 대략적인 남은 시간을 표시합니다. 카드 위 요약에는 진행 중인 반복 실행 그룹별 **Group est. finish**가 표시됩니다. 종료 시각은 브라우저의 현지 시간대이며, 남은 시간은 Controller가 같은 그룹에서 먼저 실행될 Run의 대기 시간까지 포함해 계산합니다. 서로 다른 그룹은 독립적으로 실행됩니다.
+**Experiment progress**의 실행 중·대기 중인 각 Run에 **Est. finish**와 대략적인 남은 시간을 표시합니다. 카드 위 요약에는 진행 중인 반복 실행 그룹별 **Group est. finish**가 표시됩니다. 종료 시각은 브라우저의 현지 시간대이며, 남은 시간은 Controller가 같은 그룹에서 먼저 실행될 Run의 대기 시간까지 포함해 계산합니다. 앞선 배치나 이전 Peer 정리를 기다리는 제출은 시작 가능할 때까지 **Estimating…**으로 표시하며, 선행 작업이 해결되기 전에 확정적인 종료 시각을 제시하지 않습니다.
 
 초기 **Scenario estimate**는 대기 시간, 반복 횟수와 샘플링한 interval을 계산하고 백그라운드 작업의 겹침, `wait-jobs`, `stop-all`, `onExit`을 반영합니다. 준비 배리어는 처음에 설정된 timeout을 시간 여유로 사용합니다. 요청 수는 설정된 최댓값을 사용하므로 실제 publish·leave 후보가 적으면 더 빨리 끝날 수 있습니다. 노드 기동, 용량 대기, 요청 처리와 정리 시간은 사전에 알 수 없습니다. 단계가 끝나면 실제 시작·종료 시각으로 예측을 갱신하고, 같은 진행 중 그룹에서 성공한 Run의 평균 단계 시간과 정리를 포함한 전체 소요 시간으로 이후 추정치를 보정합니다. 이때 **Based on N completed runs**로 보정 근거를 표시합니다.
 
