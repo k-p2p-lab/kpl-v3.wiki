@@ -30,6 +30,12 @@ Names are trimmed, required, limited to 128 Unicode characters, and cannot conta
 
 The library name and YAML's top-level `name` are independent: the former labels the saved editor input, while the latter names experiment runs. Saving validates the [scenario schema](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference); it does not reserve Agent capacity or test Docker, kernel support, or connectivity.
 
+## Download selected scenarios
+
+In **Saved scenarios**, choose **Select**, check the desired items, and choose **Download ZIP**. **Select visible** selects the current group/search matches. The ZIP contains one `<saved scenario name>.yaml` per selected record, with its stored YAML unchanged. Unsaved editor changes are excluded. Filenames preserve Unicode, replace unsafe characters, shorten long names, and add numeric suffixes when names collide. Extract the YAML files to import them with **Choose files**; group membership is not part of the YAML export.
+
+Preparation and download limits are defined in the [bulk download API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#bulk-downloads).
+
 ## Shared groups
 
 **Saved scenarios** and **Saved results** use the same groups. The **Group** filter is shared between these views in the current page: choosing a group in one view also filters the other. **All groups** shows every group; **Ungrouped** shows items without a group. Search and result status filters further narrow the displayed items.

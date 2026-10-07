@@ -24,6 +24,8 @@ Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/�
 
 상세 점수는 **GossipSub → Peer Scores**에 P1~P7, P3b, 토픽 cap 조정값, 대응하는 총점으로 표시합니다. 구성요소 관측값이 없어도 개별 결과와 배치 평균의 항목을 유지하고, 이미지에 **N/A · No recorded score component samples**를 표시합니다. 실제로 측정한 0은 0으로 그립니다. 배치 평균은 구성요소 표본이 없는 Run을 제외하고 기여 Run 수를 유지합니다. 재분석은 독립된 [점수 구성요소 시계열](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO#score-component-timelines)을 사용해 이전 일반 관측 축약에서 제외된 원본 측정값을 복원합니다. 원본 관측에 없는 측정값을 만들지는 않습니다. [수집 한계](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO#스코어-구성-항목-측정)를 참고하십시오.
 
+이미지 ZIP 파일명은 기존 이름 앞에 대괄호로 감싼 실험 이름을 붙입니다. 개별 결과는 `[ER 실험]-<run-id>-images.zip`, 배치 평균은 `[ER 실험]-<batch-id>-batch-mean-images.zip` 형식입니다. Unicode 이름은 유지하고 파일명에 사용할 수 없는 문자는 치환하며 긴 접두사는 줄입니다. 이름이 없으면 결과 ID를 사용합니다. ZIP 안의 파일명은 기존 Run·배치 식별자를 유지합니다.
+
 ## 결과별 이미지
 
 - 기존 v3 지연 CDF·히스토그램, 메시지 활동, Peer 점수, lifecycle.

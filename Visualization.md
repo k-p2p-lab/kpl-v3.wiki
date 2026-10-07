@@ -22,6 +22,8 @@ Point marks are minimal so connected series appear as lines; isolated observatio
 
 Detailed scoring appears under **GossipSub → Peer Scores**: P1–P7, P3b, the topic cap adjustment, and the matching total. These entries remain visible in individual and batch views when component measurements are absent; their images show **N/A · No recorded score component samples**. Measured zero contributions still plot as zero. Batch means exclude runs without component samples and retain contributing-run counts. Reanalysis recovers source measurements omitted by earlier general observation downsampling, using the independent [score component timeline](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics#score-component-timelines). It cannot recreate measurements absent from the source observations; see [collection limits](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options#score-component-measurements).
 
+Image ZIP filenames begin with the experiment name in brackets, followed by the existing filename: `[ER experiment]-<run-id>-images.zip` for an individual result and `[ER experiment]-<batch-id>-batch-mean-images.zip` for a batch mean. Unicode names are preserved; unsafe filename characters are replaced and long prefixes shortened. An absent name falls back to the result ID. Names inside the ZIP keep their existing Run/batch identifiers.
+
 ## Available images
 
 - Existing v3 latency CDF/histogram, message activity, scores and peer lifecycle.

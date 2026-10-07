@@ -52,6 +52,8 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` / `HEAD` | `/api/v1/analysis-jobs/{id}/summary?jobId={jobId}` | 비교용 경량 분석 JSON. 메시지별 경로와 원본 시계열을 제외하고 집계·분포·적합 결과를 반환 |
 | `GET` / `POST` | `/api/v1/batch-analysis-jobs/{batchId}` | 동일 반복 실험의 통합 평균 작업 상태 조회 / 시작. `?refresh=1`은 새 로그 경계로 갱신 |
 | `GET` / `HEAD` | `/api/v1/batch-analysis-jobs/{batchId}/result?jobId={jobId}` | 저장된 통합 평균과 개요용 run별 입력 다운로드 |
+| `POST` | `/api/v1/downloads` | 선택한 시나리오·Run의 ZIP 다운로드 준비 |
+| `GET` | `/api/v1/downloads/{ticket}` | 인증 후 만료 시간이 있는 일회용 티켓을 소모하고 ZIP 전송 |
 | `GET` / `HEAD` | `/api/v1/experiments/{id}/download` | 시나리오·메타데이터·이벤트·선택적 관측 파일·파생 지표를 ZIP으로 다운로드하거나 응답 본문 없이 크기 계산 |
 | `POST` | `/api/v1/experiments` | YAML 1회 실행 또는 JSON `{scenario, repetitions}`로 1~100회 순차 실행 |
 | `POST` | `/api/v1/experiments/{id}/stop` | `X-KPL-Execution`으로 지정한 실행을 취소한 뒤 제한 시간 내 job 종료와 generation-fenced Peer cleanup 수행. 누락·과거 실행 ID는 `409` |
@@ -241,13 +243,23 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 
 `DELETE /api/v1/result-batches/{batchId}`는 로그인 세션과 정확한 배치 ID를 사용합니다. 파일을 삭제하기 전에 전체 구성원을 검사하며 실행·정리 중인 run이나 구성원의 ZIP 다운로드가 있으면 `409`를 반환합니다. 실패·취소 run을 포함한 모든 저장 구성원, 개별 분석, 별도 통합 평균을 제거합니다. 성공 시 `200`과 `{"deletedIds":["run-id", "..."]}`를 반환하며 그룹이 없으면 `404`입니다. 원본 없이 남은 통합 평균도 제거할 수 있습니다. 저장 장치 오류는 `500`이며 일부 삭제가 끝났을 수 있으므로 목록을 갱신하고 저장 오류를 해결한 뒤 재시도하십시오. 브라우저는 요청에 30초 제한 시간을 적용하며 그 이후에도 Controller에서 완료될 수 있습니다.
 
-대시보드는 용량 표시를 위한 `HEAD` 요청이나 ZIP 크기 재측정 타이머를 실행하지 않습니다. 직접 호출하는 `HEAD /api/v1/experiments/RUN_ID/download`는 기존처럼 ZIP encoder를 바이트 counter에 실행하여 정확한 `Content-Length`를 반환하며, 실제 GET 다운로드도 해당 측정을 사용합니다. ZIP은 메모리나 디스크에 통째로 보관하지 않고 스트리밍합니다. 같은 run의 동시 측정은 공유하고 서로 다른 run의 측정은 최대 두 개로 제한합니다. 기존 API 호환성을 위해 목록은 준비된 ZIP 크기가 유효하면 `downloadBytes`도 제공하지만 화면은 이를 사용하지 않습니다.
+대시보드는 용량 표시를 위한 `HEAD` 요청이나 ZIP 크기 재측정 타이머를 실행하지 않습니다. 직접 호출하는 `HEAD /api/v1/experiments/RUN_ID/download`는 기존처럼 ZIP encoder를 바이트 counter에 실행하여 정확한 `Content-Length`를 반환하며, 개별 GET 다운로드도 해당 측정을 사용합니다. 일괄 다운로드는 크기를 미리 계산하지 않고 전송합니다. ZIP은 메모리나 디스크에 통째로 보관하지 않고 스트리밍합니다. 같은 run의 동시 측정은 공유하고 서로 다른 run의 측정은 최대 두 개로 제한합니다. 기존 API 호환성을 위해 목록은 준비된 ZIP 크기가 유효하면 `downloadBytes`도 제공하지만 화면은 이를 사용하지 않습니다.
 
 Pending publication이 없으면 파일과 상태가 같은 동안 측정한 바이트 수를 유지하면서 HEAD 또는 다운로드마다 정밀도를 유지한 새 export 시각을 기록합니다. 저장 방식이 고정된 `export.json`에는 고정 폭 시각 문자열을 사용하므로 시각이 바뀌어도 인코딩 길이는 같습니다. Stable 목록 행에는 `downloadSizeMaxAgeMs`가 없고 stable HEAD 응답에는 `X-KPL-Result-Size-Max-Age-Ms`가 없습니다. Pending publication이 있으면 바이트 수와 export 경계를 짧게 함께 재사용합니다. 목록 행은 `downloadSizeMaxAgeMs`를 포함하고 HEAD는 `X-KPL-Result-Size-Max-Age-Ms`를 제공합니다. 두 값은 서버의 남은 cache 유효 시간에서 응답 안전 여유 1초를 뺀 양의 밀리초이므로 client와 server의 시계가 일치하지 않아도 됩니다. 준비된 값을 처음 확인한 목록만 유효 시간을 한 번 연장하고, 연장한 경계에서 계산한 max age를 응답하므로 바로 이어지는 GET이 표시 크기와 일치합니다. 목록을 반복해서 새로고침해도 deadline이 계속 밀리지는 않습니다. 안전 여유를 제외하고 남은 유효 시간이 없으면 목록은 `downloadBytes`와 `downloadSizeMaxAgeMs`를 모두 생략하고, HEAD는 응답 전에 새 경계를 측정합니다.
 
 Controller 시작 후 첫 HEAD나 원본 파일·상태 변경 뒤에는 캡처한 파일을 읽고 지표를 다시 구성해야 하며, pending 결과는 짧은 cache가 만료된 뒤 이 작업을 반복합니다. 측정 slot 대기, 원본 로그 읽기와 재구성한 지표 집계 단계에서 HTTP 요청 취소를 확인하며, 취소된 요청은 server error 응답 없이 중단합니다. 저장한 이벤트 로그가 크면 측정 시간이 길어질 수 있습니다. 이 비용은 직접 요청한 HEAD나 실제 다운로드에만 발생하며, 화면의 원본 용량 표시에는 필요하지 않습니다.
 
 ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 ID·메시지/수신 쌍에 비례한 메모리가 필요합니다.
+
+## 일괄 다운로드
+
+`POST /api/v1/downloads`는 `{"kind":"scenarios","ids":["scenario-id"]}` 또는 `{"kind":"results","ids":["run-id"]}`를 받습니다. 결과 ID는 배치 구성원을 포함한 개별 Run ID이며 대시보드가 선택한 배치를 Run 목록으로 확장해 전송합니다. 일반 로그인 세션과 `X-KPL-Request: dashboard`가 필요합니다. 요청당 ID 1~2,000개, JSON 본문 512 KiB까지 허용하며 중복 ID는 제거합니다. 검증은 로컬 메타데이터만 읽고 보관된 원본 로그는 열지 않습니다.
+
+성공하면 `201`과 `{"url":"/api/v1/downloads/<ticket>","count":1,"expiresAt":"<UTC timestamp>"}`를 반환합니다. 잘못된 선택은 `400`, 없는 항목은 `404`, 읽을 수 없는 메타데이터는 `500`, 대기 티켓 저장소가 가득 차면 `429`입니다. 티켓은 10분 뒤 만료되고 메모리에만 보관하므로 Controller 재시작 시 무효화됩니다. 대기 티켓은 최대 16개입니다.
+
+로그인 상태에서 반환된 URL로 `GET`하면 티켓을 소모하고 `scenarios-<UTC timestamp>.zip` 또는 `results-<UTC timestamp>.zip` 첨부 파일을 스트리밍합니다. 전체 ZIP을 브라우저 JavaScript나 서버에 보관하지 않고 사전 ZIP 크기 계산도 하지 않습니다. 일괄 전송은 최대 두 개를 동시에 처리하며, 초과 GET은 티켓을 소모하지 않고 `429`와 `Retry-After: 5`를 반환합니다. 만료·소모되었거나 없는 티켓은 `410`입니다. 다운로드 URL은 인증을 대신하지 않으며 HEAD는 지원하지 않습니다.
+
+시나리오 항목에는 저장된 YAML 원문을 담습니다. 결과 항목에는 개별 Run ZIP을 담으며 각 Run 처리 차례에 스냅샷을 확보합니다. 티켓은 모든 원본을 미리 보호하지 않으므로 처리 전·도중의 삭제나 저장소 오류로 전송이 실패할 수 있습니다. ZIP 출력을 시작하기 전에는 누락 시 `404`, 읽기 실패 시 `500`을 반환합니다. 시작한 뒤에는 스트림을 중단하고 완성된 바깥 ZIP을 남기지 않습니다. 취소 시 현재 Run의 다운로드 보호와 전송 슬롯을 해제합니다. 파일명과 구성은 [시나리오 다운로드](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library-KO#선택한-시나리오-다운로드), [결과 다운로드](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#선택한-결과-다운로드)를 참고하십시오.
 
 ## 결과 저장소 상태
 

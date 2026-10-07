@@ -22,6 +22,14 @@ New results from a selected saved scenario inherit its group when the submission
 
 The group dropdown counts result sets: an entire repetition batch counts as one, and a standalone run counts as one. The result-list summary counts saved runs. A batch's previous attempts, retries and added runs share its membership. Group changes affect organization only; they do not change batch membership, source files, analysis hashes or batch means. **Delete group** preserves the results under **Ungrouped**; **More → Delete batch** deletes the batch's results after confirmation.
 
+## Download selected results
+
+In **Saved results**, choose **Select**, check runs or batches, and choose **Download ZIP**. **Select visible** respects the group, search and status filters. Selecting a batch includes all of its currently listed runs, including failed runs and previous attempts. The selected Run IDs are fixed when **Download ZIP** is pressed; runs added afterward require another download.
+
+The outer ZIP contains one `[experiment name]-<run-id>.zip` per Run. Each inner ZIP has the same contents as the [individual result export](https://github.com/k-p2p-lab/kpl-v3/wiki/Results#download-experiment-results). Download chart PNG/CSV ZIPs separately from the analysis window.
+
+Runs are captured and streamed one at a time, so each has its own snapshot boundary; active runs remain partial snapshots. A missing or unreadable item stops the download. If transmission has begun, the browser receives an interrupted transfer rather than a completed archive with missing items. Refresh the list and retry after resolving the item or storage issue. Only the Run currently being read is protected from deletion. See the [bulk download API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#bulk-downloads) for preparation, expiry and concurrency limits.
+
 ## Notes for individual results
 
 Choose **Add note** or **Edit note** beside a run's name in **Saved results**. A short preview appears in its row; the editor shows the complete plain-text note and its last saved time. Notes are shared by logged-in viewers, work for queued/running/finished results, and support up to **16 KiB of UTF-8 text**. Select **Save note** to persist changes, or leave the text empty and save to clear it. **Cancel** discards the current draft.
