@@ -20,6 +20,12 @@ You can submit **Run experiment → Run** repeatedly while another experiment ru
 
 Waiting does not advance a run's start time, phase timeout or `schedule` clock. Controller restarts retain the reserved results as `interrupted`; use **Retry experiment** / **Retry from run** to recover them manually. The Controller does not automatically replay the queue after restart.
 
+<a id="optional-network-initialization"></a>
+
+## Network initialization
+
+The [experiment network preparation API](https://github.com/k-p2p-lab/kpl-v3/wiki/API#optional-experiment-network-preparation) initializes a fresh Peer overlay before every run, including repetitions, retries, continuations and appended runs. It waits for Peer cleanup acknowledgments, and starts the experiment clock only after all Agents accept the new network. **Preparing network** is outside scenario phase and schedule time. Initialization failure prevents the first phase and follows the normal failure/queue rules. The supplied Swarm stack enables initialization. Existing deployments need the updated image and stack; see [automatic network initialization](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#automatic-network-initialization).
+
 ## Run the same scenario several times
 
 In **Run experiment**, paste the YAML and set **Runs** beside **Run** to an integer from 1 to 100. The Controller queues all iterations and executes them sequentially, even if you close the browser. Each iteration gets a unique run ID, a separate result directory, and `batchId`, `iteration`, and `repetitions` in its metadata.

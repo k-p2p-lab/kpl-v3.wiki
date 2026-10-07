@@ -283,7 +283,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `8`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
 | `phase`, `processedBytes`, `totalBytes`, `progress` | 현재 단계와 로그 읽기 바이트 진행률(0–100). 읽기 100% 뒤에도 그래프·전파 계산과 저장이 남으므로 `state: completed`를 확인 |
 | `createdAt`, `startedAt`, `updatedAt`, `finishedAt` | 작업 시각. 아직 도달하지 않은 단계의 시각에는 의미가 없음 |
-| `sourceHash`, `sourceRevision`, `reused` | 콘텐츠 SHA-256, 가벼운 변경 감지용 값, 해시 확인 후 기존 분석 재사용 여부 |
+| `sourceHash`, `sourceRevision`, `reused` | 원본 표본의 해시, 가벼운 변경 감지용 값, 해시 확인 후 기존 분석 재사용 여부 |
 | `savedAnalysisId` | 검증·재분석 동안 보존하는 이전 완료 분석 ID입니다. 교체 작업 중단·재시작 후에도 유지합니다. |
 | `snapshotAt` | POST 접수 시점이 아니라 worker가 분석 슬롯을 얻은 뒤 잡은 원본 경계 |
 | `error`, `resultUrl` | 실패 내용 또는 시도 ID가 포함된 완료 전체 분석 URL |
@@ -292,7 +292,9 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 서버는 원본이 같아도 완료 분석의 계산 버전이 현재 분석기와 다르면 `stale: true`로 표시합니다. 개별·배치 상태와 Saved results 목록 모두에 적용합니다. 클라이언트는 분석기 버전 기준을 따로 관리하지 않고 이 표시로 갱신을 요청합니다. 기존 완료 분석은 교체 전까지 다운로드할 수 있습니다.
 
-기존 대기·실행 작업은 `?refresh=1`이어도 재사용합니다. 완료 작업의 `sourceRevision`은 가벼운 변경 감지용이며 목록·상태 조회에서 NAS 로그 본문을 읽지 않습니다. Controller의 아카이브 이동은 원본 내용이 같으면 로컬 로그 분리 중에도 revision을 보존합니다. 자세한 계약은 [원본 변경](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#원본-변경과-신뢰성-표시)을 참고하십시오. revision 변경 시 개별 GET은 `completed`, `stale: true`를 반환합니다. 일반 POST는 제한된 작업 슬롯에서 논리적 원본 내용의 SHA-256인 `sourceHash`를 확인합니다. 해시와 `analysisVersion`이 같으면 기존 완료 작업 ID·분석 파일·스냅샷 시각을 복원하고 revision을 갱신하며 `reused: true`를 표시합니다. 따라서 확인 작업을 폴링하다 완료되면 원래 분석의 ID로 돌아올 수 있습니다. 해시가 다르거나 분석기 버전이 오래되었거나 콘텐츠 해시가 없는 이전 분석이면 다시 계산합니다. **Images**가 이 검사를 자동 수행하며 GET만으로 작업을 시작하지 않습니다. **Reanalyze**는 `?refresh=1`로 완료 분석의 해시 재사용을 건너뜁니다. 새 분석으로 과거에 없던 기록을 복원할 수는 없습니다.
+기존 대기·실행 작업은 `?refresh=1`이어도 재사용합니다. 완료 작업의 `sourceRevision`은 가벼운 변경 감지용이며 목록·상태 조회에서 NAS 로그 본문을 읽지 않습니다. Controller의 아카이브 이동은 원본 내용이 같으면 로컬 로그 분리 중에도 revision을 보존합니다. 자세한 계약은 [원본 변경](https://github.com/k-p2p-lab/kpl-v3/wiki/Results-KO#원본-변경과-신뢰성-표시)을 참고하십시오. revision 변경 시 개별 GET은 `completed`, `stale: true`를 반환합니다. 일반 POST는 제한된 작업 슬롯에서 논리적 원본 바이트의 표본으로 만든 SHA-256인 `sourceHash`를 확인합니다. 해시와 `analysisVersion`이 같으면 기존 완료 작업 ID·분석 파일·스냅샷 시각을 복원하고 revision을 갱신하며 `reused: true`를 표시합니다. 따라서 확인 작업을 폴링하다 완료되면 원래 분석의 ID로 돌아올 수 있습니다. 해시가 다르거나 분석기 버전이 오래되었거나 콘텐츠 해시가 없는 이전 분석이면 다시 계산합니다. **Images**가 이 검사를 자동 수행하며 GET만으로 작업을 시작하지 않습니다. **Reanalyze**는 `?refresh=1`로 완료 분석의 해시 재사용을 건너뜁니다. 새 분석으로 과거에 없던 기록을 복원할 수는 없습니다.
+
+표본 해시 형식은 `sampled-sha256-v1:<hex>`입니다. 논리적 원본(`scenario.yaml`, `experiment.json`, `events.jsonl`, `observations.jsonl`)마다 이름·전체 바이트 길이·표본 위치·표본 바이트를 반영합니다. 64 KiB 이하는 전체를 읽고, 더 큰 파일은 앞·뒤를 포함한 512바이트 구간 128개를 읽습니다. 내부 위치는 알고리즘 버전·이름·길이로 재현 가능한 의사 난수로 정하므로 다른 스냅샷이나 아카이브 조각 배치에서도 같은 위치를 비교합니다. 원본별 최대 64 KiB를 임의 접근으로 읽으며 검증의 바이트 진행률은 이 읽기 양을 나타냅니다. **같은 크기의 변경이 표본 밖에 있으면 해시가 같아 변경을 놓칠 수 있습니다.** 전체 파일 무결성 검증이 아닌 근사적인 캐시 확인입니다. 분석 계산 자체는 필요한 입력 전체를 읽고 `?refresh=1`은 그 계산을 강제합니다. 기존 전체 해시 기반 분석은 원본 revision이 같으면 캐시를 유지하며, revision이 바뀌면 표본 기준을 만들기 위해 한 번 계산합니다. 보관 복사의 무결성 검증과 보안·빌드 해시는 전체 내용을 계속 사용합니다.
 
 개별 실행과 배치 평균 모두 원본 해시를 비교하거나 새 분석을 계산하는 동안 저장된 분석을 먼저 표시합니다. 이전 스냅샷 시각을 유지하며 검증 진행 상황을 별도로 표시합니다. 해시가 같으면 그래프·검색 상태를 그대로 유지하고 새 분석이 완료되면 교체합니다. 검증 실패 시에도 기존 결과와 오류 안내를 함께 남깁니다. 수동 재분석도 대기 중 현재 화면을 유지합니다.
 
@@ -310,7 +312,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 `POST /api/v1/batch-analysis-jobs/{batchId}`는 실행 제출에 기록된 동일 배치의 완료 run을 분석합니다. 모든 배치 구성원의 실행·정리 완료와 최소 2개의 완료 run이 필요하며, 실행 중이면 `409`, 유효 완료 run 부족·메타데이터 불일치는 `422`, 배치가 없으면 `404`입니다. 인증·중복 접수·재시도·재시작 처리는 개별 분석과 같고, 개별·배치 작업이 합쳐서 최대 32개의 대기·실행 작업을 공유합니다. 최대 100회 반복을 하나의 배치 작업으로 순차 처리합니다.
 
-상태의 배치 식별자는 `batchId`이며 `runId`는 비어 있습니다. 선택한 `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, 구성원 서명 `membership`도 제공합니다. 공통 작업 슬롯에서 run을 하나씩 캡처해 원본 해시를 먼저 확인하며, 바이트 필드는 현재 단계와 run을 나타냅니다. 계산 진행률은 run별 동일 가중치입니다. `snapshotAt`은 가장 최근에 분석한 run의 경계이며 `runs[].asOf`는 개별 경계입니다. 구성원·상태·원본 revision 변경 시 이전 완료 캐시를 `idle`, `stale: true`로 표시합니다. 일반 POST는 완료 run의 내용, 구성원 식별자·결과, 과거 시도 집계를 반영한 배치 `sourceHash`를 비교합니다. 같으면 원래 배치 분석 파일과 ID를 재사용하고 다르면 다시 계산합니다. 제외된 이벤트 로그와 메모는 통계 입력이 아닙니다. 로컬 revision은 제공되는 파일 식별자·변경 시각도 반영하므로 크기·mtime을 유지한 재작성도 해시 확인을 요청합니다. 아카이브 revision은 NAS 본문 대신 manifest 메타데이터를 사용합니다. NAS 객체는 불변으로 취급하며 저장 워크플로를 통해 변경해야 합니다. `?refresh=1`은 강제로 다시 계산합니다. 해시 확인·계산·저장 중 구성원이나 원본 revision이 바뀌면 작업을 실패 처리하므로 현재 원본으로 재시도하십시오.
+상태의 배치 식별자는 `batchId`이며 `runId`는 비어 있습니다. 선택한 `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, 구성원 서명 `membership`도 제공합니다. 공통 작업 슬롯에서 run을 하나씩 캡처해 원본 해시를 먼저 확인하며, 바이트 필드는 현재 단계와 run을 나타냅니다. 계산 진행률은 run별 동일 가중치입니다. `snapshotAt`은 가장 최근에 분석한 run의 경계이며 `runs[].asOf`는 개별 경계입니다. 구성원·상태·원본 revision 변경 시 이전 완료 캐시를 `idle`, `stale: true`로 표시합니다. 일반 POST는 완료 run의 표본 해시, 구성원 식별자·결과, 과거 시도 집계를 반영한 배치 `sourceHash`를 비교합니다. 같으면 원래 배치 분석 파일과 ID를 재사용하고 다르면 다시 계산합니다. 제외된 이벤트 로그와 메모는 통계 입력이 아닙니다. 로컬 revision은 제공되는 파일 식별자·변경 시각도 반영하므로 크기·mtime을 유지한 재작성도 해시 확인을 요청합니다. 아카이브 revision은 NAS 본문 대신 manifest 메타데이터를 사용합니다. NAS 객체는 불변으로 취급하며 저장 워크플로를 통해 변경해야 합니다. `?refresh=1`은 강제로 다시 계산합니다. 해시 확인·계산·저장 중 구성원이나 원본 revision이 바뀌면 작업을 실패 처리하므로 현재 원본으로 재시도하십시오.
 
 구성원 서명에는 현재 완료 기여 Run의 원본 revision만 반영합니다. 제외된 시도와 이전 시도의 식별자·결과는 계속 반영하지만, 통계에 사용하지 않는 로그 변경으로 배치 평균의 원본 검증을 예약하지 않습니다.
 
@@ -319,6 +321,18 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 결과는 `version: 1`, `analysisVersion: 8`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization-KO#같은-실험의-반복-run-통합-평균)을 참고하십시오.
 
 완료 파일은 `<data-dir>/batch-analyses/{batchId}/job.json`, `result.json`에 저장됩니다. 창 종료와 서버 재시작 후 재사용할 수 있습니다. 명시적인 `jobId` 다운로드는 해당 완료 스냅샷에 고정되며 다른 시도로 교체됐으면 `409`입니다. 개별 원본 삭제는 기존 통합 스냅샷 파일을 지우지 않습니다. 변경된 구성으로 다시 분석하면 현재 파일을 교체하므로 이전 결과가 필요하면 먼저 다운로드하십시오.
+
+<a id="선택적-실험-네트워크-준비"></a>
+
+## 실험 네트워크 준비
+
+제공되는 Swarm stack은 Controller의 `--network-manager`(`KPL_NETWORK_MANAGER_URL`)와 Agent의 `--auto-reset-network --control-network NAME`으로 이 경로를 활성화합니다. 이 옵션을 생략한 사용자 지정 배포는 이전 네트워크 수명주기를 유지합니다. Stack은 제어 서비스를 고정 overlay에 배치하고 control manager의 Docker socket과 영속 복구 volume을 사용하는 `network-manager`를 실행합니다. Standalone gateway에는 Docker socket이나 호스트 경로를 마운트하지 않습니다. [배포·업그레이드 요구사항](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO#automatic-network-initialization)을 참고하십시오.
+
+Controller는 매 Run 전에 비활성 Agent를 포함한 등록 Agent 모두에 `POST /api/v1/network/fence`를 보냅니다. 본문은 `{runId, epoch, requestedAt}`입니다. Agent는 기존 프로세스 제거가 확인된 경우에만 새 입장을 막고 Docker에 관리 대상 Peer 컨테이너가 남았는지도 검사합니다. 거절하거나 연결되지 않는 Agent가 있으면 준비가 중단됩니다. 이후 같은 식별 정보와 Agent ID→제어 URL의 `agents` 맵을 Manager의 `POST /api/v1/network/prepare`로 보냅니다. Manager는 준비를 직렬화하고 오래된 요청을 거절하며 Swarm 노드 Ready, 네트워크 소유권·기본 IPv4 설정·서비스 참조를 확인합니다. Subnet과 gateway를 보존하면서 새 network ID로 생성하며 네트워크 강제 삭제는 하지 않습니다. 삭제 후 생성이나 응답이 실패해도 로컬 복구 파일에 기존 할당 설정을 보존합니다.
+
+응답은 `{runId, epoch, networkId, networkName, gatewayUrl, peerGatewayUrl}`입니다. Controller는 이를 각 Agent의 `POST /api/v1/network/activate`로 보내고 모두 확인된 뒤 Run의 `startedAt`을 기록하고 phase를 시작합니다. `Experiment.peerNetworkId`에 새 식별자를 보존합니다. `CreateNodeRequest.peerNetworkId`는 Agent가 준비한 현재 Run·시도의 입장 조건과 일치해야 하며 Docker 생성에는 고정 ID를 사용합니다. Worker는 첫 컨테이너 연결 때 overlay를 구성할 수 있으므로 Agent는 시작 후 실제 연결의 network ID도 확인합니다. 늦은 생성 요청이 같은 이름의 교체 네트워크에 입장할 수 없습니다. 준비 실패 시 phase를 시작하지 않고 기존 실패·정리·예약 처리 규칙을 따릅니다.
+
+준비 endpoint에는 내부 Bearer 인증이 필요합니다. 각 endpoint는 JSON 값 하나만 허용하고 알 수 없는 필드를 거부합니다. Agent 본문은 64 KiB, Manager 본문은 1 MiB 한도입니다. Agent는 확인 시 `204`, 잘못된 입력은 `400`, 준비·정리·활성화를 확인할 수 없으면 `409`를 반환합니다. Manager는 성공한 JSON 응답에 `200`, 잘못된 본문에 `400`, 거절·실패한 준비에 `409`를 사용하며 인증 실패는 `401`입니다. 전체 준비 제한은 4분이며 Manager 작업은 3분, Agent 호출은 45초로 제한합니다. Gateway는 인증된 HTTP 제어·telemetry와 공개 Controller 시각 health 요청을 overlay 사이에서 전달하며 Peer의 P2P 통신은 직접 연결을 유지합니다. Gateway 자원은 제어 서비스 모니터링에 포함합니다. Gateway 교체는 다음 정리 확인 단계까지 미룹니다. 서비스 중지·Docker 재시작·데이터 volume 변경은 하지 않습니다. 운영 연결성과 대규모 반복 실행은 별도 배포 검증이 필요합니다.
 
 ## 내부 cluster endpoint
 

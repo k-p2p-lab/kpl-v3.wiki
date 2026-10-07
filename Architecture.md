@@ -26,6 +26,11 @@ flowchart TB
         docker["Docker socket"]
         peer["Standalone Peer containers: libp2p and optional tc"]
     end
+    subgraph networkHost["Control manager: network components"]
+        manager["Network manager service"]
+        managerDocker["Manager Docker socket"]
+        gateway["Standalone HTTP gateway"]
+    end
     remote["Peer containers on other Agent hosts"]
     prometheus["Prometheus container"]
     grafana["Grafana container"]
@@ -37,9 +42,13 @@ flowchart TB
     agent -->|"register, heartbeat, event batches"| controller
     agent -->|"create and remove containers"| docker
     docker -->|"start and stop"| peer
-    agent -->|"publish HTTP request"| peer
-    peer -->|"status and telemetry HTTP requests"| agent
-    peer -->|"bootstrap, discovery, clock HTTP requests"| controller
+    controller -->|"prepare network"| manager
+    manager -->|"replace empty Peer overlay and gateway"| managerDocker
+    agent -->|"Peer commands"| gateway
+    gateway -->|"control HTTP"| peer
+    peer -->|"status, telemetry, discovery, clock"| gateway
+    gateway -->|"status and telemetry"| agent
+    gateway -->|"bootstrap, discovery, clock"| controller
     peer <-->|"direct libp2p TCP"| remote
     controller -->|"persist"| records
     prometheus -->|"scrape metrics and discover Agent targets"| controller
@@ -59,6 +68,7 @@ Arrows show request or operation direction, with responses omitted; the libp2p l
 | **Controller** | One container; pinned to the configured control node in Swarm | Parses and schedules scenarios, reserves Agent capacity, issues Peer lifecycle and publish operations, maintains the bootstrap and topic-discovery registries, aggregates topology and telemetry, persists run records, serves the REST API and Dashboard, and exports Controller metrics. |
 | **Agent** | One global-service task per selected Swarm node | Registers with the Controller, reports heartbeats, enforces local admission capacity, creates and removes Peer containers through the node-local Docker socket, proxies publish requests, forwards Peer telemetry, and exports host-local Agent metrics. |
 | **Peer** | One standalone Docker container per experimental Peer | Runs the actual libp2p application, including Kademlia and GossipSub; joins topics, publishes and receives messages, reports protocol/delivery events and cumulative libp2p stream bytes, and applies its own Linux traffic-control rules when configured. |
+| **Network manager / gateway** | Manager service and standalone gateway on the control manager | Replaces the empty Peer overlay before each Run; bridges allowed Peer HTTP requests to stable control services. |
 | **Prometheus** | One container on the configured Swarm control node | Scrapes Controller metrics and the metrics endpoints advertised by eligible Agents, then retains time series independently of saved experiment result archives. |
 | **Grafana** | One container on the configured Swarm control node | Queries Prometheus through the provisioned data source and presents the bundled experiment-analysis dashboard. |
 
@@ -72,16 +82,17 @@ The Controller, Agent, and Peer modes are subcommands of the same `kpl` image. S
 4. Each Peer sends status and batched telemetry to its Agent. The Agent retains each source's session and sequence identity, retries failed batches in order, and sends periodic heartbeats to the Controller; events from different Peers can interleave. The Controller builds the live topology, run metrics, event stream, and persisted result files from these reports.
 5. Prometheus scrapes the Controller and discovers online registered Agents with valid advertised metrics URLs. Grafana queries Prometheus, while the embedded Dashboard reads the Controller API and live stream. Saved ZIP results come from Controller persistence and do not contain the Prometheus time-series database.
 
-Control is centralized, but experimental P2P messages do not pass through the Controller or Agent.
+Before phase execution, the network manager replaces the cleaned Peer overlay and Agents confirm activation. HTTP operations between Peers and control services pass through the network gateway. Experimental P2P messages remain direct between Peers. See [automatic network initialization](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment#automatic-network-initialization).
 
 ## Docker networks and exposed endpoints
 
-v3 uses two application networks. They are separate Docker networks, but they should not be interpreted as a complete physical separation of all control and data traffic.
+The supplied v3 stack uses three application networks. They are separate Docker networks, but they should not be interpreted as a complete physical separation of all control and data traffic.
 
 | Network or endpoint plane | Attached components | Traffic and exposure |
 |---|---|---|
-| **Peer network (`peers`)** | Controller, Agents, and every Peer | An external attachable Swarm overlay (`KPL_PEER_NETWORK`). It carries direct libp2p TCP traffic on container port 20000. It also carries Peer-to-Agent status/telemetry, Peer-to-Controller bootstrap/discovery/clock requests, and Controller-to-Agent operations because Peers need private reachability to those services. Peer P2P and control ports are not published on the host. |
-| **Monitoring network (`monitoring`)** | Controller, Agents, Prometheus, and Grafana; no Peers | A stack-scoped Swarm overlay. Prometheus uses the Controller service DNS here for HTTP service discovery, then scrapes the returned published control-node and Agent-node metrics addresses. Scrapes therefore also require access to those host ports. Grafana reaches Prometheus through this overlay. |
+| **Peer network (`peers`)** | Every Peer and the standalone network gateway | External attachable Swarm overlay (`KPL_PEER_NETWORK`), recreated before each Run. Direct libp2p TCP traffic uses container port 20000. Peer HTTP control, telemetry, bootstrap and clock requests cross to control services through the gateway. Peer ports are not published on the host. |
+| **Control network (`control`)** | Controller, Agents, network-manager and network gateway | Stack-scoped attachable overlay, retained while the Peer overlay is replaced. Controller-to-Agent operations and preparation requests use this network. The gateway relays only the allowed Peer HTTP operations between the two overlays. |
+| **Monitoring network (`monitoring`)** | Controller, Agents, resource monitors, Prometheus, and Grafana; no Peers | A stack-scoped Swarm overlay. Prometheus uses the Controller service DNS here for HTTP service discovery, then scrapes the returned published control-node and Agent-node metrics addresses. Scrapes therefore also require access to those host ports. Grafana reaches Prometheus through this overlay. |
 | **Operator endpoints** | Browser or API client to the control host | Controller/Dashboard 8080, Prometheus 9090, and Grafana 3000 are the intended operator endpoints. Swarm publishes them in host mode on the configured control node. Agent metrics use host port 9091 by default in Swarm; the Agent control API remains private. |
 
 Docker Swarm's own manager and node control plane is infrastructure used to deploy the services. v3 does not create each experimental Peer as a Swarm service: the Agent creates a standalone container on its own node. Consequently, Swarm does not migrate or automatically reschedule an active Peer to another host.
@@ -92,13 +103,13 @@ Every Peer has its own container and Linux network namespace. Agents require an 
 
 The Peer applies `tc` rules inside its own namespace before opening P2P connections. Supported outbound conditions include delay, jitter, loss, duplication, corruption, reordering, netem rate limiting, and optional TBF shaping. With the default `scope: p2p`, filters target TCP port 20000 so the Peer HTTP control and telemetry path bypasses impairment. With `scope: all`, impairment applies to the full non-loopback interface and can therefore delay or drop control and telemetry as part of the experiment.
 
-This boundary prevents one Peer's traffic-control rules from changing another Peer or the host interface. It is process and network isolation, not dedicated hardware or a multi-tenant security boundary: Peers on the same server still share the host kernel, CPU, memory, storage, Docker daemon, and underlay path. The supplied configuration does not assign dedicated CPU or memory limits per Peer. The Agent is a trusted host-management component because access to the Docker socket grants broad control over that Docker node.
+This boundary prevents one Peer's traffic-control rules from changing another Peer or the host interface. It is process and network isolation, not dedicated hardware or a multi-tenant security boundary: Peers on the same server still share the host kernel, CPU, memory, storage, Docker daemon, and underlay path. The supplied configuration does not assign dedicated CPU or memory limits per Peer. Agents, network-manager and resource monitors are trusted management components because Docker socket access grants broad node control. The Controller, Peers and network gateway have no Docker socket.
 
 ## Swarm placement
 
 A single-node Swarm uses the same stack and overlay as a deployment across multiple hosts. Select the manager as an Agent node with `deploy --all` and set `KPL_MIN_AGENTS=1` for that setup.
 
-`stack.swarm.yaml` places one Controller, Prometheus, and Grafana replica on `KPL_CONTROL_NODE_ID`. The Agent is a global service constrained to the nodes selected by `scripts/swarm.sh`. Each Agent controls only its node-local Docker daemon, and the Controller distributes new Peers across registered Agents according to available admission capacity. Existing Peers are not rebalanced when an Agent is added. Removing an Agent node stops that Agent's Peers, so node removal must follow the cleanup procedure in the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment).
+`stack.swarm.yaml` places one Controller, network-manager, Prometheus, and Grafana replica on the control manager identified by `KPL_CONTROL_NODE_ID`. The Agent is a global service constrained to the nodes selected by `scripts/swarm.sh`. Each Agent controls only its node-local Docker daemon, and the Controller distributes new Peers across registered Agents according to available admission capacity. Existing Peers are not rebalanced when an Agent is added. Removing an Agent node stops that Agent's Peers, so node removal must follow the cleanup procedure in the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment).
 
 The experimental overlay provides cross-host Peer addressing, while actual delay and loss also include the servers' physical network and the Swarm VXLAN path. Host clock synchronization and underlay capacity remain deployment responsibilities.
 

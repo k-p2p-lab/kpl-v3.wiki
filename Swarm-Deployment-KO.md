@@ -24,7 +24,7 @@ Swarm 가입은 이미지 registry 생성을 의미하지 않습니다. manager�
 
 Agent는 활성 Swarm 노드와 명시적으로 설정한 Docker 이미지 및 Peer 네트워크를 요구합니다. Peer 네트워크는 Swarm scope의 attachable overlay여야 합니다. 각 Agent는 자기 노드의 `/var/run/docker.sock`으로 standalone Peer 컨테이너를 생성합니다. Rootless Docker와 userns-remap은 지원하는 배포 기준에 포함되지 않습니다.
 
-Docker socket은 Agent에만 전달하며 Agent는 `0:0`으로 실행합니다. Socket 접근은 해당 Docker 노드에 대한 넓은 제어 권한을 부여합니다. Peer도 비공개 설정을 읽기 위해 `0:0`으로 실행하지만 Docker socket, 호스트 디렉터리 mount와 published host port를 받지 않습니다. 모든 기본 capability를 제거하고 `no-new-privileges`를 활성화하며 네트워크 조건이 있는 Peer에만 `NET_ADMIN`을 추가합니다. Privileged 모드를 부여하거나 socket을 누구나 쓸 수 있도록 바꾸지 마십시오. SELinux 또는 AppArmor 호스트에서는 전역 enforcement를 끄거나 시스템 디렉터리를 relabel하지 말고 호스트 정책에 따라 Agent socket 접근을 허용하십시오.
+Agent와 `network-manager`는 `0:0`으로 실행하며 Docker socket에 접근합니다. `resource-monitor`도 로컬 socket을 읽습니다. Socket 접근은 해당 노드에 대한 넓은 제어 권한이며 network manager는 Swarm manager에서 실행합니다. Controller에는 socket을 제공하지 않습니다. Peer도 비공개 설정을 읽기 위해 `0:0`으로 실행하지만 Docker socket, 호스트 디렉터리 mount와 published host port를 받지 않습니다. 모든 기본 capability를 제거하고 `no-new-privileges`를 활성화하며 네트워크 조건이 있는 Peer에만 `NET_ADMIN`을 추가합니다. Privileged 모드를 부여하거나 socket을 누구나 쓸 수 있도록 바꾸지 마십시오. SELinux 또는 AppArmor 호스트에서는 전역 enforcement를 끄거나 시스템 디렉터리를 relabel하지 말고 호스트 정책에 따라 Agent socket 접근을 허용하십시오.
 
 네트워크 조건에는 Linux `sch_prio`, `sch_netem`, `cls_u32`와 TBF를 사용할 때의 `sch_tbf`가 필요합니다. 커널에 내장될 수도 있으므로 `lsmod`만으로 지원 여부를 판단할 수 없습니다. Peer는 호스트 커널에 모듈을 적재할 수 없으므로 선택한 모든 노드의 커널을 준비하십시오. `tc` 명령이 실패하면 Peer 시작도 명시적인 오류로 실패합니다.
 
@@ -124,7 +124,7 @@ sh scripts/swarm.sh scenario
 sh scripts/swarm.sh remove
 ```
 
-철거는 실패 task, task 이력 부재, offline worker가 있어도 stack 서비스를 직접 삭제합니다. Controller·Agent 정상 종료를 기다리지 않으며 최종 로그와 standalone Peer 정리 완료를 확인하지 않습니다. 실험·Prometheus·Grafana volume과 외부 Peer network는 남습니다. 보존된 volume에 다시 배포할 때는 같은 설정을 재사용하십시오. 이후 **Saved results**에서 기존 기록을 다시 볼 수 있습니다. 이전에 실행 중이던 기록은 `interrupted`로 표시하며 자동 재개하지 않습니다. 이 상태는 Peer 정리 완료를 뜻하지 않습니다.
+철거는 실패 task, task 이력 부재, offline worker가 있어도 stack 서비스를 직접 삭제합니다. 서비스 삭제는 clean exit를 조건으로 하지 않으며 최종 로그나 standalone Peer 정리 완료를 확인하지 않습니다. Gateway 제거에는 아래의 별도 종료 검사를 적용합니다. 실험·Prometheus·Grafana volume과 외부 Peer network는 남습니다. 보존된 volume에 다시 배포할 때는 같은 설정을 재사용하십시오. 이후 **Saved results**에서 기존 기록을 다시 볼 수 있습니다. 이전에 실행 중이던 기록은 `interrupted`로 표시하며 자동 재개하지 않습니다. 이 상태는 Peer 정리 완료를 뜻하지 않습니다.
 
 worker가 계속 들어오고 수명에 따라 나가는 더 긴 실험은 [churn 중 무작위 반복 발행](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Publish-Example-KO)을 참고하십시오. 안정적인 bootstrap 두 개와 반복적인 발행 대상 선택, 마지막 수집·정리 단계를 사용합니다.
 
@@ -145,13 +145,25 @@ sh scripts/swarm.sh config
 
 기본 stack 이름은 `kpl`, helper의 기본 Peer network는 `kpl-peers`입니다. `KPL_PEER_SUBNET`은 선택 사항이며 생략하면 overlay 생성 시 Docker가 subnet을 할당합니다. 지정한다면 서버·LAN·VPN·다른 Docker 네트워크와 겹치지 않아야 합니다. 기존 네트워크의 subnet이 다르면 배포가 실패하며, 설정을 바꾼다고 기존 네트워크 크기가 바뀌지는 않습니다. `/16` 같은 더 큰 subnet도 입력할 수 있지만 대규모 실험 지원을 보장하지는 않습니다. 아래 용량 한계를 참고하고 별도 배포에는 서로 다른 stack·Peer network 이름을 사용하십시오.
 
-`KPL_CONTROL_NODE_ID`는 **데이터 volume을 보관하는 노드의 정확한 Node ID**로 고정하여 Controller·Prometheus·Grafana가 빈 로컬 volume을 가진 다른 서버로 이동하지 않게 하십시오. `nodes`로 선택할 노드를 조회합니다. helper의 기본 최소 Agent 수는 1이며 위 절차에서는 `KPL_MIN_AGENTS=2`를 명시했습니다. 사전 검사의 최소 수 조건은 UI에서 실제 등록과 여유 슬롯을 확인하는 절차를 대체하지 않습니다.
+`KPL_CONTROL_NODE_ID`는 **데이터 volume을 보관하는 Linux·Ready·Active Swarm manager의 정확한 Node ID**로 고정하여 Controller·network-manager·Prometheus·Grafana가 빈 로컬 volume을 가진 다른 서버로 이동하지 않게 하십시오. `nodes`로 선택할 노드를 조회합니다. helper의 기본 최소 Agent 수는 1이며 위 절차에서는 `KPL_MIN_AGENTS=2`를 명시했습니다. 사전 검사의 최소 수 조건은 UI에서 실제 등록과 여유 슬롯을 확인하는 절차를 대체하지 않습니다.
 
 helper는 `.env.swarm`의 허용된 `KEY=VALUE` 항목을 **문자 그대로** 읽으며 파일을 source하거나 셸 표현식을 실행하지 않습니다. 바깥쪽 한 쌍의 따옴표는 제거하지만 변수·명령 치환·escape를 확장하지 않습니다. export된 환경변수가 파일보다 우선하므로 파일 변경이 적용되지 않은 것 같으면 `config`를 확인하십시오. `sudo`는 환경변수를 제거할 수 있으므로 같은 계정을 사용하고 일상 설정은 helper 파일에 보관합니다. 다른 파일은 `sh scripts/swarm.sh --env-file /path/to/lab.env config`로 선택합니다.
 
 `publish`에서 사용자 지정 설정 파일을 사용하려면 저장소 밖이나 [`.dockerignore`](https://github.com/k-p2p-lab/kpl-v3/blob/master/.dockerignore)가 제외하는 루트의 `.env.*` 경로에 두십시오. helper는 빌드 전에 지정 경로와 symlink의 최종 대상을 검사하고, 제외 여부를 확인할 수 없는 저장소 내부 경로와 `Dockerfile.dockerignore` override를 거부합니다. 이를 통해 helper의 자격 증명 파일이 이미지 build context에 전달되지 않도록 합니다.
 
-Agent는 배치된 노드의 로컬 Docker socket만 사용하며 manager API 접근이 필요 없습니다. `{{.Service.Name}}-{{.Node.ID}}`로 ID를 만들고 자신의 task가 연결된 Peer overlay IPv4를 `advertise-url`과 `self-url`로 사용합니다. 해당 daemon의 Swarm `NodeAddr`를 읽어 host-mode 포트를 통한 별도 metrics URL도 알립니다. control API는 overlay 내부 TCP 8090에 유지되고 게시되지 않으며 Peer control 및 libp2p 포트도 게시하지 않습니다. 서비스 VIP나 공통 DNSRR 주소는 개별 Agent를 안정적으로 식별할 수 없습니다. Agent는 시작 시 실제 로컬 image ID를 확인하여 Peer 생성에 사용하므로 같은 노드의 Agent·Peer 바이너리가 일치합니다. [Swarm global 서비스와 템플릿](https://docs.docker.com/engine/swarm/services/)
+Agent는 배치된 노드의 로컬 Docker socket만 사용하며 manager API 접근이 필요 없습니다. `{{.Service.Name}}-{{.Node.ID}}`로 ID를 만들고 자신의 task가 연결된 control overlay IPv4를 `advertise-url`과 `self-url`로 사용합니다. 해당 daemon의 Swarm `NodeAddr`를 읽어 host-mode 포트를 통한 별도 metrics URL도 알립니다. control API는 overlay 내부 TCP 8090에 유지되고 게시되지 않으며 Peer control 및 libp2p 포트도 게시하지 않습니다. 서비스 VIP나 공통 DNSRR 주소는 개별 Agent를 안정적으로 식별할 수 없습니다. Agent는 시작 시 실제 로컬 image ID를 확인하여 Peer 생성에 사용하므로 같은 노드의 Agent·Peer 바이너리가 일치합니다. [Swarm global 서비스와 템플릿](https://docs.docker.com/engine/swarm/services/)
+
+<a id="automatic-network-initialization"></a>
+
+### 자동 네트워크 초기화
+
+제공되는 stack은 반복 회차와 실패 재시도를 포함하여 **매 Run** 전에 새 Peer overlay를 준비합니다. Controller와 Agent는 stack의 attachable `${KPL_STACK_NAME}_control` overlay를 사용하며 Peer는 `KPL_PEER_NETWORK`에만 연결합니다. `network-manager` 서비스는 고정 control manager에서 subnet/gateway를 보존하며 Peer network ID를 교체합니다. 같은 노드의 standalone `network-gateway`는 두 overlay에 연결되어 Peer HTTP 제어·telemetry·bootstrap·시각 요청을 전달합니다. Libp2p 메시지는 Peer 사이에서 직접 전달하며 Manager와 gateway 모두 호스트 포트를 공개하지 않습니다.
+
+초기화는 비활성 Agent를 포함한 등록 Agent 모두의 Peer 정리 확인과 새 입장 차단을 기다립니다. 확인 응답이 없거나 초기화가 실패하면 phase를 시작하지 않습니다. 모든 Agent 활성화 후 실험 시계를 시작합니다. 식별자·복구·시간 제한은 [API 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#실험-네트워크-준비)을 참고하십시오. 모든 Swarm 노드가 Ready여야 하며 Peer overlay에는 helper 소유권 label과 기본 IPv4 설정이 필요합니다. 사용자 지정 또는 서비스가 연결된 Peer network는 거절합니다.
+
+**유휴 상태에서 업그레이드:** 실행·예약 실험을 완료하거나 취소하고 Peer 정리를 확인한 다음 이미지를 재빌드·게시하고 갱신한 stack을 배포합니다. Controller/Agent 네트워크 연결과 새 Manager 서비스를 함께 갱신해야 합니다. Control 노드는 manager여야 하며 보존된 데이터 volume을 이전하지 않고 ID를 바꾸지 마십시오. 소스·설정 파일만 수정해도 현재 배포가 바뀌지는 않습니다. **Preparing network** 실패 시 `sh scripts/swarm.sh logs network-manager`를 확인하십시오. 작은 호스트 간 실험과 대규모 반복 실행은 별도 운영 검증이 필요합니다.
+
+`network-manager-data`는 control 노드의 `/var/lib/kpl/network`에 할당 설정과 준비 식별자를 저장합니다. 재시작과 stack 제거 후에도 보존합니다. Gateway는 다음 정리 확인 또는 검증된 stack 제거까지 유지되어 남은 Peer의 통신을 지원하며 제어 서비스 자원 모니터링에 포함됩니다. 아래의 `reset-peer-network`는 유휴 유지보수용으로 계속 사용할 수 있고 Manager의 실행 표식도 허용합니다.
 
 ### Agent 시작과 재연결
 
@@ -235,7 +247,9 @@ Makefile은 `NODES`를 그대로 전달하므로 `make swarm-add-node NODES='--w
 
 서버를 추가하면 이후 join부터 새 용량을 사용하며 이미 실행 중인 Peer는 이동하지 않습니다. **`remove-node`는 해당 서버 Agent가 관리하는 Peer를 종료하므로 진행 중 실험에 영향을 줍니다.** 다른 stack의 label은 변경하지 않습니다.
 
-전체 `remove`는 해당 stack이 알려진 KPL 서비스만 포함하는지 확인한 뒤, 해당 서비스 ID를 `docker service rm`으로 직접 삭제합니다. 이어 `docker stack rm`으로 stack 소유 config와 모니터링 network를 제거하고 남은 stack 서비스가 없는지 확인합니다. 실패·Rejected task, 이력 부재, offline worker는 이 경로를 막지 않습니다. 배치 label은 서비스 삭제 후 가능한 범위에서 정리합니다. label 조회·변경 실패는 안내하며, 다시 `remove`하면 서비스가 이미 없어도 남은 stack 리소스와 label을 재정리합니다. Manager API 오류나 서비스가 계속 남는 경우에는 실패를 반환합니다. 실험·Prometheus·Grafana의 **데이터 volume과 외부 Peer network는 보존**합니다.
+전체 `remove`는 해당 stack이 알려진 KPL 서비스만 포함하는지 확인한 뒤, 해당 서비스 ID를 `docker service rm`으로 직접 삭제합니다. 이어 `docker stack rm`으로 stack 소유 config와 network를 제거하고 남은 stack 서비스가 없는지 확인합니다. 실패·Rejected task, 이력 부재, offline worker는 이 경로를 막지 않습니다. 배치 label은 서비스 삭제 후 가능한 범위에서 정리합니다. label 조회·변경 실패는 안내하며, 다시 `remove`하면 서비스가 이미 없어도 남은 stack 리소스와 label을 재정리합니다. Manager API 오류나 서비스가 계속 남는 경우에는 실패를 반환합니다. 실험·Prometheus·Grafana의 **데이터 volume과 외부 Peer network는 보존**합니다.
+
+network-manager 서비스가 있으면 지정된 control 노드의 `remove`는 먼저 Manager/Agent의 새 task 배치를 막고 task 이력을 유지한 채 정상 종료를 기다립니다. 이후 서비스를 삭제하며 종료를 확인한 경우에만 소유한 standalone gateway도 제거합니다. [Swarm은 삭제한 서비스의 task 이력을 정리할 수 있으므로](https://github.com/moby/swarmkit/blob/master/manager/orchestrator/taskreaper/task_reaper.go) 종료 확인은 서비스 삭제 전에 수행합니다. 실패·누락된 이력, 사용할 수 없는 노드, 다른 Docker daemon 또는 로컬 Peer 잔존 시에는 gateway를 유지하고 정리 미확인을 알립니다. 서비스 삭제는 계속 진행하며 연결된 control network도 남을 수 있습니다. `remove`를 반복해도 사라진 task 이력은 복원되지 않습니다. 남은 리소스를 점검하거나 재배포한 뒤 모든 Agent가 Peer 정리를 확인해야 다음 초기화가 복구를 진행할 수 있습니다.
 
 `remove-node`는 기존처럼 Agent 서비스에서 선택 노드를 제외하고 clean container exit를 기다린 뒤 배치 label과 임시 제외 조건을 정리합니다. label부터 제거하면 정상 종료도 Swarm이 `Rejected`로 기록할 수 있기 때문입니다. offline 노드, 보존된 과거 이력을 포함한 실패 task, 이력 부재로 Peer 정리를 확인할 수 없으면 이 명령은 중단합니다. 이미 수행한 배치 변경은 자동 복구하지 않으므로 오류에 나온 task와 노드를 점검한 뒤 재시도하십시오. 다시 Agent를 실행하려는 경우 `add-node`가 남은 제외 조건도 해제합니다.
 
@@ -253,11 +267,11 @@ sh scripts/swarm.sh deploy worker-a worker-b
 
 reset 명령은 불러온 `KPL_STACK_NAME`과 `KPL_PEER_NETWORK`를 사용합니다. 유휴 Controller를 포함하여 해당 stack의 서비스가 하나라도 남아 있으면 거부합니다. 사용할 수 없는 노드, 로컬에 연결된 컨테이너, 없거나 모호한 network, 다르거나 누락된 소유권 label, 조회 실패도 거부합니다. Docker의 삭제 API는 다른 노드의 서비스 참조와 활성 network-attachment task도 검사합니다. 점검이 클러스터를 잠그지는 않으므로 reset과 배포·다른 network 유지보수를 동시에 실행하지 마십시오.
 
-지원 범위는 helper가 만드는 기본 구성입니다. Swarm 범위의 attachable IPv4 overlay, 기본 IPAM, subnet 하나, KPL 소유권 label 두 개여야 하며 사용자 지정 driver/IPAM 옵션, IP 범위, 보조 주소, 추가 label이 있으면 거부합니다. Docker가 생성한 VXLAN ID는 새로 발급됩니다. 생성 당시 `KPL_PEER_SUBNET`을 생략했어도 기존 subnet과 gateway를 보존하며, 현재 설정한 subnet이 다르면 삭제 전에 실패합니다. 사용자 지정·암호화 network는 설정을 검토한 별도 재생성 절차가 필요합니다.
+지원 범위는 helper가 만드는 기본 구성입니다. Swarm 범위의 attachable IPv4 overlay, 기본 IPAM, subnet 하나, KPL 소유권 label 두 개와 선택적인 `io.kpl.execution` 표식만 있어야 하며 사용자 지정 driver/IPAM 옵션, IP 범위, 보조 주소, 추가 label이 있으면 거부합니다. Docker가 생성한 VXLAN ID는 새로 발급됩니다. 생성 당시 `KPL_PEER_SUBNET`을 생략했어도 기존 subnet과 gateway를 보존하며, 현재 설정한 subnet이 다르면 삭제 전에 실패합니다. 사용자 지정·암호화 network는 설정을 검토한 별도 재생성 절차가 필요합니다.
 
 명령은 조건을 재확인하고, 캡처한 network ID를 삭제한 뒤 다시 생성하여 설정과 새 ID를 검증합니다. 서비스 중지, 컨테이너 연결 해제, Docker 재시작, 설정·배치 label 변경, volume 삭제와 자동 배포는 하지 않습니다. 데이터 보존은 [저장소 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO#데이터-저장소와-재시작)을 따릅니다. 강제 실행 옵션은 없으며 각 Docker 호출은 `KPL_DOCKER_TIMEOUT`으로 제한합니다.
 
-삭제 전에 정확한 재생성 명령을 출력합니다. 삭제·생성·검증 중 실패하면 성공으로 처리하지 않고 미확인 또는 미완료 상태를 안내합니다. timeout이 난 요청도 이미 적용됐을 수 있으므로 재시도 전에 network를 조회하십시오. network가 없을 때만 출력된 재생성 명령을 사용하며, 재시도하려고 기존 replacement를 삭제하지 마십시오. 재배포 후 작은 실험으로 호스트 간 통신을 확인한 다음 대규모 반복 실행으로 돌아가십시오. overlay 재생성은 복구 작업이며 Docker 동기화 문제의 재발 방지를 보장하지 않습니다. 호스트에서 실행하는 스크립트 변경이므로 KPL 이미지 재빌드는 필요하지 않습니다.
+삭제 전에 정확한 재생성 명령을 출력합니다. 삭제·생성·검증 중 실패하면 성공으로 처리하지 않고 미확인 또는 미완료 상태를 안내합니다. timeout이 난 요청도 이미 적용됐을 수 있으므로 재시도 전에 network를 조회하십시오. network가 없을 때만 출력된 재생성 명령을 사용하며, 재시도하려고 기존 replacement를 삭제하지 마십시오. 재배포 후 작은 실험으로 호스트 간 통신을 확인한 다음 대규모 반복 실행으로 돌아가십시오. overlay 재생성은 복구 작업이며 Docker 동기화 문제의 재발 방지를 보장하지 않습니다. 이 수동 reset 명령만 사용할 때는 KPL 이미지 재빌드가 필요하지 않습니다. 자동 초기화에는 갱신한 이미지와 stack이 필요합니다.
 
 ## 대시보드 로그인
 

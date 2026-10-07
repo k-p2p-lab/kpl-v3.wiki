@@ -20,6 +20,12 @@
 
 예약 대기 시간은 Run 시작 시각·phase timeout·`schedule` 시계에 포함하지 않습니다. Controller 재시작 시 예약한 결과는 `interrupted`로 남으며 **Retry experiment** / **Retry from run**으로 수동 복구합니다. 재시작 후 대기열을 자동 재실행하지 않습니다.
 
+<a id="선택적-네트워크-초기화"></a>
+
+## 네트워크 초기화
+
+[실험 네트워크 준비 API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#선택적-실험-네트워크-준비)는 반복 회차·재시도·이어하기·추가 Run을 포함하여 매 Run 전에 새 Peer overlay를 준비합니다. Peer 정리 확인을 기다리고 모든 Agent가 새 네트워크를 수락한 뒤 실험 시계를 시작합니다. **Preparing network** 시간은 시나리오 phase와 schedule 시간에 포함하지 않습니다. 초기화 실패 시 첫 phase를 시작하지 않고 기존 실패·예약 규칙을 따릅니다. 제공되는 Swarm stack에서는 초기화를 활성화합니다. 기존 배포에는 갱신한 이미지와 stack이 필요합니다. [자동 네트워크 초기화](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment-KO#automatic-network-initialization)를 참고하십시오.
+
 ## 같은 시나리오 여러 번 실행
 
 **Run experiment**에서 YAML을 입력하고 **Run** 옆의 **Runs**를 1~100 정수로 지정하십시오. Controller가 모든 회차를 대기열에 등록한 뒤 순서대로 실행하므로 브라우저를 닫아도 계속됩니다. 회차마다 고유 run ID, 별도 결과 디렉터리, 메타데이터의 `batchId`, `iteration`, `repetitions`가 부여됩니다.
