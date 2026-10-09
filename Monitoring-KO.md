@@ -118,6 +118,14 @@ Agent Status의 **Interval measurement**에서 **Start measurement**로 Controll
 
 Swarm은 `KPL_SWARM_TASK_NAME`의 task 이름으로 Agent 자신을 식별하고 기존 Docker socket mount에서 읽기 전용 조회를 수행합니다. 별도 실행에서는 `--self-container <container-name>`, `--docker-socket <socket-path>`를 지정할 수 있습니다. 식별자나 socket이 없으면 Peer만 합산해 표시하지 않고 KPL 측정을 사용할 수 없다고 알립니다. Controller의 이력 조회 주소는 `--prometheus-url` / `KPL_PROMETHEUS_URL`이며 stack은 `http://prometheus:9090`, 별도 Controller의 기본값은 `http://127.0.0.1:9090`입니다. Prometheus가 없어도 현재값은 표시합니다. 이력 다운로드는 대시보드 로그인을 사용하며 동시 요청 2개·15초·응답 16 MiB·250,000개 표본으로 제한하므로 큰 요청은 기간을 줄이십시오. 수집을 적용하려면 Controller·Agent를 재빌드·재배포하고 버전이 붙은 Grafana dashboard config도 반영해야 합니다. 과거에 수집하지 않은 값은 소급 생성할 수 없습니다.
 
+### Controller 메모리와 요청 부하
+
+Controller는 본문 디코딩 전에 telemetry 수락 수를 제한합니다. 정확한 제한과 재시도 계약은 [API](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#내부-cluster-endpoint)에 있습니다. `kpl_controller_telemetry_inflight_requests`는 디코딩·저장 중 요청, `kpl_controller_telemetry_waiting_requests`는 본문을 읽지 않은 대기 요청, `kpl_controller_telemetry_rejected_total`은 디코딩 전에 거절한 요청을 나타냅니다. 거절이 이미 수락한 telemetry의 폐기를 뜻하지는 않으므로 Agent spool 적체·저장 지연과 함께 해석하십시오. `/metrics`는 동시 수집 두 개를 허용하고 초과 요청에는 `503`을 반환합니다. 수집 클라이언트가 시간 초과되어도 수집과 응답이 끝날 때까지 해당 슬롯을 유지합니다.
+
+Live `session-window-v1` 지표는 세션 증거를 보존하면서 별도의 legacy 수신자·cohort 인덱스를 중복 보관하지 않습니다. 캐시는 전파 표본 전체의 복사본 대신 집계한 지연 histogram bucket을 유지합니다. 저장 분석은 원본 로그에서 수신 그룹·표본 상세를 계속 재구성합니다. 늦은 증거와 도달 기한 경과에도 같은 정확한 측정을 갱신합니다. 집계는 Run별 잠금을 사용하므로 느린 집계를 기다리는 동안 인벤토리·영구 저장 잠금을 점유하지 않습니다. [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#dashboard-sse)는 제한된 snapshot 계산을 공유하고 취소된 조회를 해제합니다.
+
+이 변경이 Controller 전체 heap의 상한을 정하지는 않습니다. Run 측정 증거는 결과 삭제 전까지 늦은 보정을 위해 보존하고, 종료 Peer 식별자는 생명주기 차단을 위해 유지하므로 보관한 Run·관측 수에 따라 메모리가 증가할 수 있습니다. **Controller 호스트**의 `MemAvailable`·파일/slab 캐시를 Controller 프로세스 RSS·Go heap·컨테이너 working set과 비교하고 Prometheus·Grafana도 별도로 확인하십시오. `MemFree`가 낮다는 사실만으로 Go 누수를 확정할 수는 없습니다. 정상 운영에 강제 GC나 커널 캐시 초기화를 사용하지 않습니다.
+
 ### 장기 실험 중 Agent 메모리
 
 Agent는 Peer 컨테이너 제거가 확인되면 실패한 프로세스까지 포함해 토폴로지·점수 snapshot을 해제합니다. Controller가 확인한 종료 이력은 최근 64개만 메모리에 남기고 오래된 축약 식별자와 실행 세대 차단 정보는 Agent **로컬** `peer-history/`에 보관합니다. `runs` 아래가 아닙니다. 종료 Peer는 개별 JSON 파일 대신 bbolt DB 파일 하나인 `peer-history/nodes`에 보관하고, `runs/`와 `fences/`에는 실행별 정보만 둡니다. 디스크 키로 조회하며 Controller 재등록 시에도 전체 이력을 Go heap에 다시 올리지 않고 제한된 페이지로 복구합니다. 네트워크 전송 중에는 DB 트랜잭션을 유지하지 않습니다. 미확인 종료 기록과 제거 실패 컨테이너는 버리지 않습니다. 정리를 기다리는 완료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 전달/저장소 복구 전까지 신규 생성에 `503`을 반환하고 기존 Peer는 계속 실행합니다. 중복 ID 및 세대 차단 검사를 유지하려면 Agent 데이터 볼륨을 보존하십시오.

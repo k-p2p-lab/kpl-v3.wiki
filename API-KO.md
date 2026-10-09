@@ -86,7 +86,9 @@ Agent의 로컬 용량 제한 때문에 create-node 요청을 거절하면 Peer�
 
 ## Dashboard SSE
 
-브라우저는 `GET /api/v1/stream?view=dashboard`를 사용합니다. 연결마다 **대시보드용 전체 데이터**를 `event: snapshot`으로 한 번 보낸 뒤, 변경이 있으면 최대 초당 1회 `event: snapshot_delta`를 보냅니다. 재접속은 항상 전체 데이터로 시작하므로 `Last-Event-ID` 재전송이 필요하지 않습니다. 유휴 연결도 시간에 따라 달라지는 값을 갱신하며, 15초 동안 변경이 없으면 `event: heartbeat`, `data: {}`를 보냅니다. SSE 주석과 달리 브라우저가 받을 수 있어 연결 무응답 감지에 사용합니다.
+브라우저는 `GET /api/v1/stream?view=dashboard`를 사용합니다. 연결마다 첫 데이터 snapshot은 **대시보드용 전체 데이터**를 담은 `event: snapshot`이며, 이를 한 번 보낸 뒤, 변경이 있으면 최대 초당 1회 `event: snapshot_delta`를 보냅니다. 재접속은 항상 전체 데이터로 시작하므로 `Last-Event-ID` 재전송이 필요하지 않습니다. 유휴 연결도 시간에 따라 달라지는 값을 갱신하며, 15초 동안 변경이 없으면 `event: heartbeat`, `data: {}`를 보냅니다. SSE 주석과 달리 브라우저가 받을 수 있어 연결 무응답 감지에 사용합니다.
+
+snapshot 계산은 raw·dashboard view별로 최대 하나씩 공유합니다. 취소된 조회는 즉시 대기를 끝내고 재접속은 기존 계산을 기다립니다. 계산 중에는 첫 snapshot 이전에도 15초마다 heartbeat를 보냅니다. 초기 대기 중 heartbeat는 30초 연결 감시 타이머를 다시 설정하지만 Dashboard를 Live로 표시하거나 기존 화면 데이터를 교체하지는 않습니다. 지표 재구성은 Run별 잠금을 사용하며 Agent heartbeat·배치가 사용하는 Controller 인벤토리 잠금 밖에서 수행합니다.
 
 이 view의 node metadata에서는 예약 계획 전체가 반복 전송되지 않도록 `networkRequested`와 `networkSchedule`을 제외하고, 현재 `network`·적용 상태·revision은 유지합니다. 전체 REST snapshot에는 두 계획을 보존합니다.
 
@@ -373,6 +375,10 @@ Docker 삭제 성공 응답 이후 Manager는 통합 network 목록에서 정확
 
 `CreateNodeRequest.experimentStartedAt`은 현재 실행의 `startedAt`을 복사한 RFC3339 시각이며 Peer 프로세스 설정에도 저장합니다. `config.network.schedule`에 변경 목록이 있고 `reference: experiment-start`이면 필수이며, 누락 시 Peer를 생성하기 전에 거부합니다. Controller가 자동으로 채우는 내부 요청 필드로 시나리오 YAML에는 넣지 않습니다. 정적 network 설정과 Peer 기준 예약에는 필요하지 않습니다.
 
+`createReplay: true`를 알리는 Agent는 `POST /api/v1/nodes` 응답이 끊긴 경우의 복구를 지원합니다. Controller는 해당 Agent의 `startedAt`을 `CreateNodeRequest.agentStartedAt`에 복사하며, Agent 실행 인스턴스가 다르면 입장 전에 `409`로 거절합니다. 같은 노드 ID와 동일하게 디코딩된 요청이면 동시 요청은 최초 입장 처리가 끝나기를 기다리고, 이후 요청은 로컬 이력의 종료 상태를 포함한 기존 Peer 상태를 반환합니다. 요청 내용이 다르거나 최초 입장 처리가 실패했다면 `409`입니다. Agent는 기존 프로세스·이력 기록의 `metadata.createRequestHash`와 `metadata.createAdmission`에 SHA-256 요청 지문과 입장 결과를 보관하며 별도로 계속 커지는 요청 캐시를 만들지 않습니다. 두 필드는 Agent가 관리합니다. 복구로 Peer를 다시 실행하거나 lifetime을 초기화하지 않습니다. `agentStartedAt`을 생략한 요청은 기존처럼 중복 ID를 거절합니다.
+
+지원 Agent에서는 EOF·응답 잘림·연결 reset/refusal·broken pipe·요청 timeout에 한해 같은 Agent URL·실행 인스턴스로 총 3회까지 시도하며, 사이 대기는 250ms와 500ms입니다. 각 요청의 기존 HTTP 제한은 10초이고 시나리오 context가 더 짧으면 이를 따릅니다. 복구 중 최종 프로필·seed·lifetime·노드 ID는 고정하며 실험 시계는 계속 진행합니다. HTTP 거절과 잘못된 확인 응답은 통신 재시도 대상이 아닙니다. 구버전 Agent에는 새 필드를 보내거나 생성 요청을 자동 재전송하지 않습니다. 전송한 요청의 생성 여부를 끝내 확인하지 못하면 Agent가 해당 Peer를 보고하거나 해당 실행 세대의 차단·제거 완료를 확인할 때까지 예약 용량을 유지합니다. 불확실한 요청을 다른 Agent에 재배치하지 않으며, 빈 inventory만으로 늦은 생성 요청이 도착하지 않을 것이라고 판단하지 않습니다.
+
 예약 Peer의 node `metadata.networkRequested`는 요청한 network 설정을 유지하고, `metadata.networkSchedule`은 seed로 확정한 구체적 delay를 포함한 Agent의 예약 계획을 담습니다. 이 메타데이터 값은 JSON 문자열입니다. `metadata.network`는 현재 구체적인 조건을 나타내며 `networkPending`이 `"true"`인 동안은 아직 적용 확인 전입니다. Peer에서 적용이 성공하면 상태 보고에 `networkPending: "false"`, `networkRevision`(10진수 문자열, 초기 상태는 `0`, 이후 변경 목록의 1부터 시작하는 번호), `networkAppliedAt`(RFC3339)을 설정합니다. 늦은 입장이나 타이머 지연 시 중간 revision을 건너뛸 수 있습니다. Agent는 이전 revision으로의 역전을 막고 heartbeat로 적용 상태를 Controller에 전달합니다. 이 필드는 보고 상태이며 실행 중인 Peer의 조건을 바꾸는 API가 아닙니다.
 
 주기적인 Agent heartbeat는 `partial: true`를 사용하고 JSON 본문을 최대 10MiB로 나눕니다. 개별 Peer 기록이 한도를 넘으면 노드 이름을 포함한 오류를 기록하고 미확인 상태로 유지합니다. 실행 중 Peer, 컨테이너 제거에 실패한 Peer, Controller 확인을 기다리는 종료 Peer는 메모리에 남습니다. 제거가 확인된 기록에는 `metadata.cleanupComplete="true"`가 붙으며, 프로세스가 실패했더라도 컨테이너 제거가 성공하면 해당됩니다. 최종 상태·오류는 보존하면서 과거 토폴로지와 점수 데이터는 해제합니다.
@@ -384,6 +390,8 @@ Controller 확인 이후 백그라운드 작업은 최근 종료 기록 64개만
 Controller 확인·로컬 정리를 기다리는 종료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 새 Peer 생성은 `Retry-After: 1`과 함께 `503`을 반환합니다. 기존 Peer와 미전달 증거는 유지하고 Docker 제거 실패는 계속 용량을 점유합니다. 이력 조회·저장 I/O는 Agent 상태 잠금 밖에서 수행하며, 차단/이력 변경 번호를 재확인하여 디스크 조회와 정리가 교차할 때 오래된 생성 요청이 통과하지 못하게 합니다.
 
 telemetry 요청은 이벤트 5000개와 JSON 본문 10 MiB로 제한됩니다. Peer와 Agent는 이스케이프와 envelope를 포함한 인코딩 바이트 수로 batch를 나누며, 재시도에도 원본 순서와 이벤트 식별자를 유지합니다. 수락된 앞부분은 제거한 후 나머지를 전송합니다. 두 수신자는 admission 전에 모든 이벤트를 검사합니다. 단일 이벤트가 인코딩된 10 MiB batch에 들어갈 수 없으면 `413`을 반환하며 해당 요청의 이벤트는 하나도 수락하지 않습니다. Agent는 자신의 식별자로 정규화한 뒤 검사합니다. Controller에 직접 제출한 이벤트도 이 검사를 거치므로 저장 분석에서 읽을 수 없는 과대 로그 행을 만들지 않습니다.
+
+Controller는 디코딩부터 영구 저장까지 telemetry 요청을 최대 두 개 수락합니다. 추가 요청은 최대 64개까지 본문을 읽지 않은 채 최대 1초 대기하며, 취소되면 대기를 해제합니다. 포화 시 `503`, `Retry-After: 1`을 반환하고 수신 확인을 하지 않으므로 Agent는 해당 batch를 보관하고 재시도합니다. 저장을 시작한 요청은 클라이언트 시간 초과 후 완료될 수 있지만 이벤트 식별자로 재시도의 이중 집계를 막습니다. 이 제한은 동시에 디코딩한 본문의 수를 제한하며 전체 Go heap 상한은 아닙니다.
 
 Agent는 수신 확인 전에 `<agent-data-dir>/telemetry-spool/`에 telemetry batch를 영구 저장합니다. 확인된 앞부분의 cursor를 저장하여 재시작 시 나머지를 재전송하고 Controller도 로컬 이벤트 batch를 디스크에 동기화한 뒤 수신 확인합니다. Agent 교체 시 데이터 volume을 유지해야 합니다. 최소 한 번 전달 방식이므로 재전송 때 이벤트 ID를 유지하며, Peer에서 수락하지 못한 이벤트나 잃어버린 volume의 자료는 복원하지 못합니다.
 
