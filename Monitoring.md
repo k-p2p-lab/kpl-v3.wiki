@@ -222,7 +222,7 @@ Keep the caller's Docker context connected to a manager; `--context` on these tw
 
 ## Dashboard stream traffic
 
-A visible Dashboard uses `/api/v1/stream?view=dashboard`: an initial `snapshot`, then `snapshot_delta` updates or idle `heartbeat` events. Hidden pages disconnect and synchronize on return. The cumulative bytes of a long-lived stream are not a static page size. See [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API#dashboard-sse) for payloads, liveness timeouts, retry behavior, and legacy clients.
+A visible Dashboard uses `/api/v1/stream?view=dashboard&topology=0` while **Overview** is Off (the page-load default), and `topology=1` while On: an initial `snapshot`, then `snapshot_delta` updates or idle `heartbeat` events. Off avoids detailed graph construction and transmission while keeping population and experiment metrics live. Hidden pages disconnect and synchronize on return. The cumulative bytes of a long-lived stream are not a static page size. See [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API#dashboard-sse) for payloads, liveness timeouts, retry behavior, and legacy clients.
 
 For excessive traffic or prolonged **Reconnecting**:
 

@@ -42,6 +42,8 @@ Run이 완료·실패·취소되면 해당 실험의 캐러셀 수치는 초기 
 
 URL의 `#network`, `#experiments`, `#agents`, `#events`, `#results`가 선택한 탭을 나타내므로 새로고침·직접 링크·브라우저 뒤로/앞으로 이동 시 해당 화면을 복원합니다. URL에 탭이 없으면 Network Overview를 먼저 표시합니다. 시나리오 편집기에서 실행을 제출하거나 저장된 배치를 이어하기·재시도하면 Exp Progress로 이동합니다.
 
+**Overview** 스위치는 페이지를 열 때마다 **Off**로 시작합니다. **On**으로 바꾸면 상세 토폴로지를 불러와 그래프를 만듭니다. Off 동안 그래프 계산·렌더링 없이 피어 수와 실험 지표를 계속 갱신합니다. 탭 전환으로 자동 활성화하지 않습니다. Off로 바꾸면 그래프 데이터와 선택을 해제합니다. [토폴로지 조작](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO#화면-사용법)을 참고하십시오.
+
 **Agent Status → Refresh**는 Offline을 포함한 등록 Agent를 다시 조회하여 Agent·Peer 상태를 갱신합니다. 버튼에 진행 상태를 표시하고, 갱신 수와 조회에 실패한 Agent를 알려주면서 기존 목록을 유지합니다. 실행 중인 Peer를 재시작하지 않고 현재 상태를 확인합니다. **More → Discover Agents**는 누락된 Swarm Agent도 찾아 재등록을 시도합니다.
 
 **Exp Progress → Refresh**는 **Saved Results → Refresh**와 같은 저장 결과 목록 갱신을 수행한 뒤 두 결과 화면을 갱신합니다. 두 버튼은 요청과 처리 중 상태를 공유합니다. 필터와 펼친 결과 그룹을 유지하며, 요청이 실패해도 마지막으로 불러온 목록을 보존합니다.
@@ -56,7 +58,7 @@ URL의 `#network`, `#experiments`, `#agents`, `#events`, `#results`가 선택한
 
 **Saved Results**의 개별 Run에는 **Images**와 ZIP 다운로드를, 배치 헤더에는 **Analyze batch mean**을 바로 표시합니다. 해당 행의 **More** 메뉴에서 사용 가능한 **Add runs**, **Retry**, **Continue remaining**, 삭제 기능을 선택합니다. 배치를 펼치면 개별 Run에 접근합니다. 좁은 화면에서도 같은 기능을 메뉴로 제공하여 모든 버튼이 결과 위에 쌓이지 않게 합니다.
 
-탭을 바꿔도 실험·백그라운드 분석·실시간 갱신은 계속됩니다. Network Overview를 벗어나면 배치 애니메이션을 멈추며 돌아오면 최신 토폴로지를 표시합니다. 필터, 여전히 존재하는 Peer 선택과 Pause motion 설정을 유지합니다. 메트릭 행과 실시간 값은 모든 탭에서 공유하며 탭 전환 중에도 카드의 펼침 상태를 유지합니다.
+탭을 바꿔도 실험·백그라운드 분석·실시간 갱신은 계속됩니다. Overview가 On이면 Network Overview를 벗어날 때 배치 애니메이션을 멈추며 돌아오면 최신 토폴로지를 표시합니다. 필터, 여전히 존재하는 Peer 선택과 Pause motion 설정을 유지합니다. 메트릭 행과 실시간 값은 모든 탭에서 공유하며 탭 전환 중에도 카드의 펼침 상태를 유지합니다.
 
 ## 로그인과 실시간 갱신
 

@@ -6,6 +6,10 @@
 
 ## Read the graph
 
+**Overview** starts **Off** on every page load, including when Network Overview is the selected tab. Turn it **On** to load the current Peer and relationship data and create the graph. While Off, the Controller skips dashboard edge construction and detailed graph transmission, and the browser skips graph layout and SVG rendering. Population counts and experiment metrics continue to update; **Transport links** shows **N/A · Overview off** until the graph is loaded. The switch controls visualization only and does not change experiment execution or saved observations.
+
+Turning Overview Off stops animation and releases graph data, layout, and selection. Turning it On again requests a fresh baseline. Tab changes do not enable it or repeat this initial request; layer filters and the motion preference remain available after re-enabling.
+
 **Ready Peers** counts nodes whose latest reported state is `ready`. The topology also shows `starting` nodes, so its total can be larger during joins/churn. Its header separates total, ready, and starting counts; the center marked **TOTAL** and the Agent-sector counts refer to all displayed Peers. The metric card also shows **Topology** (total) and **Starting** beneath its Ready count. Stopping, stopped, and failed nodes are excluded; any unrecognized visible state is counted separately as **Other**. Both displays use the same cluster snapshot, including Peers retained from other runs. Run selection, relationship layers, and topic filters do not change these population counts. These are reported lifecycle states, not a fresh reachability check.
 
 The Dashboard shows a full-width interactive topology with equally sized, wedge-shaped sectors for Agents. Agent numbers match **Agent status → No.** Each Peer has a local display number inside its Agent's sector; select it to see the full node and Peer IDs. The number helps identify a Peer on screen and does not fix its position. Display numbers can be reused after a Peer departs; use the full IDs for persistent identity.
@@ -26,7 +30,7 @@ Hover over a Peer to emphasize its visible neighbors and dim unrelated lines. Se
 
 **Pause motion** keeps existing Peer positions while leaving filters, selection, zoom, and pan available. New Peers and changes to Agent sectors still appear immediately. **Resume motion** lets the layout settle again.
 
-The **Network Overview** tab contains the topology and its controls. Switching to another tab stops layout animation while live state continues to update. Returning shows the latest topology and preserves the chosen motion setting. See [workspace tabs](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard#workspace-tabs) for navigation and keyboard controls.
+The **Network Overview** tab contains the topology and its controls. When Overview is On, switching to another tab stops layout animation while live graph data continues to update. Returning shows the latest topology and preserves the chosen motion setting. When Overview is Off, tab changes keep it Off. See [workspace tabs](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard#workspace-tabs) for navigation and keyboard controls.
 
 With the operating system or browser's reduced-motion preference enabled, animated settling is off by default. The initial layout and relationship changes use a bounded settling calculation and display the result without intermediate animation. You can explicitly choose **Resume motion** to enable animation.
 
@@ -70,7 +74,7 @@ Older Peers lacking overlay snapshots provide only Transport lines. The graph re
 
 ## API and retained data
 
-`GET /api/v1/snapshot`, `GET /api/v1/network`, and the SSE snapshot carry the same typed edges. Relevant Node fields are `routingPeers` (Peer IDs), `meshPeers` (topic → Peer IDs), and `overlayObservedAt`. `/api/v1/discovery` is a live transport-candidate registry and is not a topology-history endpoint. An example edge is:
+`GET /api/v1/snapshot`, `GET /api/v1/network`, and graph-enabled SSE snapshots carry the same typed edges. The dashboard's Off stream carries population counts instead of detailed nodes and edges; see [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API#dashboard-sse) for the selector and delta contract. Relevant Node fields are `routingPeers` (Peer IDs), `meshPeers` (topic → Peer IDs), and `overlayObservedAt`. `/api/v1/discovery` is a live transport-candidate registry and is not a topology-history endpoint. An example edge is:
 
 ```json
 {"source":"node-a","target":"node-b","protocol":"gossipsub","topic":"kpl/demo","reportedBy":["node-a"]}

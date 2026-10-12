@@ -6,6 +6,10 @@
 
 ## 화면 사용법
 
+**Overview**는 Network Overview 탭이 선택된 경우에도 페이지를 열 때마다 **Off**로 시작합니다. **On**으로 바꾸면 현재 Peer와 관계 데이터를 불러와 그래프를 만듭니다. Off 동안 Controller는 대시보드 간선 계산과 상세 그래프 전송을 생략하고, 브라우저는 그래프 배치와 SVG 렌더링을 생략합니다. 피어 수와 실험 지표는 계속 갱신하며, **Transport links**는 그래프를 불러오기 전까지 **N/A · Overview off**로 표시합니다. 이 스위치는 시각화만 제어하며 실험 실행이나 저장 관측치를 바꾸지 않습니다.
+
+Overview를 Off로 바꾸면 애니메이션을 멈추고 그래프 데이터·배치·선택을 해제합니다. 다시 On으로 바꾸면 최신 전체 데이터를 요청합니다. 탭 전환은 Overview를 켜거나 최초 요청을 반복하지 않습니다. 다시 켜도 레이어 필터와 motion 설정은 유지합니다.
+
 **Ready Peers** 카드는 마지막 보고 상태가 `ready`인 노드를 셉니다. 토폴로지는 `starting` 노드도 표시하므로 join/churn 중에는 전체 수가 더 클 수 있습니다. 헤더에서 전체·ready·starting 수를 구분하며, 중앙의 **TOTAL**과 Agent 구역별 수는 화면에 표시되는 전체 Peer 수입니다. 메트릭 카드도 Ready 수 아래에 **Topology**(전체)와 **Starting**을 표시합니다. stopping·stopped·failed는 제외하고, 알 수 없는 표시 상태가 있으면 **Other**로 따로 집계합니다. 두 화면은 다른 run에서 남아 있는 Peer까지 포함한 동일한 클러스터 snapshot을 사용합니다. 선택한 run, 관계 레이어, topic 필터는 이 피어 수를 바꾸지 않습니다. 이 값은 보고된 수명 상태이며 실시간 통신 가능성을 별도로 검사한 결과는 아닙니다.
 
 대시보드는 전체 폭의 대화형 토폴로지를 같은 크기의 Agent별 부채꼴 영역으로 표시합니다. Agent 번호는 **Agent status → No.**와 연결됩니다. 각 Peer에는 Agent 내부 표시 번호가 붙으며 선택하면 전체 Node ID와 Peer ID를 확인할 수 있습니다. 이 번호는 화면에서 Peer를 구분하기 위한 것으로 위치를 고정하지 않습니다. Peer 이탈 후 표시 번호는 재사용될 수 있으므로 영구 식별에는 전체 ID를 사용하십시오.
@@ -26,7 +30,7 @@ Peer에 마우스를 올리면 현재 표시 중인 이웃 연결을 강조하�
 
 **Pause motion**을 누르면 기존 Peer의 위치를 유지하면서 필터, 선택, 확대·축소와 화면 이동을 계속 사용할 수 있습니다. 새 Peer와 Agent 영역 변경은 즉시 반영합니다. **Resume motion**으로 배치 조정을 재개합니다.
 
-**Network Overview** 탭에 토폴로지와 조작 도구를 표시합니다. 다른 탭에서는 배치 애니메이션을 멈추고 실시간 상태 갱신은 계속합니다. 돌아오면 최신 토폴로지를 표시하며 기존 동작 설정을 유지합니다. 탐색과 키보드 조작은 [작업 화면 탭](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard-KO#작업-화면-탭)을 참고하십시오.
+**Network Overview** 탭에 토폴로지와 조작 도구를 표시합니다. Overview가 On일 때 다른 탭에서는 배치 애니메이션을 멈추고 실시간 그래프 데이터 갱신은 계속합니다. 돌아오면 최신 토폴로지를 표시하며 기존 동작 설정을 유지합니다. Overview가 Off이면 탭 전환 후에도 Off를 유지합니다. 탐색과 키보드 조작은 [작업 화면 탭](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard-KO#작업-화면-탭)을 참고하십시오.
 
 운영체제나 브라우저의 동작 줄이기 설정을 사용하면 기본적으로 안정화 애니메이션을 끕니다. 최초 배치와 관계 변경에는 제한된 정착 계산을 적용하고 중간 이동 과정 없이 결과를 표시합니다. **Resume motion**을 직접 선택하면 애니메이션을 켤 수 있습니다.
 
@@ -70,7 +74,7 @@ overlay 보고가 없는 이전 Peer는 Transport 선만 제공합니다. 화면
 
 ## API와 보존 데이터
 
-`GET /api/v1/snapshot`, `GET /api/v1/network`, SSE snapshot에 동일한 typed edge가 포함됩니다. Node에는 `routingPeers`(Peer ID 목록), `meshPeers`(topic → Peer ID 목록), `overlayObservedAt`이 추가됩니다. `/api/v1/discovery`는 현재 transport 후보 registry이며 토폴로지 이력 endpoint가 아닙니다. 예시는 다음과 같습니다.
+`GET /api/v1/snapshot`, `GET /api/v1/network`, 그래프를 포함하는 SSE snapshot은 동일한 typed edge를 제공합니다. 대시보드의 Off 스트림은 상세 노드·간선 대신 피어 수를 제공합니다. 선택 값과 변경분 계약은 [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#dashboard-sse)를 참고하십시오. Node의 관련 필드는 `routingPeers`(Peer ID 목록), `meshPeers`(topic → Peer ID 목록), `overlayObservedAt`입니다. `/api/v1/discovery`는 현재 transport 후보 registry이며 토폴로지 이력 endpoint가 아닙니다. 예시는 다음과 같습니다.
 
 ```json
 {"source":"node-a","target":"node-b","protocol":"gossipsub","topic":"kpl/demo","reportedBy":["node-a"]}

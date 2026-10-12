@@ -86,17 +86,19 @@ Agent의 로컬 용량 제한 때문에 create-node 요청을 거절하면 Peer�
 
 ## Dashboard SSE
 
-브라우저는 `GET /api/v1/stream?view=dashboard`를 사용합니다. 연결마다 첫 데이터 snapshot은 **대시보드용 전체 데이터**를 담은 `event: snapshot`이며, 이를 한 번 보낸 뒤, 변경이 있으면 최대 초당 1회 `event: snapshot_delta`를 보냅니다. 재접속은 항상 전체 데이터로 시작하므로 `Last-Event-ID` 재전송이 필요하지 않습니다. 유휴 연결도 시간에 따라 달라지는 값을 갱신하며, 15초 동안 변경이 없으면 `event: heartbeat`, `data: {}`를 보냅니다. SSE 주석과 달리 브라우저가 받을 수 있어 연결 무응답 감지에 사용합니다.
+브라우저는 `GET /api/v1/stream?view=dashboard&topology=0`으로 시작합니다. **Overview**를 켜면 `topology=1`로 새 연결을 열고, 끄면 `topology=0`으로 돌아갑니다. 연결마다 첫 데이터 snapshot은 선택한 **대시보드 view의 전체 기준 데이터**를 담은 `event: snapshot`이며, 이를 한 번 보낸 뒤, 변경이 있으면 최대 초당 1회 `event: snapshot_delta`를 보냅니다. 재접속은 항상 전체 데이터로 시작하므로 `Last-Event-ID` 재전송이 필요하지 않습니다. 유휴 연결도 시간에 따라 달라지는 값을 갱신하며, 15초 동안 변경이 없으면 `event: heartbeat`, `data: {}`를 보냅니다. SSE 주석과 달리 브라우저가 받을 수 있어 연결 무응답 감지에 사용합니다.
 
-snapshot 계산은 raw·dashboard view별로 최대 하나씩 공유합니다. 취소된 조회는 즉시 대기를 끝내고 재접속은 기존 계산을 기다립니다. 계산 중에는 첫 snapshot 이전에도 15초마다 heartbeat를 보냅니다. 초기 대기 중 heartbeat는 30초 연결 감시 타이머를 다시 설정하지만 Dashboard를 Live로 표시하거나 기존 화면 데이터를 교체하지는 않습니다. 지표 재구성은 Run별 잠금을 사용하며 Agent heartbeat·배치가 사용하는 Controller 인벤토리 잠금 밖에서 수행합니다.
+`topology=0`은 상세 노드 projection과 간선 계산을 생략하며 `nodes: []`, `edges: []`를 보냅니다. 두 dashboard 모드는 모두 `topology: {included, total, ready, starting, other}`를 포함하고, 피어 수 정의는 [토폴로지 수명 상태 규칙](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology-KO#화면-사용법)을 따릅니다. 비활성 Agent와 stopping·stopped·failed Peer는 제외하며 레이어·topic 필터는 피어 수를 바꾸지 않습니다. Agent, 실험 진행 정보, 지표와 이벤트 요약은 두 모드 모두 제공합니다. 브라우저는 Overview가 Off이거나 로딩 중일 때 Transport links를 미상으로 표시합니다. `topology`를 생략하면 기존 dashboard 클라이언트를 위해 그래프를 포함합니다.
 
-이 view의 node metadata에서는 예약 계획 전체가 반복 전송되지 않도록 `networkRequested`와 `networkSchedule`을 제외하고, 현재 `network`·적용 상태·revision은 유지합니다. 전체 REST snapshot에는 두 계획을 보존합니다.
+snapshot 계산은 raw view, 그래프를 포함하는 dashboard view, 그래프를 제외하는 dashboard view별로 최대 하나씩 공유합니다. 그래프를 제외하는 view는 진행 중인 그래프 계산을 기다리지 않습니다. 취소된 조회는 즉시 대기를 끝내고 재접속은 해당 모드의 기존 계산을 기다립니다. 계산 중에는 첫 snapshot 이전에도 15초마다 heartbeat를 보냅니다. 초기 대기 중 heartbeat는 30초 연결 감시 타이머를 다시 설정하지만 Dashboard를 Live로 표시하거나 기존 화면 데이터를 교체하지는 않습니다. 지표 재구성은 Run별 잠금을 사용하며 Agent heartbeat·배치가 사용하는 Controller 인벤토리 잠금 밖에서 수행합니다.
 
-대시보드 데이터는 현재 Peer(stopping·stopped·failed 제외), 전체 실험 진행 정보, 토폴로지, 지표, 최근 **이벤트 요약 40개**를 포함합니다. 이벤트 요약은 run/node ID, 종류, 상대 Peer, 시각, 지연과 화면 표시용 단일 값 `latencyAvailable`, `direction`, `controlType`, `controlEntries`, `messageIdCount`, `peerExchangeCount`만 포함합니다. 원본 message-ID/cohort 배열과 이벤트별 bandwidth 표본은 보내지 않습니다. 전체 trace 기록은 기존 snapshot API와 저장된 실험 내보내기에 보존됩니다.
+그래프를 포함하는 view의 node metadata에서는 예약 계획 전체가 반복 전송되지 않도록 `networkRequested`와 `networkSchedule`을 제외하고, 현재 `network`·적용 상태·revision은 유지합니다. 전체 REST snapshot에는 두 계획을 보존합니다.
 
-변경분에는 바뀐 영역만 들어갑니다. `agents`, `nodes`, `experiments`는 선택 필드 `upsert`(추가·변경된 항목의 전체 내용, `id` 기준), `remove`(삭제 ID), `order`(순서가 바뀌면 전체 ID 순서)를 갖는 객체입니다. 삭제, upsert, 순서 적용 순으로 처리합니다. `edges`, `events`, `metrics`는 필드가 있으면 빈 배열·null을 포함해 해당 영역 전체를 교체하며, 갱신 시 `generatedAt`도 바뀝니다. 연결마다 마지막으로 전달한 데이터를 기준으로 비교하므로 중간 갱신을 건너뛰어도 변경이 유실되지 않습니다.
+그래프를 포함하는 대시보드 데이터는 현재 Peer(stopping·stopped·failed 제외), 전체 실험 진행 정보, 토폴로지, 지표, 최근 **이벤트 요약 40개**를 포함합니다. 이벤트 요약은 run/node ID, 종류, 상대 Peer, 시각, 지연과 화면 표시용 단일 값 `latencyAvailable`, `direction`, `controlType`, `controlEntries`, `messageIdCount`, `peerExchangeCount`만 포함합니다. 원본 message-ID/cohort 배열과 이벤트별 bandwidth 표본은 보내지 않습니다. 전체 trace 기록은 기존 snapshot API와 저장된 실험 내보내기에 보존됩니다.
 
-`view` 없는 기존 `GET /api/v1/stream`은 다른 클라이언트와의 호환을 위해 원본 최근 이벤트 상세를 포함한 전체 snapshot 형식을 유지합니다. 알 수 없는 view는 400을 반환합니다. 두 형식 모두 같은 세션 인증을 적용하고 로그아웃·세션 만료·Controller 종료 시 연결을 닫습니다. 응답은 캐시를 금지하고 reverse proxy에 버퍼링 비활성화를 요청합니다(`X-Accel-Buffering: no`).
+변경분에는 바뀐 영역만 들어갑니다. `agents`, `nodes`, `experiments`는 선택 필드 `upsert`(추가·변경된 항목의 전체 내용, `id` 기준), `remove`(삭제 ID), `order`(순서가 바뀌면 전체 ID 순서)를 갖는 객체입니다. 삭제, upsert, 순서 적용 순으로 처리합니다. `edges`, `events`, `metrics`, `topology`는 필드가 있으면 빈 배열·null을 포함해 해당 영역 전체를 교체하며, 갱신 시 `generatedAt`도 바뀝니다. 연결마다 마지막으로 전달한 데이터를 기준으로 비교하므로 중간 갱신을 건너뛰어도 변경이 유실되지 않습니다.
+
+`view` 없는 기존 `GET /api/v1/stream`은 다른 클라이언트와의 호환을 위해 원본 최근 이벤트 상세를 포함한 전체 snapshot 형식을 유지합니다. 알 수 없는 view 또는 비어 있지 않은 `0`/`1` 이외의 topology 값은 400을 반환합니다. 비어 있지 않은 topology 선택 값에는 `view=dashboard`도 필요합니다. 모든 모드에 같은 세션 인증을 적용하고 로그아웃·세션 만료·Controller 종료 시 연결을 닫습니다. 응답은 캐시를 금지하고 reverse proxy에 버퍼링 비활성화를 요청합니다(`X-Accel-Buffering: no`).
 
 대시보드는 모바일 백그라운드 탭 등 문서가 숨겨지거나 페이지를 떠날 때 SSE를 닫습니다. 돌아오면 연결 하나를 다시 열어 전체 데이터를 받습니다. 화면이 보이는 동안 스트림은 계속 열려 있으므로 누적 수신 바이트는 정적 페이지 다운로드 크기와 다릅니다.
 
@@ -299,6 +301,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | `createdAt`, `startedAt`, `updatedAt`, `finishedAt` | 작업 시각. 아직 도달하지 않은 단계의 시각에는 의미가 없음 |
 | `sourceHash`, `sourceRevision`, `reused` | 원본 표본의 해시, 가벼운 변경 감지용 값, 해시 확인 후 기존 분석 재사용 여부 |
 | `savedAnalysisId` | 검증·재분석 동안 보존하는 이전 완료 분석 ID입니다. 교체 작업 중단·재시작 후에도 유지합니다. |
+| `artifactSlot` | 작업 메타데이터가 선택한 저장 슬롯 `0` 또는 `1`입니다. 생략하면 `0`이며 분석 endpoint가 해당 파일을 자동 선택합니다. |
 | `snapshotAt` | POST 접수 시점이 아니라 worker가 분석 슬롯을 얻은 뒤 잡은 원본 경계 |
 | `error`, `resultUrl` | 실패 내용 또는 시도 ID가 포함된 완료 전체 분석 URL |
 
@@ -312,7 +315,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 개별 실행과 배치 평균 모두 원본 해시를 비교하거나 새 분석을 계산하는 동안 저장된 분석을 먼저 표시합니다. 이전 스냅샷 시각을 유지하며 검증 진행 상황을 별도로 표시합니다. 해시가 같으면 그래프·검색 상태를 그대로 유지하고 새 분석이 완료되면 교체합니다. 검증 실패 시에도 기존 결과와 오류 안내를 함께 남깁니다. 수동 재분석도 대기 중 현재 화면을 유지합니다.
 
-교체 작업이 진행 중이거나 실패한 상태에서 이전 분석을 읽을 수 있으면 `savedAnalysisId`를 제공합니다. 기존 `/result` 또는 개별 `/summary` 경로에 해당 `jobId`와 `&saved=1`을 명시하면 이전 결과를 조회할 수 있습니다. 일반 요청은 미완료 작업에 여전히 `409`를 반환합니다. 이전 결과 참조는 Controller 재시작에도 보존하고 새 파일 교체 직전에 해제합니다. 모든 분석 버전을 영구 보관하는 기능은 아니며 불일치·교체된 ID는 `409`입니다. 화면의 다운로드 링크는 표시 중인 분석 ID를 사용합니다.
+교체 작업이 진행 중이거나 실패한 상태에서 이전 분석을 읽을 수 있으면 `savedAnalysisId`를 제공합니다. 기존 `/result` 또는 개별 `/summary` 경로에 해당 `jobId`와 `&saved=1`을 명시하면 이전 결과를 조회할 수 있습니다. 일반 요청은 미완료 작업에 여전히 `409`를 반환합니다. 이전 결과 참조는 Controller 재시작과 파일 게시 실패에도 보존하며 완료된 교체 메타데이터를 게시할 때 해제합니다. 모든 분석 버전을 영구 보관하는 기능은 아니며 불일치·교체된 ID는 `409`입니다. 화면의 다운로드 링크는 표시 중인 분석 ID를 사용합니다.
 
 완료 후 `GET` 또는 `HEAD` `/api/v1/analysis-jobs/{id}/result?jobId={jobId}`는 전체 JSON, `/summary?jobId={jobId}`는 비교용 자료를 반환합니다. `jobId`를 지정하면 다른 분석 시도를 내려받지 않도록 확인하며 생략하면 현재 완료 시도를 선택합니다. 미완료·시도 불일치는 `409`, 실행 부재는 `404`, 잘못되거나 읽을 수 없는 저장 자료는 보통 `422`입니다. 경량 응답은 `observations`, `scoreTimeline`, `timeline`, `bandwidthTimeline`, `research.messages`를 빈 배열로 두고 `messageCount`·지표·집계·분포·적합 결과를 유지합니다. 개별 메시지 경로나 원본 시계열 용도로 사용할 수 없습니다. 두 응답 모두 `analysisId`, `analysisVersion`, 원본 경계 `asOf`를 포함합니다.
 

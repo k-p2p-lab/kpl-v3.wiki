@@ -42,6 +42,8 @@ Click or tap a tab to open its full-width workspace. With a tab focused, use Lef
 
 The URL records the selected tab (`#network`, `#experiments`, `#agents`, `#events`, or `#results`), so reload, direct links, and browser Back/Forward restore that view. Without a tab in the URL, Network Overview opens first. Submitting a run from the scenario editor, or continuing/retrying a saved batch, opens Exp Progress.
 
+The **Overview** switch starts **Off** on every page load. Turn it **On** to fetch detailed topology and create the graph. While Off, Peer population and experiment metrics stay live without graph computation or rendering. Switching tabs does not enable it. Turning it Off releases graph data and selection; see [topology controls](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology#read-the-graph).
+
 **Agent Status → Refresh** queries registered Agents again, including offline ones, and updates their Agent/Peer state. The button shows progress and reports how many Agents refreshed; unavailable Agents are named while the existing list stays visible. This checks current status without restarting running Peers. **More → Discover Agents** also finds missing Swarm Agents and retries their registration.
 
 **Exp Progress → Refresh** performs the same saved-result list refresh as **Saved Results → Refresh**, then updates both result views. Both buttons share the request and busy state. Refresh preserves filters, open result groups and the last loaded list if the request fails.
@@ -56,7 +58,7 @@ The measurement status remains visible while **Measurement & exports** is collap
 
 **Saved Results** keeps **Images** and the ZIP download on each run, and **Analyze batch mean** on batch headers. Open that row's **More** menu for available **Add runs**, **Retry**, **Continue remaining**, or deletion actions. Expand a batch to access its individual runs. The same controls remain available on narrow screens without stacking every action above the results.
 
-Experiments, background analysis, and live updates continue across tab changes. Leaving Network Overview stops layout animation; returning displays the latest topology while preserving filters, selection when the Peer still exists, and the Pause motion preference. The metrics row and its live values are shared across all tabs; switching tabs also preserves an expanded metric card.
+Experiments, background analysis, and live updates continue across tab changes. If Overview is On, leaving Network Overview stops layout animation; returning displays the latest topology while preserving filters, selection when the Peer still exists, and the Pause motion preference. The metrics row and its live values are shared across all tabs; switching tabs also preserves an expanded metric card.
 
 ## Login and live updates
 

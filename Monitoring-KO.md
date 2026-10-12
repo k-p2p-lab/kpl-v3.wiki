@@ -222,7 +222,7 @@ sh scripts/swarm.sh logs auth --context kpl-control --tail 500
 
 ## 대시보드 스트림 전송량
 
-대시보드가 보이는 동안 `/api/v1/stream?view=dashboard`를 사용하며 첫 `snapshot` 이후 `snapshot_delta` 또는 유휴 `heartbeat`를 받습니다. 페이지를 숨기면 연결을 끊고 다시 보이면 동기화합니다. 오래 유지한 연결의 누적 바이트는 정적 페이지 크기가 아닙니다. 본문 형식, 연결 제한시간, 재시도와 기존 클라이언트 규칙은 [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#dashboard-sse)가 정의합니다.
+대시보드가 보이는 동안 **Overview**가 Off(페이지를 열 때의 기본값)이면 `/api/v1/stream?view=dashboard&topology=0`, On이면 `topology=1`을 사용하며 첫 `snapshot` 이후 `snapshot_delta` 또는 유휴 `heartbeat`를 받습니다. Off에서는 상세 그래프 계산·전송을 생략하면서 피어 수와 실험 지표를 계속 갱신합니다. 페이지를 숨기면 연결을 끊고 다시 보이면 동기화합니다. 오래 유지한 연결의 누적 바이트는 정적 페이지 크기가 아닙니다. 본문 형식, 연결 제한시간, 재시도와 기존 클라이언트 규칙은 [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO#dashboard-sse)가 정의합니다.
 
 전송량이 크거나 **Reconnecting**이 지속되면 다음을 확인하십시오.
 
