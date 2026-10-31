@@ -18,6 +18,8 @@ sh scripts/test-swarm-agent.sh
 sh scripts/test-check-swarm.sh
 sh scripts/test-swarm-config.sh
 sh scripts/test-swarm.sh
+bash scripts/test-swarm-completion.sh
+go test github.com/libp2p/go-libp2p-pubsub -run '^Test(KPL|Score)' -timeout 120s
 ```
 
 동시성 검사는 다음 명령으로 실행합니다.
@@ -48,7 +50,7 @@ make test-linux
 docker build --target test -t kpl-v3:test .
 ```
 
-[`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile)의 test target은 Swarm 셸 회귀 스크립트 네 개와 Go 패키지 테스트를 실행합니다. 셸 테스트는 Docker 응답을 모의합니다. 별도 컨테이너 두 개를 사용하는 네트워크 조건 테스트는 명시적으로 활성화해야 하며 일반 test 빌드에서는 건너뜁니다. 따라서 이 target만으로 실제 Swarm 배치, 호스트 간 연결, 커널 네트워크 조건 동작을 검증한 것은 아닙니다.
+[`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile)의 test target은 Swarm 셸 회귀 스크립트 네 개, Go 패키지 테스트와 패치된 PubSub의 KPL/Score 테스트를 실행합니다. 위의 Bash completion 검사는 별도로 실행하며 `sh` 대신 Bash를 사용합니다. 셸 테스트는 Docker 응답을 모의합니다. 별도 컨테이너 두 개를 사용하는 네트워크 조건 테스트는 명시적으로 활성화해야 하며 일반 test 빌드에서는 건너뜁니다. 따라서 이 target만으로 실제 Swarm 배치, 호스트 간 연결, 커널 네트워크 조건 동작을 검증한 것은 아닙니다.
 
 브라우저 로직에는 Docker test target과 별개인 Node.js 회귀 테스트도 있습니다. Node.js가 설치되어 있으면 다음 명령을 실행하십시오.
 

@@ -206,9 +206,9 @@ JSON
 
 `result-groups/{batchId}/batch.json`은 모든 접수 모드의 확정 경계이며 ID를 재사용하는 이어하기의 이전 메타데이터도 보존합니다. 확정 전 중단은 부분 예약을 롤백하고 확정된 미완료 작업은 interrupted로 남깁니다. `superseded`로 최신 결과를 삭제해도 이전 시도를 진행률에 다시 포함하지 않습니다. 손상된 그룹 기록은 해당 그룹을 차단하고 오류를 기록하되 다른 그룹의 Controller 시작은 계속합니다.
 
-두 이어하기 모드는 접수한 HTTP 요청과 독립적으로 Controller에서 실행합니다. 새 회차 실행 전에 이전 Peer를 fence·제거하고 Agent 상태를 갱신합니다. 정리가 실패하거나 정리 중 사용자가 정지하면 대기 회차를 `canceled`로 기록하고 experiment 메타데이터에 이유를 남기며 새 회차는 시작하지 않습니다. Agent·정리 오류를 해결한 뒤 다시 이어하기를 실행할 수 있습니다. 실행·최종 정리·다운로드·개별 및 배치 분석이 진행 중이면 접수를 거절하며, 완료된 회차 기록은 덮어쓰지 않습니다.
+두 이어하기 모드는 접수한 HTTP 요청과 독립적으로 Controller에서 실행합니다. 새 회차 실행 전에 이전 Peer를 fence·제거하고 Agent 상태를 갱신합니다. 정리가 실패하거나 정리 중 사용자가 정지하면 대기 회차를 `canceled`로 기록하고 experiment 메타데이터에 이유를 남기며 새 회차는 시작하지 않습니다. Agent·정리 오류를 해결한 뒤 다시 이어하기를 실행할 수 있습니다. 대상 그룹의 실행·최종 정리, 해당 결과의 다운로드 또는 개별/배치 분석이 진행 중이면 접수를 거절합니다. 다른 제출이 진행 중이어도 복구는 FIFO 대기열에 접수할 수 있으며, 완료된 회차 기록은 덮어쓰지 않습니다.
 
-`cleanupState`(`pending`, `running`, `complete`, `failed`, `retained`)와 `dataState`(`pending`, `collecting`, `complete`, `incomplete`, `unverified`)는 실행 `state`와 별개이며 `cleanupError`, `integrityError`에 문제를 보존합니다. 새 Agent는 `runDrain`을 알리고 과거 Agent를 사용한 Run은 unverified입니다. 상세 결과의 `agents`, `controllerVersion`은 실행 환경이며 SSE에서는 큰 환경 배열을 제외합니다. `run-ownership/`는 create RPC 전에 참여 Agent를 기록하여 Agent 재등록 전에도 정리 대상을 유지합니다.
+`cleanupState`(`pending`, `running`, `complete`, `failed`, `retained`)와 `dataState`(`pending`, `collecting`, `complete`, `incomplete`, `unverified`)는 실행 `state`와 별개이며 `cleanupError`, `integrityError`에 문제를 보존합니다. 새 Agent는 `runDrain`을 알리고 과거 Agent를 사용한 Run은 unverified입니다. 상세 결과의 `agents`, `controllerVersion`은 실행 환경이며 SSE에서는 큰 환경 배열을 제외합니다. `run-ownership/`는 create RPC 전에 참여 Agent를 기록하여 Agent 재등록 전에도 정리 대상을 유지합니다. 참여 Agent 정보를 저장하는 동안 들어온 최신 `stopRequested`, `integrityError`, `dataState` 갱신은 보존합니다.
 
 `GET /api/v1/experiments`, Dashboard snapshot/SSE와 최초 제출 응답의 실시간 experiment 객체에는 `timing`이 포함될 수 있습니다. 필드는 `estimatedFinishAt`(UTC), 음수가 아닌 `remainingSeconds`, `basis`(`scenario` 또는 `observed-runs`), `observedRuns`, `overdue`입니다. 진행 중인 반복 Run에는 `batchEstimatedFinishAt`, `batchRemainingSeconds`, `batchOverdue`도 포함됩니다(0·false인 선택 필드는 생략 가능). 대기 Run의 종료 시각에는 같은 배치의 선행 Run 시간이 포함됩니다. 완료·실패·취소된 Run이나 시간 정보가 부족한 경우 `timing`을 생략하며 결과 manifest에 저장하지 않습니다. 계산 방식과 불확실성은 [예상 종료 시각](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments-KO#예상-종료-시각)을 참고하십시오.
 
@@ -229,7 +229,7 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 
 `POST /api/v1/result-batches/{batchId}/append`는 로그인 세션, `X-KPL-Request: dashboard`, JSON `{"additionalRuns":10,"expectedRepetitions":10}`을 요구합니다. 두 필드는 양의 정수이며 추가 후 총합은 100 이하여야 합니다. 성공하면 첫 새 대기 Run과 `202`를 반환합니다. 예시에서는 `iteration: 11`, `repetitions: 20`이며 기존 배치 ID와 완료 결과를 유지합니다. 실행은 Controller 수명에 연결하여 요청·브라우저 종료로 취소되지 않습니다.
 
-접수 잠금 아래 현재 그룹 총합이 `expectedRepetitions`와 일치해야 합니다. 동시·오래된 중복 요청은 다시 추가하지 않고 `409`를 반환합니다. 누락·미완료·불일치 회차, 서로 다른 저장 시나리오, 활성 배치·다운로드·분석도 `409`입니다. 잘못된 본문·수량은 `400`, 없는 그룹은 `404`, 로컬 공간 부족은 `507`, 저장 오류는 `500`입니다. 접수 여부가 불명확하면 그룹을 새로고침한 뒤 재요청하십시오. 확정된 추가는 현재 총합과 배치 구성 서명을 바꾸므로 다음 통합 분석은 기존·추가 완료 Run을 함께 집계합니다.
+접수 잠금 아래 현재 그룹 총합이 `expectedRepetitions`와 일치해야 합니다. 동시·오래된 중복 요청은 다시 추가하지 않고 `409`를 반환합니다. 누락·미완료·불일치 회차, 서로 다른 저장 시나리오, 대상 그룹의 실행·종료 처리, 해당 결과 다운로드·개별/배치 분석도 `409`입니다. 다른 제출은 확장 접수를 막지 않으며 확장은 FIFO 대기열에 들어갑니다. 잘못된 본문·수량은 `400`, 없는 그룹은 `404`, 로컬 공간 부족은 `507`, 저장 오류는 `500`입니다. 접수 여부가 불명확하면 그룹을 새로고침한 뒤 재요청하십시오. 확정된 추가는 현재 총합과 배치 구성 서명을 바꾸므로 다음 통합 분석은 기존·추가 완료 Run을 함께 집계합니다.
 
 로컬 그룹 기록이 원자적 확정 경계입니다. 준비 중인 추가분은 숨기고 복구 시 롤백하며, 확정된 대기 파일은 기존 재시도 절차로 재개할 수 있도록 보존합니다. 목록·새 분석은 과거 원본 메타데이터를 덮어쓰지 않고 현재 총합을 적용합니다. 두 결과 저장소와 `result-groups/<batchId>/batch.json`을 함께 백업해야 합니다.
 

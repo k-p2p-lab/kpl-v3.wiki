@@ -18,6 +18,8 @@ sh scripts/test-swarm-agent.sh
 sh scripts/test-check-swarm.sh
 sh scripts/test-swarm-config.sh
 sh scripts/test-swarm.sh
+bash scripts/test-swarm-completion.sh
+go test github.com/libp2p/go-libp2p-pubsub -run '^Test(KPL|Score)' -timeout 120s
 ```
 
 For concurrency checks, run:
@@ -48,7 +50,7 @@ make test-linux
 docker build --target test -t kpl-v3:test .
 ```
 
-The [`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile) test target runs four Swarm shell regression scripts and the Go package tests. Its shell tests simulate Docker responses. The two-container network impairment test is opt-in and skips in an ordinary test build; this target does not establish actual Swarm placement, cross-host connectivity, or kernel shaping behavior.
+The [`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile) test target runs four Swarm shell regression scripts, the Go package tests, and the patched PubSub KPL/Score tests. The Bash completion check above runs separately; use Bash rather than `sh`. Its shell tests simulate Docker responses. The two-container network impairment test is opt-in and skips in an ordinary test build; this target does not establish actual Swarm placement, cross-host connectivity, or kernel shaping behavior.
 
 The browser logic also has Node.js regression tests, which are separate from the Docker test target. With Node.js installed, run:
 
