@@ -28,6 +28,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` | `/api/v1/network` | `peerScores`가 포함된 Peer, 연결 edge와 전파 지표 |
 | `GET` | `/api/v1/bootstrap?runId={runId}` | 필수 run ID에 속한 준비 상태의 bootstrap peer만 반환 |
 | `GET` | `/api/v1/discovery?runId={runId}&topic={topic}&requesterNodeId={nodeId}` | 동일 run·정확한 topic에서 ready·online 상태인 PubSub transport 후보 |
+| `GET` | `/api/v1/attack-targets?runId={runId}&requesterNodeId={nodeId}` | 워커 공격 selector용 Run·generation별 공개 transport·서명 ID registry |
 | `GET` | `/api/v1/events` | 최근 trace event |
 | `GET` | `/api/v1/stream` | `peerScores`를 포함한 실시간 snapshot SSE |
 | `GET` | `/api/v1/experiments` | 실험 상태와 `activeJobs`, `completedJobs`, `failedJobs`, `canceledJobs` counter |
@@ -123,6 +124,13 @@ Agent 등록·heartbeat·상태·대시보드 기록에는 선택적으로 `reso
 `GET /api/v1/agents/resources/measurements/{id}/export`는 저장된 구간에 대해 위와 같은 이력 JSON을 반환합니다. `format=csv&kind=samples` 또는 `format=csv&kind=summary`로 다운로드합니다. scrape 시각이 `(startedAt, endedAt]`인 표본을 선택하며 소수 초 경계를 보존하고, 재다운로드 시에도 시작·종료 시각을 유지합니다. 진행 중 구간은 종료 전까지 `409`, 알 수 없는 ID 또는 CSV 표본 부재는 `404`입니다. 짧은 구간도 허용하지만 표본이 없을 수 있습니다. 구간은 24시간 후 자동 종료(`endReason: "time_limit"`, 수동 종료는 `"stopped"`)하며 최근 100개 구간을 보존합니다. 표본 보존 기간은 Prometheus 설정을 따릅니다. 최근 이력 조회와 같은 내보내기 제한을 적용하고, 다운로드 실패 후에도 구간을 유지해 재시도할 수 있습니다.
 
 모든 리소스 endpoint는 로그인이 필요합니다. 이력은 Controller에 설정된 Prometheus 주소와 고정된 리소스 selector를 사용하며 요청자가 임의 backend URL이나 PromQL을 지정할 수 없습니다. upstream 조회 동시 2개·15초·16 MiB·250,000개 표본 제한을 적용합니다. 잘못된 parameter는 `400`, CSV 표본 부재는 `404`, Prometheus 응답 실패·크기 초과·불완전 응답은 `502`, 조회 슬롯 부족은 `503`입니다. 현재 CSV는 Prometheus 연결 없이 동작합니다. 리소스 이력은 실험 ZIP과 별도이며 [KPL 리소스 모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring-KO#kpl-cpu와-메모리)을 참고하십시오.
+
+
+### 공격 대상 registry
+
+`GET /api/v1/attack-targets`는 `runId`·`requesterNodeId`와 기존 내부 서비스 키 또는 로그인 세션을 요구합니다. 요청자는 해당 Run의 살아 있는 worker여야 합니다. `200`은 같은 generation의 `{nodeId, group, peerId, authorPeerId?, addresses?, ready}` 배열입니다. 공개 발행 서명 ID와 transport ID는 다를 수 있으며 익명 발행자는 서명 ID가 없습니다. 보존된 종료 ID로 늦은 메시지를 식별할 수 있지만 `ready: false`는 dial 후보가 아닙니다. 비공개 키는 반환하지 않습니다.
+
+필수 query 누락은 `400`, 알 수 없는·종료된·boot 역할·다른 Run 요청자는 `409`, 지원하지 않는 메서드는 `405`입니다. 응답은 `Cache-Control: no-store`입니다. 내부 캐시는 최소 1초 간격으로 재생성하며 50,000개 ID나 8 MiB를 초과하면 `503`입니다. 조회·만료·모호성·unknown 계약은 [워커 대상 해석](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO#대상과-발행자-선택)을 참고하십시오.
 
 ### 서비스 자원 텔레메트리
 
@@ -482,6 +490,8 @@ Controller의 `topology_generated`에는 모델·파라미터·실제 seed·생�
 
 ### Profile update command
 
+v4는 `set.sink`·`set.censorship`·`set.messageDelay`의 `enabled`·`probability`도 허용합니다. 해당 유효 ACK 섹션에는 두 정규화 값을 모두 포함합니다. Agent는 이후 다른 변경에서도 공격 상태를 병합·보존하고 활성화 전에 역할/router·해석된 발행자 조건을 확인합니다. [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO#runtime-변경)을 따릅니다.
+
 Scenario v3의 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#profile-schedules)는 Agent의 `POST /api/v1/nodes/{nodeId}/profile`을 호출하고 Agent는 Peer `POST /profile`로 전달합니다. 두 endpoint는 내부 인증·POST·단일 JSON 값을 요구하며 알 수 없는 필드를 거부하고 요청·응답을 32 KiB로 제한합니다. Agent는 `X-KPL-Node-ID`를 포함합니다. 두 경로는 정확한 Run·generation·준비 상태·Peer 개체를 검사하고 Agent는 전달 전후 Run fence를 검사합니다.
 
 요청은 `{runId, generation, revision, stage, set}`입니다. `revision`은 Run 세대 내에서 증가하는 1–2147483647 정수이며 `stage`는 `prepare` 또는 `apply`입니다. `set`의 타입과 필드는 시나리오 레퍼런스에 정의합니다. `200` 응답은 `{nodeId, peerId, revision, stage, effective}`이며 `effective`는 요청한 섹션의 완전한 구체적 설정입니다. Agent·Controller가 요청 값과 대상 식별자를 확인합니다. Prepare는 적용 없이 한 개의 준비 설정을 검증·보관합니다. Apply에는 동일 revision·패치의 준비가 필요합니다. 성공한 동일 요청은 다시 응답할 수 있지만 오래된 revision이나 같은 revision의 다른 값은 실패합니다. 신규 Peer는 Run의 최신 profile revision과 해당 패치를 상속하므로 지연된 이전 명령이 시작 설정을 되돌리지 못합니다.
@@ -521,7 +531,7 @@ Controller와 모든 Agent에 같은 `KPL_USER`·`KPL_PASSWORD`를 설정하며 
 
 대시보드/API 조회·변경, SSE, 시나리오 검증, 분석, 다운로드는 모두 로그인 세션이 필요합니다. 미인증 API는 JSON `401`을 반환하며, HTML을 요청하는 브라우저 GET/HEAD 탐색에는 같은 `401` 상태의 **Login required** 안내 페이지를 제공합니다. `/login-required`에서도 열 수 있으며 로그인 화면과 대시보드로 이동하는 링크가 있습니다. 대시보드 API/SSE의 세션 만료 시에는 이 페이지로 한 번 이동하고 재연결을 중단합니다. 사용자가 직접 로그아웃하면 `/login`으로 이동하고, 세션 없이 대시보드를 처음 열 때도 기존처럼 `/login`으로 리다이렉트합니다. 세션을 사용하는 변경 요청은 `X-KPL-Request: dashboard` 헤더도 필요하며 다른 origin의 요청은 거부합니다. UI는 이 헤더를 자동으로 넣으므로 추가 토큰 입력이 없고 비밀번호·세션 쿠키를 localStorage에 저장하지 않습니다. 로그인은 JSON `{user, password}`만 받으며 잘못된 계정은 `401`, 같은 접속 IP에서 5분 동안 10회 실패한 이후에는 `429`를 반환합니다. 세션과 실패 기록은 각각 최대 1,024개입니다. 로그인 응답 전송 중에는 세션 잠금을 유지하지 않으므로, 응답을 받지 못하는 로그인 클라이언트가 다른 세션 확인이나 로그아웃을 막지 않습니다.
 
-로그인 리소스, health/시각 endpoint, `/metrics`, 두 Prometheus target-discovery endpoint만 공개로 유지합니다. 내부 Agent 등록·heartbeat·이벤트와 Peer bootstrap·discovery는 계정 설정에서 용도를 분리해 자동 생성한 서비스 키를 사용합니다. Peer에는 로그인 비밀번호 대신 이 키만 전달하며, 키로 대시보드 결과 API에 접근하거나 실험을 시작할 수 없습니다. `KPL_API_TOKEN`과 `--token` CLI 옵션은 폐기했습니다. 자격 증명 변경 시 이전 키를 쓰는 진행 중 실험·잔존 Peer를 정리한 뒤 Controller와 Agent를 함께 재배포하십시오. Grafana 로그인은 별도입니다.
+로그인 리소스, health/시각 endpoint, `/metrics`, 두 Prometheus target-discovery endpoint만 공개로 유지합니다. 내부 Agent 등록·heartbeat·이벤트와 Peer bootstrap·discovery·공격 대상 registry는 계정 설정에서 용도를 분리해 자동 생성한 서비스 키를 사용합니다. Peer에는 로그인 비밀번호 대신 이 키만 전달하며, 키로 대시보드 결과 API에 접근하거나 실험을 시작할 수 없습니다. `KPL_API_TOKEN`과 `--token` CLI 옵션은 폐기했습니다. 자격 증명 변경 시 이전 키를 쓰는 진행 중 실험·잔존 Peer를 정리한 뒤 Controller와 Agent를 함께 재배포하십시오. Grafana 로그인은 별도입니다.
 
 REST 클라이언트는 아래 주소를 `access` 출력으로 바꾸고 한 번 로그인합니다. 비공개 쿠키 파일을 위 예제들에서 재사용하십시오.
 

@@ -31,6 +31,7 @@
 ## Reference
 
 - [Scenario schema](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference)
+- [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks)
 - [Protocol options](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options)
 - [HTTP API and SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API)
 - [Metric definitions](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics)
@@ -89,6 +90,7 @@
 ## 참조
 
 - [시나리오 스키마](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO)
+- [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO)
 - [프로토콜 옵션](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO)
 - [HTTP API·SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO)
 - [지표 정의](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO)

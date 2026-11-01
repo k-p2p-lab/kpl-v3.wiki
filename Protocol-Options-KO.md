@@ -368,3 +368,7 @@ Schema는 [공통 노드 설정](https://github.com/k-p2p-lab/kpl-v3/blob/master
 
 
 Scalar struct 필드는 typed schema로 제공합니다. Go 함수나 interface를 받는 라이브러리 옵션에는 이 문서의 이름 있는 정책을 사용합니다. 임의 score 함수·validator·store·discovery provider·feature test·tracer·request hook 및 Kademlia `WithCustomMessageSender` 구현에는 코드 확장이 필요하며 YAML은 Go 코드를 실행하거나 임의 구현을 로드하지 않습니다. KPL telemetry tracer와 Peer 네트워크 격리는 유지하여 실험 시스템 안에서 protocol 동작을 관측합니다.
+
+## 워커 공격 옵션
+
+스키마 v4는 일반 프로토콜 설정과 별도의 워커별 수신·연결·제어 정책을 추가합니다. 필드와 관측의 기준은 [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO)입니다. Scoring은 별도의 정상 피어 방어 설정으로 유지합니다.

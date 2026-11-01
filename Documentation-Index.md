@@ -38,6 +38,7 @@ This is the task map for v3 within the unified wiki. Project concepts, research 
 | Guide | Owns |
 | --- | --- |
 | [Scenario schema](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference) | YAML fields, phases/jobs, distributions, network conditions, defaults, and limits |
+| [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks) | v4 sink, censorship, delay, connection/control policies and attack evidence |
 | [Protocol options](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options) | PubSub, score, validator, discovery, and Kademlia configuration |
 | [HTTP API and event contracts](https://github.com/k-p2p-lab/kpl-v3/wiki/API) | Endpoints, authentication, SSE framing, log schemas, download headers, and analysis jobs |
 | [Experiment metric definitions](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics) | Populations, delivery bounds, latency, duplicates, graph metrics, and estimates |

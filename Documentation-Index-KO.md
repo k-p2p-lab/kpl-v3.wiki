@@ -38,6 +38,7 @@
 | 문서 | 담당 내용 |
 | --- | --- |
 | [시나리오 스키마](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO) | YAML 필드, phase·job, 분포, 네트워크 조건, 기본값과 한도 |
+| [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO) | v4 sink·검열·지연·연결/제어 정책과 공격 근거 |
 | [프로토콜 옵션](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO) | PubSub, 점수, 검증기, discovery와 Kademlia 설정 |
 | [HTTP API와 이벤트 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/API-KO) | 엔드포인트, 인증, SSE 형식, 로그 스키마, 다운로드 헤더와 분석 작업 |
 | [실험 지표 정의](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO) | 모집단, 도달률 경계, 지연, 중복, 그래프 지표와 추정 |

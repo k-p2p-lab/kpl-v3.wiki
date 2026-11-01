@@ -369,6 +369,10 @@ The schema is split across [common node configuration](https://github.com/k-p2p-
 
 Scalar struct fields are covered by the typed schema. Library options that accept Go functions or interfaces use the named policies described here. Arbitrary score functions, validators, stores, discovery providers, feature tests, tracer implementations, request hooks, and Kademlia `WithCustomMessageSender` implementations require a code extension; YAML does not execute Go or load arbitrary implementations. KPL retains its telemetry tracers and Peer network isolation so protocol options remain observable within the experiment system.
 
+## Worker attack options
+
+Schema version 4 adds per-worker receive, connection and control-message policies outside the normal protocol configuration. See [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks) for the canonical fields and measurements. Scoring remains a separate defender option.
+
 ---
 
 Korean translation: [한국어](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO).

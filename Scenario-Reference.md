@@ -4,15 +4,15 @@
 
 [Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This guide describes the version 3 YAML format, Peer profiles, protocol controls, network conditions, and background jobs. For saving reusable YAML in the Dashboard, see the [scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library).
+This guide describes the version 4 YAML format, Peer profiles, protocol controls, network conditions, and background jobs. For saving reusable YAML in the Dashboard, see the [scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library).
 
 ## Top-level fields
 
-Scenario format versions are independent of K-P2PLab release versions. Use `version: 3` for new scenarios; it adds `mesh-freeze`, model-based `topology` formation and their group/ID selectors. The parser still accepts versions `1` and `2` for existing scenarios; omitted or zero `version` resolves to `1`. Existing actions retain their behavior, while the two mesh control actions require version `3`. Unknown YAML field names are rejected.
+Scenario format versions are independent of K-P2PLab release versions. Use `version: 4` for new scenarios; it adds opt-in worker attack options and runtime probability/activation updates. Version 3 introduced `mesh-freeze`, model-based `topology`, profile schedules and group/ID selectors, which also work in version 4. Versions `1`, `2` and `3` remain accepted; omitted or zero `version` resolves to `1`. Unknown YAML fields are rejected. Attack fields require version 4 even when disabled.
 
 | Field | Required or default | Meaning |
 |---|---|---|
-| `version` | Recommended: `3` | Scenario schema version, not the application release. Versions `1` and `2` remain supported. |
+| `version` | Recommended: `4` | Scenario schema version, not the application release. Versions `1`, `2` and `3` remain supported. |
 | `name` | Required, non-blank | Run name; independent of a saved library record's name. |
 | `seed` | `0` | Non-zero seed controls application sampling; zero selects a time-based seed. |
 | `onExit` | `cancel` | `cancel` or `drain` policy for background jobs at natural completion. |
@@ -89,6 +89,8 @@ phases:
 ```
 
 ### Protocol controls
+
+Version 4 also accepts per-worker `sink`, `censorship`, `messageDelay`, `connectionAttack`, `graftFlood`, `ihaveSpam` and `iwantWithholding` beside the protocol sections. Their fields, defaults, selectors, runtime support and [executable examples](https://github.com/k-p2p-lab/kpl-v3/tree/master/examples/attacks) belong to [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks).
 
 The nested node configuration exposes scalar parameters and named callback/interface policies supported by the pinned libp2p packages. The [complete protocol reference](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options) lists every mesh, score, PeerGater, filter, validation, discovery, publication, and Kademlia field; see also [the protocol example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml). Go duration strings such as `250ms`, `30s`, and `5m` are used for every duration field.
 
@@ -257,6 +259,7 @@ Version 3 `schedule` changes the effective profile of selected Peers and subsequ
 | `changes` | 1–128 cumulative patches. `after` is a required non-negative Go duration; times must strictly increase. `0s` applies immediately. Late changes execute in order without adding preceding request duration to later deadlines. |
 | `set.gossipsub.params` | `d`, `dLow`, `dHigh`, `dScore`, `dOut`, `dLazy`, `gossipFactor`, `hopwaveFactor`, `hopwaveInterval`. Omitted fields remain unchanged; explicit zero is preserved where valid. The merged degree bounds must remain valid. |
 | `set.network` | Concrete network conditions such as delay, jitter, loss, rate, scope and queue/TBF settings. Nested `schedule` and `delayDistribution` are unsupported here. |
+| `set.sink`, `set.censorship`, `set.messageDelay` | Version 4: `enabled` and/or `probability`. See [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks#runtime-changes) for activation, inheritance and observation contracts. |
 | Phase `timeout` | Default `2m` for each due change, including admission coordination, readiness, preparation and application. It does not include the wait until `after`. |
 | Phase `await`, `job` | Standard tracked-job semantics. Default `await: true` waits for all changes. Use `await: false` with `wait-jobs` or `onExit: drain` to overlap publishing/churn. |
 
