@@ -16,11 +16,11 @@ The unified documentation for K-P2PLab: project concepts and research, plus depl
 
 | Your task | Reading path |
 | --- | --- |
-| Understand K-P2PLab | [Overview](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview) → [Concepts](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) → [Research](https://github.com/k-p2p-lab/kpl-v3/wiki/Research) |
-| Deploy and run a first experiment | [Getting started](https://github.com/k-p2p-lab/kpl-v3/wiki/Getting-Started) → [Swarm](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment) → [Capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity) → [Execution](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments) |
-| Recover a failed or interrupted run | [Recovery choices](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments) → [Cleanup and capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity) → [Logs](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring) |
-| Interpret, preserve, and compare results | [Metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics) → [Results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) → [Figures](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) → [Reporting](https://github.com/k-p2p-lab/kpl-v3/wiki/Research) |
-| Integrate or develop | [Architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture) → [API](https://github.com/k-p2p-lab/kpl-v3/wiki/API) → [Development](https://github.com/k-p2p-lab/kpl-v3/wiki/Development) |
+| Understand K-P2PLab | [Overview](https://github.com/k-p2p-lab/kpl-v3/wiki/project_overview) → [Concepts](https://github.com/k-p2p-lab/kpl-v3/wiki/concepts) → [Research](https://github.com/k-p2p-lab/kpl-v3/wiki/research) |
+| Deploy and run a first experiment | [Getting started](https://github.com/k-p2p-lab/kpl-v3/wiki/getting_started) → [Swarm](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment) → [Capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/agent_capacity) → [Execution](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments) |
+| Recover a failed or interrupted run | [Recovery choices](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments) → [Cleanup and capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/agent_capacity) → [Logs](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring) |
+| Interpret, preserve, and compare results | [Metrics](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics) → [Results](https://github.com/k-p2p-lab/kpl-v3/wiki/results) → [Figures](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization) → [Reporting](https://github.com/k-p2p-lab/kpl-v3/wiki/research) |
+| Integrate or develop | [Architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture) → [API](https://github.com/k-p2p-lab/kpl-v3/wiki/api) → [Development](https://github.com/k-p2p-lab/kpl-v3/wiki/development) |
 
 Run shell commands and example paths from the **`kpl-v3` source repository root**. Use the wiki to read and edit documentation; executable code, YAML examples, and validation inputs remain in the [kpl-v3 repository](https://github.com/k-p2p-lab/kpl-v3).
 
@@ -28,21 +28,21 @@ Run shell commands and example paths from the **`kpl-v3` source repository root*
 
 | Section | Pages |
 | --- | --- |
-| Project | [Overview](https://github.com/k-p2p-lab/kpl-v3/wiki/Project-Overview) · [Concepts and architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/Concepts) · [Research and reporting](https://github.com/k-p2p-lab/kpl-v3/wiki/Research) · [Publications and citation](https://github.com/k-p2p-lab/kpl-v3/wiki/Publications) |
-| Start and operate | [Getting started](https://github.com/k-p2p-lab/kpl-v3/wiki/Getting-Started) · [Swarm deployment](https://github.com/k-p2p-lab/kpl-v3/wiki/Swarm-Deployment) · [Agent capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/Agent-Capacity) · [Monitoring and logs](https://github.com/k-p2p-lab/kpl-v3/wiki/Monitoring) |
-| Experiment workflows | [Scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Library) · [Execution and recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiments) · [Dashboard](https://github.com/k-p2p-lab/kpl-v3/wiki/Dashboard) · [Topology](https://github.com/k-p2p-lab/kpl-v3/wiki/Topology) · [Saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/Results) · [Figures and comparison](https://github.com/k-p2p-lab/kpl-v3/wiki/Visualization) |
-| Reference | [Scenario schema](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference) · [Protocol options](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options) · [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks) · [HTTP API and SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/API) · [Metric definitions](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics) · [Bandwidth](https://github.com/k-p2p-lab/kpl-v3/wiki/Bandwidth) |
-| Worked experiments | [Churn and publishing](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Publish-Example) · [Prysm scoring](https://github.com/k-p2p-lab/kpl-v3/wiki/Prysm-Scoring-Example) |
-| Development and compatibility | [Implementation architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/Architecture) · [Development](https://github.com/k-p2p-lab/kpl-v3/wiki/Development) · [Performance evidence](https://github.com/k-p2p-lab/kpl-v3/wiki/Churn-Performance) · [v2 reproduction](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Reproduction) · [v2 analysis coverage](https://github.com/k-p2p-lab/kpl-v3/wiki/V2-Analysis-Coverage) |
+| Project | [Overview](https://github.com/k-p2p-lab/kpl-v3/wiki/project_overview) · [Concepts and architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/concepts) · [Research and reporting](https://github.com/k-p2p-lab/kpl-v3/wiki/research) · [Publications and citation](https://github.com/k-p2p-lab/kpl-v3/wiki/publications) |
+| Start and operate | [Getting started](https://github.com/k-p2p-lab/kpl-v3/wiki/getting_started) · [Swarm deployment](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment) · [Agent capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/agent_capacity) · [Monitoring and logs](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring) |
+| Experiment workflows | [Scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library) · [Execution and recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments) · [Dashboard](https://github.com/k-p2p-lab/kpl-v3/wiki/dashboard) · [Topology](https://github.com/k-p2p-lab/kpl-v3/wiki/topology) · [Saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/results) · [Figures and comparison](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization) |
+| Reference | [Scenario schema](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference) · [Protocol options](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options) · [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/worker_attacks) · [HTTP API and SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/api) · [Metric definitions](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics) · [Bandwidth](https://github.com/k-p2p-lab/kpl-v3/wiki/bandwidth) |
+| Worked experiments | [Churn and publishing](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_publish_example) · [Prysm scoring](https://github.com/k-p2p-lab/kpl-v3/wiki/prysm_scoring_example) |
+| Development and compatibility | [Implementation architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture) · [Development](https://github.com/k-p2p-lab/kpl-v3/wiki/development) · [Performance evidence](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_performance) · [v2 reproduction](https://github.com/k-p2p-lab/kpl-v3/wiki/v2_reproduction) · [v2 analysis coverage](https://github.com/k-p2p-lab/kpl-v3/wiki/v2_analysis_coverage) |
 
-[Complete v3 index](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Index) · [Editing and migration guide](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide)
+[Complete v3 index](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index) · [Editing and migration guide](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_guide)
 
 ## Scope and evidence
 
 Project-level principles and v3 implementation contracts remain distinct within this wiki. Exact fields, defaults, formulas, and failure handling belong to their reference pages. Historical benchmark/validation records describe their recorded conditions; they do not verify the current deployment.
 
-[kpl-v3 source](https://github.com/k-p2p-lab/kpl-v3) · [Local wiki editing](https://github.com/k-p2p-lab/kpl-v3/wiki/Documentation-Guide#local-editing-and-validation)
+[kpl-v3 source](https://github.com/k-p2p-lab/kpl-v3) · [Local wiki editing](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_guide#local-editing-and-validation)
 
 ## Translations
 
-English is the primary documentation. Browse [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/Home-KO) for Korean translations, also available in the sidebar’s expandable Korean section.
+English is the primary documentation. Browse [한국어 문서](https://github.com/k-p2p-lab/kpl-v3/wiki/home_ko) for Korean translations, also available in the sidebar’s expandable Korean section.
