@@ -40,7 +40,7 @@ received bit/s = 8 × (receivedBytes_now - receivedBytes_previous) / elapsed_sec
 - `(nodeId, sessionId)`마다 최신 누적값을 보관합니다. 같은 이벤트의 재전송은 기존 식별자로 제거합니다. 재시작은 새 세션입니다.
 - 중간 샘플이 빠지면 다음 누적값이 바이트 총량을 복구합니다. 그 구간의 전송률은 더 긴 기간의 평균이며 사라진 순간 피크를 복원하지 않습니다.
 - 늦게 도착한 이전 표본은 `supersededSamples`에 집계합니다. 같은 세션에서 역행하는 카운터, 잘못된 프로토콜 카운터, 누락된 세션/시각, 전체 실행의 signed 64-bit 누적량을 넘치는 표본은 `rejectedSamples`에 집계하고 계산에서 제외합니다. 누락된 소스 시각을 Controller 수신 시각으로 대체하지 않습니다.
-- `finalizedSessions / sessions`는 **한 번이라도 보고한 세션** 중 종료 샘플까지 받은 비율입니다. 일반 telemetry 큐에는 마지막 유실 알림·종료 체크포인트·대역폭 표본을 위한 자리를 예약합니다. GossipSub는 나중에 schedule로 공격을 활성화하는 경우까지 고려해 정상 트래픽 시작 전에 최종 공격 통계용 자리를 추가로 예약합니다. 강제 종료나 통신 장애로 마지막 샘플이 유실될 수는 있습니다. 종료 샘플이 없는 꼬리 구간은 미지수입니다. 전혀 보고하지 않은 Peer는 이 비율의 분모에도 없으므로 100%가 전체 실험의 완전성을 증명하지 않습니다.
+- `finalizedSessions / sessions`는 **한 번이라도 보고한 세션** 중 종료 샘플까지 받은 비율입니다. 일반 telemetry 큐에는 마지막 유실 알림·종료 체크포인트·대역폭 표본을 위한 자리를 예약합니다. GossipSub는 나중에 schedule로 공격을 활성화하는 경우까지 고려해 정상 트래픽 시작 전에 최종 공격 통계용 자리를 추가로 예약합니다. 설정·토폴로지 관측은 일반 큐 예산을 사용하므로 최종 전용 자리를 소비하지 않으며, 유실은 source sequence의 공백과 유실 알림으로 남깁니다. 명령 ACK는 telemetry 접수와 독립적입니다. 강제 종료나 통신 장애로 마지막 샘플이 유실될 수는 있습니다. 종료 샘플이 없는 꼬리 구간은 미지수입니다. 전혀 보고하지 않은 Peer는 이 비율의 분모에도 없으므로 100%가 전체 실험의 완전성을 증명하지 않습니다.
 - 수집된 0은 0으로, 표본이 없는 이전 결과는 N/A로 표시합니다. 송신과 수신은 같은 전송의 양 끝을 셀 수 있으므로 합계를 고유 네트워크 트래픽으로 해석하지 않습니다. 설정한 payload 바이트를 세는 기존 `kpl_message_bytes_total`은 별개의 지표입니다.
 
 `metrics.bandwidth`에는 `scope: "libp2p-stream-v1"`, 전체 및 프로토콜별 송수신 누적 바이트, sessions/finalizedSessions/samples/rejectedSamples/supersededSamples/latestAt가 있습니다. 과거 결과에는 필드가 없으며, 유효 표본이 없으면 수치를 사용하지 않습니다. 결과 ZIP의 원본 이벤트와 `metrics.json`, 분석 API에 포함됩니다. 저장 결과 분석과 ZIP은 Controller 재시작 후에도 전체 파일을 재생하여 복원합니다.

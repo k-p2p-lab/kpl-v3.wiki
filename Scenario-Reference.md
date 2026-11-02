@@ -90,7 +90,7 @@ phases:
 
 ### Protocol controls
 
-Version 4 also accepts per-worker `sink`, `censorship`, `messageDelay`, `connectionAttack`, `graftFlood`, `ihaveSpam`, `iwantWithholding`, `forwarding` and `invalidMessage` beside the protocol sections. Their fields, defaults, selectors, runtime support and [executable examples](https://github.com/k-p2p-lab/kpl-v3/tree/master/examples/attacks) belong to [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks).
+Version 4 also accepts per-worker `sink`, `censorship`, `messageDelay`, `connectionAttack`, `graftFlood`, `ihaveSpam`, `iwantWithholding`, `forwarding` and `invalidMessage` beside the protocol sections in profiles or a join phase's `node`. Attack declarations in another phase's `node` are rejected; runtime changes use `schedule.changes[].set`. Their fields, defaults, selectors, runtime support and [executable examples](https://github.com/k-p2p-lab/kpl-v3/tree/master/examples/attacks) belong to [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks).
 
 The nested node configuration exposes scalar parameters and named callback/interface policies supported by the pinned libp2p packages. The [complete protocol reference](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options) lists every mesh, score, PeerGater, filter, validation, discovery, publication, and Kademlia field; see also [the protocol example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml). Go duration strings such as `250ms`, `30s`, and `5m` are used for every duration field.
 

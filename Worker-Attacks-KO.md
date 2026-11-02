@@ -25,7 +25,9 @@ phases:
 
 위 최소 예제는 옵션 위치를 보인다. [전체 예제](https://github.com/k-p2p-lab/kpl-v3/tree/master/examples/attacks)는 정상 집단·발행·관측 기간·정리를 포함한다. 정상 피어의 scoring은 별도로 명시하는 방어 설정이다. 이 예제들이 과거 벤치마크 재현이나 공격 성공을 증명하지는 않는다.
 
-옵션은 profile 또는 join의 `node` 블록에서 `gossipsub`, `libp2p`, `kademlia`, `network`와 같은 수준에 둔다. phase 바로 아래 필드나 새로운 노드 타입이 아니다. `type: worker`는 기존대로 `full`의 별칭이다. 활성 공격은 `role: worker`와 활성 GossipSub를 요구하며, 수신 폐기·지연은 subscribe 또는 relay 모드도 필요하다. 비활성 템플릿을 보관할 수 있다.
+실행 예제의 `publish.count`는 총 메시지 수가 아니라 발행 Peer 선택 수이며 `repeat`는 단계를 반복한다. 일반적인 8명 예제는 `count: 8`, `repeat: 15`로 120회 발행을 시도하고, publish-load는 2명·2,500회 반복으로 5,000회를 시도한다. 1초 간격은 각 회차 안에 적용하므로 Covert Flash의 명목 발행 기간은 105초이며 30–90초 공격 구간 전·중·후를 포함한다. 실제 준비 상태와 요청 지연에 따라 시간과 완료 여부가 달라지며 수신 성공을 보장하지 않는다.
+
+옵션은 profile 또는 join의 `node` 블록에서 `gossipsub`, `libp2p`, `kademlia`, `network`와 같은 수준에 둔다. join 이외 단계의 `node`에 선언한 공격 필드는 비활성이어도 거부하며, runtime 변경은 `schedule.changes[].set`에 둔다. phase 바로 아래 필드나 새로운 노드 타입이 아니다. `type: worker`는 기존대로 `full`의 별칭이다. 활성 공격은 `role: worker`와 활성 GossipSub를 요구하며, 수신 폐기·지연은 subscribe 또는 relay 모드도 필요하다. 비활성 템플릿을 보관할 수 있다.
 
 | 규칙 | 계약 |
 | --- | --- |
@@ -62,14 +64,14 @@ censorship:
 
 publishers를 생략하면 선택 토픽의 모든 발행자, topics를 생략하면 선택 발행자의 모든 참여 토픽이 대상이다. 제한 없는 검열은 거부하며 sink로 표현한다. payload의 JSON `publisher` 필드는 원 발행자 선택기가 아니다.
 
-지연은 제한된 비동기 대기 작업을 사용해 제어 루프의 응답성을 유지한다. 어느 큐 한도든 초과하면 새 지연 대상 메시지를 폐기하고 overflow를 따로 기록한다. 취소된 대기 작업도 계산하고 최종 공격 telemetry 전에 정리한다. 해제된 메시지는 기존 유한 validation 큐로 돌아가 `validateWorkers` 제한을 지키며, 애플리케이션 검증 전 큐 압력으로 별도 거부될 수 있다. 바이트 한도는 대기 data 크기이며 메시지 수로 메시지별 부가 비용도 제한한다. 큐의 초기 설정은 실행 중 바꾸지 않는다. 이미 대기 중인 메시지는 정책을 비활성화해도 원래 선택한 지연을 유지하며, 취소 시에는 남은 작업을 폐기한다. 표본 지연 선택·overflow·취소 trace는 이후 정책 변경과 관계없이 선택 당시 revision을 보존한다.
+지연은 제한된 비동기 대기 작업을 사용해 제어 루프의 응답성을 유지한다. 어느 큐 한도든 초과하면 새 지연 대상 메시지를 폐기하고 overflow를 따로 기록한다. 취소된 대기 작업도 계산하고 최종 공격 telemetry 전에 정리한다. 종료 시 진행 중인 라우팅 callback도 기다리므로 forwarding·IWANT counter가 확정된 뒤 최종 snapshot을 기록한다. 해제된 메시지는 기존 유한 validation 큐로 돌아가 `validateWorkers` 제한을 지키며, 애플리케이션 검증 전 큐 압력으로 별도 거부될 수 있다. 바이트 한도는 대기 data 크기이며 메시지 수로 메시지별 부가 비용도 제한한다. 큐의 초기 설정은 실행 중 바꾸지 않는다. 이미 대기 중인 메시지는 정책을 비활성화해도 원래 선택한 지연을 유지하며, 취소 시에는 남은 작업을 폐기한다. 표본 지연 선택·overflow·취소 trace는 이후 정책 변경과 관계없이 선택 당시 revision을 보존한다.
 
 ## 대상과 발행자 선택
 
 selector는 선택적 `groups`, `nodeIds`, `peerIds` 배열을 가진다. 배열 안에서는 OR, 비어 있지 않은 배열 사이에서는 AND다. 토픽과 발행자 제한도 AND다. 정확한 필터를 사용하며 대상을 해석하지 못했다고 모든 피어로 넓히지 않는다.
 
 - `publishers.peerIds`는 별도 발행 서명 ID도 포함하는 서명된 wire `From`이다.
-- 연결·제어·전달 억제·손상 메시지의 `targets.peerIds`는 transport Peer ID다.
+- 연결·제어·전달 억제·손상 메시지의 `targets.peerIds`는 transport Peer ID다. 그룹/Node 필터가 같은 transport ID를 공유하는 레코드 중 일부만 선택하면 모호한 대상으로 처리한다. 연결 획득도 해당 대상을 건너뛰고 `unknown`으로 센다. 모든 alias가 선택되면 ready 레코드의 주소를 합쳐 하나의 transport에 대한 dial 후보로 제공한다.
 - 발행자 그룹과 Node ID는 Controller의 설정된 서명 ID registry로 해석한다. 발행자 선택은 기본값을 포함한 strict-sign을 요구한다. 대상 익명 발행자나 같은 서명 ID를 공유하는 노드 중 일부만 선택하는 경우는 해석 시 거부한다. runtime prepare도 활성화 전에 해석된 ID를 검사하며, 이후 모호한 ID가 생기면 해당 Peer를 오류로 종료한다.
 - 그룹 이름은 이후 join을 포함해 같은 시나리오 generation의 선언을 가리켜야 한다. 선언된 집단이 아직 없으면 후보를 기다린다. ID selector는 runtime에 해석할 수 있다.
 
@@ -84,9 +86,9 @@ selector는 선택적 `groups`, `nodeIds`, `peerIds` 배열을 가진다. 배열
 | `ihaveSpam` | 기본 비활성. 명시적인 설정 토픽이 필요하고 targets는 선택이다. `interval: 1s`, `idsPerRPC: 100`, `rpcsPerPeer: 1`이며 두 개수 범위는 1–65,536이다. 로컬 캐시에 없는 ID를 광고한다. |
 | `iwantWithholding` | 기본 비활성, `probability: 1`. topics와 요청자 targets는 선택이다. 원래 응답 가능한 개별 캐시 메시지를 IWANT 응답에서 억제한다. |
 
-연결 공격은 일반 발견과 병행해 대상을 향한 추가 dial을 수행한다. 자신은 제외하고 기존 대상 연결도 세며 전체 libp2p 하드 상한을 지킨다. 양의 하드 상한보다 큰 목표는 거부한다. 후보가 적으면 실제 연결도 적다. 한 회차는 최대 8개 동시 dial과 5초로 제한한다. 다른 정상 연결을 강제로 없애지 않는다. 후보·연결 관측 수는 회차별 합계이며 순간 gauge나 Run 전체의 고유 Peer 수가 아니다.
+연결 공격은 일반 발견과 병행해 대상을 향한 추가 dial을 수행한다. 자신은 제외하고 기존 대상 연결도 세며 전체 libp2p 하드 상한을 지킨다. 양의 하드 상한보다 큰 목표는 거부한다. 후보가 적으면 실제 연결도 적다. 다음 회차는 남은 유효 후보를 이어서 순회하므로 앞쪽 후보가 연결 불가여도 뒤의 대상이 계속 배제되지 않는다. 한 회차는 최대 8개 동시 dial과 5초 취소 deadline을 사용한다. 다른 정상 연결을 강제로 없애지 않는다. 후보·연결 관측 수는 회차별 합계이며 순간 gauge나 Run 전체의 고유 Peer 수가 아니다.
 
-GRAFT/IHAVE는 기존 PubSub transport와 제한된 outbound queue, 기존 RPC 크기·분할을 사용한다. 새로운 연결·로컬 mesh 멤버를 만들거나 폐기된 공격 control을 재시도하지 않는다. 회차는 최대 5초로 제한하며 작업이 늦으면 설정 생성률을 보장하지 않는다. 요청한 경우에만 GRAFT backoff를 지키며 mesh freeze는 여전히 GRAFT 전송 항목을 억제한다. IHAVE ID가 캐시와 충돌하면 다시 생성한다. 상대의 제한·scoring도 그대로 적용된다.
+GRAFT/IHAVE는 기존 PubSub transport와 제한된 outbound queue, 기존 RPC 크기·분할을 사용한다. 새로운 연결·로컬 mesh 멤버를 만들거나 폐기된 공격 control을 재시도하지 않는다. 회차마다 5초 취소 deadline을 두며 충돌 처리·분할·큐 접수 중에도 확인한다. 큰 공격 batch도 기존 분할 경계를 유지하면서 커지는 메시지 전체의 크기를 반복 계산하지 않는다. 작업이 늦으면 설정 생성률을 보장하지 않는다. 요청한 경우에만 GRAFT backoff를 지키며 mesh freeze는 여전히 GRAFT 전송 항목을 억제한다. IHAVE ID가 캐시와 충돌하면 다시 생성한다. 상대의 제한·scoring도 그대로 적용된다.
 
 IWANT 억제는 캐시 내용·정상 IHAVE·eager 전달을 유지한다. 없는 캐시 ID와 점수·peer filter·요청 제한상 응답 불가한 ID는 정책의 응답 기회로 세지 않는다. 같은 RPC의 중복 ID는 한 번 세고 이후 유효 요청은 별도 응답 기회다. 억제 trace의 원격 피어는 실제 요청자다. 전체 sink와 함께 쓰면 캐시가 없어 응답 기회 자체가 사라질 수 있다.
 
@@ -102,7 +104,7 @@ forwarding:
   targets: {groups: [honest]}
 ```
 
-`invalidMessage`는 이미 연결된 토픽 transport에 의도적으로 손상된 wire 데이터를 생성한다. 필드는 `enabled: false`, 활성화 시 명시적인 비어 있지 않은 `topics`, 선택적 transport `targets`, `interval: 1s`, `messagesPerPeer: 1`(1–1,024), `mode: invalid-signature`, `payloadSize: 256`(1–1,048,576)이다. 회차마다 5초 한도를 적용하고 유한한 비차단 송신 큐를 사용하며 큐 폐기를 재시도하지 않는다. 새 연결을 dial하지 않는다. 명시적인 주입 인터페이스이므로 로컬 `allowPublish: false`나 애플리케이션 validator가 차단하지 않는다.
+`invalidMessage`는 이미 연결된 토픽 transport에 의도적으로 손상된 wire 데이터를 생성한다. 필드는 `enabled: false`, 활성화 시 명시적인 비어 있지 않은 `topics`, 선택적 transport `targets`, `interval: 1s`, `messagesPerPeer: 1`(1–1,024), `mode: invalid-signature`, `payloadSize: 256`(1–1,048,576)이다. 회차마다 5초 취소 deadline을 두고 유한한 비차단 송신 큐를 사용하며 큐 폐기를 재시도하지 않는다. 새 연결을 dial하지 않는다. 명시적인 주입 인터페이스이므로 로컬 `allowPublish: false`나 애플리케이션 validator가 차단하지 않는다.
 
 - `invalid-signature`: 호스트 서명과 고유한 공격 sequence를 가진 데이터를 만든 뒤 서명을 손상한다. `payloadSize`는 data 바이트 수이며 완성된 RPC가 설정된 RPC 한도를 초과하면 폐기한다. 실제 거부 여부는 수신자의 signature policy에 달려 있다. 별도로 지정한 애플리케이션 발행 author와 독립적으로 호스트 ID를 사용한다.
 - `malformed-protobuf`: 정상적인 길이 prefix 뒤에 잘못된 protobuf wire type 7을 가진 한 바이트를 쓴다. 이 모드에서 `payloadSize`는 영향을 주지 않는다. 수신자는 해당 inbound PubSub 스트림을 reset하며 이후 연결은 정상 재연결 동작을 따른다. 초과 크기 프레임이나 메모리 고갈 생성기가 아니다. 해독할 수 없는 프레임에 메시지 거부나 P4 점수 사건을 만들어 넣지 않는다.

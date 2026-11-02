@@ -90,7 +90,7 @@ phases:
 
 ### 프로토콜 설정
 
-v4는 프로토콜 섹션과 같은 수준의 워커별 `sink`, `censorship`, `messageDelay`, `connectionAttack`, `graftFlood`, `ihaveSpam`, `iwantWithholding`, `forwarding`, `invalidMessage`를 허용합니다. 필드·기본값·selector·runtime과 [실행 예제](https://github.com/k-p2p-lab/kpl-v3/tree/master/examples/attacks)는 [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO)을 기준으로 합니다.
+v4는 프로토콜 섹션과 같은 수준의 워커별 `sink`, `censorship`, `messageDelay`, `connectionAttack`, `graftFlood`, `ihaveSpam`, `iwantWithholding`, `forwarding`, `invalidMessage`를 profile 또는 join 단계의 `node`에서 허용합니다. 다른 단계의 `node`에 선언한 공격 필드는 거부하며 runtime 변경은 `schedule.changes[].set`을 사용합니다. 필드·기본값·selector·runtime과 [실행 예제](https://github.com/k-p2p-lab/kpl-v3/tree/master/examples/attacks)는 [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO)을 기준으로 합니다.
 
 중첩된 node 설정에서 현재 고정된 버전의 libp2p 패키지가 지원하는 매개변수를 조정할 수 있습니다. 모든 duration 필드는 `250ms`, `30s`, `5m` 같은 Go duration 문자열을 사용합니다. [전체 프로토콜 레퍼런스](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO)에 mesh·score·PeerGater·filter·validation·discovery·publication·Kademlia의 모든 필드를 정리했습니다. [프로토콜 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml)도 참고하십시오.
 
