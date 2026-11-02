@@ -28,7 +28,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` | `/api/v1/network` | `peerScores`가 포함된 Peer, 연결 edge와 전파 지표 |
 | `GET` | `/api/v1/bootstrap?runId={runId}` | 필수 run ID에 속한 준비 상태의 bootstrap peer만 반환 |
 | `GET` | `/api/v1/discovery?runId={runId}&topic={topic}&requesterNodeId={nodeId}` | 동일 run·정확한 topic에서 ready·online 상태인 PubSub transport 후보 |
-| `GET` | `/api/v1/attack-targets?runId={runId}&requesterNodeId={nodeId}` | 워커 공격 selector용 Run·generation별 공개 transport·서명 ID registry |
+| `GET` | `/api/v1/attack-targets?runId={runId}&requesterNodeId={nodeId}&generation={generation}` | 워커 공격 selector용 Run·generation별 공개 transport·서명 ID registry |
 | `GET` | `/api/v1/events` | 최근 trace event |
 | `GET` | `/api/v1/stream` | `peerScores`를 포함한 실시간 snapshot SSE |
 | `GET` | `/api/v1/experiments` | 실험 상태와 `activeJobs`, `completedJobs`, `failedJobs`, `canceledJobs` counter |
@@ -128,9 +128,11 @@ Agent 등록·heartbeat·상태·대시보드 기록에는 선택적으로 `reso
 
 ### 공격 대상 registry
 
-`GET /api/v1/attack-targets`는 `runId`·`requesterNodeId`와 기존 내부 서비스 키 또는 로그인 세션을 요구합니다. 요청자는 해당 Run의 살아 있는 worker여야 합니다. `200`은 같은 generation의 `{nodeId, group, peerId, authorPeerId?, addresses?, ready}` 배열입니다. 공개 발행 서명 ID와 transport ID는 다를 수 있으며 익명 발행자는 서명 ID가 없습니다. 보존된 종료 ID로 늦은 메시지를 식별할 수 있지만 `ready: false`는 dial 후보가 아닙니다. 비공개 키는 반환하지 않습니다.
+`GET /api/v1/attack-targets`는 `runId`·`requesterNodeId`·부호 없는 `generation`과 기존 내부 서비스 키 또는 로그인 세션을 요구합니다. 요청자는 해당 Run의 살아 있는 worker여야 하며 캐시 응답 전에도 호출자의 generation이 일치하는지 확인합니다. `200`은 같은 generation의 `{nodeId, group, peerId, authorPeerId?, addresses?, ready}` 배열입니다. 공개 발행 서명 ID와 transport ID는 다를 수 있으며 익명 발행자는 서명 ID가 없습니다. 보존된 종료 ID로 늦은 메시지를 식별할 수 있지만 `ready: false`는 dial 후보가 아닙니다. 비공개 키는 반환하지 않습니다.
 
-필수 query 누락은 `400`, 알 수 없는·종료된·boot 역할·다른 Run 요청자는 `409`, 지원하지 않는 메서드는 `405`입니다. 응답은 `Cache-Control: no-store`입니다. 내부 캐시는 최소 1초 간격으로 재생성하며 50,000개 ID나 8 MiB를 초과하면 `503`입니다. 조회·만료·모호성·unknown 계약은 [워커 대상 해석](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO#대상과-발행자-선택)을 참고하십시오.
+필수 query 누락·형식 오류는 `400`, 알 수 없는·종료된·boot 역할·다른 Run·오래된 generation 요청자는 `409`, 지원하지 않는 메서드는 `405`입니다. 응답은 `Cache-Control: no-store`입니다. 내부 캐시는 최소 1초 간격으로 재생성하며 50,000개 ID나 8 MiB를 초과하면 `503`입니다. 조회·만료·모호성·unknown 계약은 [워커 대상 해석](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO#대상과-발행자-선택)을 참고하십시오.
+
+v4 공격 registry를 사용하는 Controller·Peer 이미지는 함께 갱신해야 합니다. generation이 없는 이전 호출은 거부하며 schema 1–3의 일반 Peer는 이 registry를 호출하지 않습니다.
 
 ### 서비스 자원 텔레메트리
 
@@ -490,7 +492,7 @@ Controller의 `topology_generated`에는 모델·파라미터·실제 seed·생�
 
 ### Profile update command
 
-v4는 `set.sink`·`set.censorship`·`set.messageDelay`의 `enabled`·`probability`도 허용합니다. 해당 유효 ACK 섹션에는 두 정규화 값을 모두 포함합니다. Agent는 이후 다른 변경에서도 공격 상태를 병합·보존하고 활성화 전에 역할/router·해석된 발행자 조건을 확인합니다. [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO#runtime-변경)을 따릅니다.
+v4는 `set.sink`·`set.censorship`·`set.messageDelay`·`set.forwarding`의 `enabled`·`probability`도 허용합니다. 해당 유효 ACK 섹션에는 두 정규화 값을 모두 포함합니다. Agent는 이후 다른 변경에서도 공격 상태를 병합·보존하고 활성화 전에 역할/router·해석된 발행자 조건을 확인합니다. [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO#runtime-변경)을 따릅니다.
 
 Scenario v3의 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference-KO#profile-schedules)는 Agent의 `POST /api/v1/nodes/{nodeId}/profile`을 호출하고 Agent는 Peer `POST /profile`로 전달합니다. 두 endpoint는 내부 인증·POST·단일 JSON 값을 요구하며 알 수 없는 필드를 거부하고 요청·응답을 32 KiB로 제한합니다. Agent는 `X-KPL-Node-ID`를 포함합니다. 두 경로는 정확한 Run·generation·준비 상태·Peer 개체를 검사하고 Agent는 전달 전후 Run fence를 검사합니다.
 

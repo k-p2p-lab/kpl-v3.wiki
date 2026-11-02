@@ -90,7 +90,7 @@ phases:
 
 ### 프로토콜 설정
 
-v4는 프로토콜 섹션과 같은 수준의 워커별 `sink`, `censorship`, `messageDelay`, `connectionAttack`, `graftFlood`, `ihaveSpam`, `iwantWithholding`을 허용합니다. 필드·기본값·selector·runtime과 [실행 예제](https://github.com/k-p2p-lab/kpl-v3/tree/master/examples/attacks)는 [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO)을 기준으로 합니다.
+v4는 프로토콜 섹션과 같은 수준의 워커별 `sink`, `censorship`, `messageDelay`, `connectionAttack`, `graftFlood`, `ihaveSpam`, `iwantWithholding`, `forwarding`, `invalidMessage`를 허용합니다. 필드·기본값·selector·runtime과 [실행 예제](https://github.com/k-p2p-lab/kpl-v3/tree/master/examples/attacks)는 [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO)을 기준으로 합니다.
 
 중첩된 node 설정에서 현재 고정된 버전의 libp2p 패키지가 지원하는 매개변수를 조정할 수 있습니다. 모든 duration 필드는 `250ms`, `30s`, `5m` 같은 Go duration 문자열을 사용합니다. [전체 프로토콜 레퍼런스](https://github.com/k-p2p-lab/kpl-v3/wiki/Protocol-Options-KO)에 mesh·score·PeerGater·filter·validation·discovery·publication·Kademlia의 모든 필드를 정리했습니다. [프로토콜 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml)도 참고하십시오.
 
@@ -259,7 +259,7 @@ Version 3의 `schedule`은 선택한 Peer와 같은 Run 세대에서 이후 입�
 | `changes` | 1–128개의 누적 패치입니다. `after`는 필수인 0 이상 Go duration이며 엄격히 증가해야 합니다. `0s`는 즉시 적용합니다. 지연된 변경은 순서대로 실행하고 이전 요청 소요 시간을 다음 기한에 더하지 않습니다. |
 | `set.gossipsub.params` | `d`, `dLow`, `dHigh`, `dScore`, `dOut`, `dLazy`, `gossipFactor`, `hopwaveFactor`, `hopwaveInterval`입니다. 생략한 값은 유지하고 유효한 명시적 0을 보존합니다. 합성한 degree 범위가 유효해야 합니다. |
 | `set.network` | Delay, jitter, loss, rate, scope, queue/TBF 등의 구체적 네트워크 조건입니다. 이 위치의 중첩 `schedule`·`delayDistribution`은 지원하지 않습니다. |
-| `set.sink`, `set.censorship`, `set.messageDelay` | v4의 `enabled`·`probability`. 활성화·상속·관측 계약은 [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO#runtime-변경)을 따릅니다. |
+| `set.sink`, `set.censorship`, `set.messageDelay`, `set.forwarding` | v4의 `enabled`·`probability`. 활성화·상속·관측 계약은 [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks-KO#runtime-변경)을 따릅니다. |
 | Phase `timeout` | 각 변경 시점부터 기본 `2m`이며 입장 조정·ready 대기·준비·적용을 포함합니다. `after`까지 기다리는 시간은 제외합니다. |
 | Phase `await`, `job` | 기존 추적 잡과 같습니다. 기본 `await: true`는 전체 변경 완료를 기다립니다. 발행·churn과 병행하려면 `await: false`와 `wait-jobs` 또는 `onExit: drain`을 사용합니다. |
 

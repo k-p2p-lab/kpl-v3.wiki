@@ -33,7 +33,7 @@ phases:
 | 확률 | 유한한 `[0,1]` 값이며 기본값은 **1**이다. 활성 sink의 확률 1은 전체 폐기, 0과 1 사이는 확률적 폐기, 0은 공격에 의한 폐기가 없다. |
 | 상속 | 기본 타입 → profile → inline `node` 순서로 명시한 공격 하위 필드를 병합한다. false와 0도 상속값을 덮어쓴다. 배열은 교체하며 빈 필터 배열은 해당 제한을 해제한다. |
 | 검증 | 비활성 확률을 포함한 잘못된 선언값과 알 수 없는 필드는 거부한다. 필드 간 조건은 최종 유효 설정으로 검사한다. 비활성이어도 공격 필드는 버전 4가 필요하며, 버전 1–3의 기존 계약은 유지한다. |
-| Seed | 실제 피어별 seed·actor ID·공격 이름·토픽·PubSub 메시지 ID를 해시한다. IWANT는 요청자도 포함한다. 같은 입력의 판단은 같지만 분산 Run 전체의 메시지 ID·시간표가 같아진다고 약속하지 않는다. |
+| Seed | 실제 피어별 seed·actor ID·공격 이름·토픽·PubSub 메시지 ID를 해시한다. IWANT는 요청자, forwarding은 모든 경로에서 대상 수신자도 포함한다. 같은 입력의 판단은 같지만 분산 Run 전체의 메시지 ID·시간표가 같아진다고 약속하지 않는다. |
 
 [타입 모델](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/attacks.go)과 [시나리오 parser](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/scenario/scenario.go)가 기준이다. [JSON Schema 부분 정의](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/data/scenario-v4-attack-options.schema.json)는 공격 옵션과 runtime patch를 설명하며 전체 시나리오 스키마가 아니다. ID 해석·유효 설정·역할/router·Go 정수/기간 한도·generation 검사는 Go validator도 필요하다.
 
@@ -62,14 +62,14 @@ censorship:
 
 publishers를 생략하면 선택 토픽의 모든 발행자, topics를 생략하면 선택 발행자의 모든 참여 토픽이 대상이다. 제한 없는 검열은 거부하며 sink로 표현한다. payload의 JSON `publisher` 필드는 원 발행자 선택기가 아니다.
 
-지연은 제한된 비동기 대기 작업을 사용해 제어 루프의 응답성을 유지한다. 어느 큐 한도든 초과하면 새 지연 대상 메시지를 폐기하고 overflow를 따로 기록한다. 취소된 대기 작업도 계산하고 최종 공격 telemetry 전에 정리한다. 해제된 메시지도 정상 validation을 통과해야 한다. 바이트 한도는 대기 data 크기이며 메시지 수로 메시지별 부가 비용도 제한한다. 큐의 초기 설정은 실행 중 바꾸지 않는다. 이미 대기 중인 메시지는 정책을 비활성화해도 원래 선택한 지연을 유지하며, 취소 시에는 남은 작업을 폐기한다.
+지연은 제한된 비동기 대기 작업을 사용해 제어 루프의 응답성을 유지한다. 어느 큐 한도든 초과하면 새 지연 대상 메시지를 폐기하고 overflow를 따로 기록한다. 취소된 대기 작업도 계산하고 최종 공격 telemetry 전에 정리한다. 해제된 메시지는 기존 유한 validation 큐로 돌아가 `validateWorkers` 제한을 지키며, 애플리케이션 검증 전 큐 압력으로 별도 거부될 수 있다. 바이트 한도는 대기 data 크기이며 메시지 수로 메시지별 부가 비용도 제한한다. 큐의 초기 설정은 실행 중 바꾸지 않는다. 이미 대기 중인 메시지는 정책을 비활성화해도 원래 선택한 지연을 유지하며, 취소 시에는 남은 작업을 폐기한다. 표본 지연 선택·overflow·취소 trace는 이후 정책 변경과 관계없이 선택 당시 revision을 보존한다.
 
 ## 대상과 발행자 선택
 
 selector는 선택적 `groups`, `nodeIds`, `peerIds` 배열을 가진다. 배열 안에서는 OR, 비어 있지 않은 배열 사이에서는 AND다. 토픽과 발행자 제한도 AND다. 정확한 필터를 사용하며 대상을 해석하지 못했다고 모든 피어로 넓히지 않는다.
 
 - `publishers.peerIds`는 별도 발행 서명 ID도 포함하는 서명된 wire `From`이다.
-- 연결·제어의 `targets.peerIds`는 transport Peer ID다.
+- 연결·제어·전달 억제·손상 메시지의 `targets.peerIds`는 transport Peer ID다.
 - 발행자 그룹과 Node ID는 Controller의 설정된 서명 ID registry로 해석한다. 발행자 선택은 기본값을 포함한 strict-sign을 요구한다. 대상 익명 발행자나 같은 서명 ID를 공유하는 노드 중 일부만 선택하는 경우는 해석 시 거부한다. runtime prepare도 활성화 전에 해석된 ID를 검사하며, 이후 모호한 ID가 생기면 해당 Peer를 오류로 종료한다.
 - 그룹 이름은 이후 join을 포함해 같은 시나리오 generation의 선언을 가리켜야 한다. 선언된 집단이 아직 없으면 후보를 기다린다. ID selector는 runtime에 해석할 수 있다.
 
@@ -90,6 +90,25 @@ GRAFT/IHAVE는 기존 PubSub transport와 제한된 outbound queue, 기존 RPC �
 
 IWANT 억제는 캐시 내용·정상 IHAVE·eager 전달을 유지한다. 없는 캐시 ID와 점수·peer filter·요청 제한상 응답 불가한 ID는 정책의 응답 기회로 세지 않는다. 같은 RPC의 중복 ID는 한 번 세고 이후 유효 요청은 별도 응답 기회다. 억제 trace의 원격 피어는 실제 요청자다. 전체 sink와 함께 쓰면 캐시가 없어 응답 기회 자체가 사라질 수 있다.
 
+## 전달 억제와 손상된 wire 데이터
+
+`forwarding`은 `enabled: false`, `probability: 1`, 선택적 `topics`와 수신 대상 `targets`를 받는다. 유효한 원격 메시지를 수신·캐시하고 로컬 구독자에게 전달한 뒤, 선택 대상의 eager/direct/fanout 데이터·캐시된 IHAVE 광고·응답 가능한 IWANT를 억제한다. 로컬에서 발행한 메시지는 제외한다. 같은 메시지·대상 쌍은 모든 경로에서 같은 결정적 확률 판정을 사용하므로 재시도·lazy pull에서 다시 추첨하지 않는다. 수치는 고유 메시지 수가 아닌 전달 기회 수다. 대상을 해석하지 못하면 통과시키고 `unknown`을 센다. 이웃 연결·구독을 변경하지 않는다. RPC 조각이 큐에 들어갈 때 필터를 적용하며 이후 정책이 바뀌어도 이미 큐에 들어간 RPC는 회수하지 않는다. 정상 캐시 만료·재전송 제한은 유지한다.
+
+```yaml
+forwarding:
+  enabled: true
+  probability: 1
+  topics: [blocks]
+  targets: {groups: [honest]}
+```
+
+`invalidMessage`는 이미 연결된 토픽 transport에 의도적으로 손상된 wire 데이터를 생성한다. 필드는 `enabled: false`, 활성화 시 명시적인 비어 있지 않은 `topics`, 선택적 transport `targets`, `interval: 1s`, `messagesPerPeer: 1`(1–1,024), `mode: invalid-signature`, `payloadSize: 256`(1–1,048,576)이다. 회차마다 5초 한도를 적용하고 유한한 비차단 송신 큐를 사용하며 큐 폐기를 재시도하지 않는다. 새 연결을 dial하지 않는다. 명시적인 주입 인터페이스이므로 로컬 `allowPublish: false`나 애플리케이션 validator가 차단하지 않는다.
+
+- `invalid-signature`: 호스트 서명과 고유한 공격 sequence를 가진 데이터를 만든 뒤 서명을 손상한다. `payloadSize`는 data 바이트 수이며 완성된 RPC가 설정된 RPC 한도를 초과하면 폐기한다. 실제 거부 여부는 수신자의 signature policy에 달려 있다. 별도로 지정한 애플리케이션 발행 author와 독립적으로 호스트 ID를 사용한다.
+- `malformed-protobuf`: 정상적인 길이 prefix 뒤에 잘못된 protobuf wire type 7을 가진 한 바이트를 쓴다. 이 모드에서 `payloadSize`는 영향을 주지 않는다. 수신자는 해당 inbound PubSub 스트림을 reset하며 이후 연결은 정상 재연결 동작을 따른다. 초과 크기 프레임이나 메모리 고갈 생성기가 아니다. 해독할 수 없는 프레임에 메시지 거부나 P4 점수 사건을 만들어 넣지 않는다.
+
+주입 데이터는 공격자의 로컬 메시지 캐시나 정상 애플리케이션 발행 수에 들어가지 않는다. `generatedMessages`, 큐 접수·폐기, 없는 transport, 생성 오류와 취소 불확실성은 공격 통계이며 접수만으로 상대 수신·거부·점수 벌점을 증명하지 않는다. 기존 raw 데이터와 envelope validator의 애플리케이션 invalid 예제와 구분한다. [손상 서명](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/attacks/invalid-signature.yaml)·[잘못된 protobuf](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/attacks/malformed-protobuf.yaml)·[전달 억제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/attacks/forwarding-suppression.yaml) 시나리오를 참고한다. 정상 토폴로지에 우회 경로가 있을 수 있으므로 전달 억제 활성화만으로 전체 네트워크 손실을 보장하지 않는다.
+
 ## 이름 있는 공격 실험 구성
 
 | 실험 | 조합 |
@@ -106,7 +125,7 @@ IP collocation은 관측할 배포 조건이며 자동 boolean 공격 모드가 
 
 ## Runtime 변경
 
-버전 4의 `schedule.changes[].set`에는 `sink`, `censorship`, `messageDelay`를 추가하며 각 객체는 `enabled`·`probability`만 받는다. 빈 patch는 거부한다. 옵션을 비활성화하는 경우도 포함해 모든 공격 runtime patch에는 활성 GossipSub runtime이 필요하다. 필터·지연 시간/큐·연결·제어 생성 설정은 초기 구성으로 유지한다.
+버전 4의 `schedule.changes[].set`에는 `sink`, `censorship`, `messageDelay`, `forwarding`을 추가하며 각 객체는 `enabled`·`probability`만 받는다. 빈 patch는 거부한다. 옵션을 비활성화하는 경우도 포함해 모든 공격 runtime patch에는 활성 GossipSub runtime이 필요하다. 필터·지연 시간/큐·연결·제어 생성 설정은 초기 구성으로 유지한다.
 
 ```yaml
 - action: schedule
@@ -126,7 +145,7 @@ IP collocation은 관측할 배포 조건이며 자동 boolean 공격 모드가 
 
 ## 관측과 근거 보존
 
-`attack_stats` 이벤트에는 정책별 누적 `counters`, 유효 `options`, 피어별 `seed`, 정책 `revision`, `final`을 기록한다. 변경이 있으면 일반 동작에서 최대 1초에 한 번 내보내며, 종료 시 취소된 정책 작업을 정리한 뒤 최종 기록한다. `attack_decision`은 Peer당 초당 최대 8개 표본으로, PubSub 메시지 ID·원 발행자·토픽·결정·revision과 `sampled: true`를 포함한다. 완전한 결정 로그가 아니다. 기존 telemetry 용량·관측 품질 계약도 적용된다. 구성된 정책 counter는 실제 0회에서 시작하고 정책 변경에도 누적한다. 과거 로그에 없는 정책 값을 0으로 만들어 넣지 않는다.
+`attack_stats` 이벤트에는 정책별 누적 `counters`, 유효 `options`, 피어별 `seed`, 정책 `revision`, `final`을 기록한다. 변경이 있으면 일반 동작에서 최대 1초에 한 번 내보내며, 종료 시 취소된 정책 작업을 정리한 뒤 최종 기록한다. `attack_decision`은 Peer당 초당 최대 8개 표본으로, PubSub 메시지 ID·원 발행자·토픽·결정·revision과 `sampled: true`를 포함한다. 완전한 결정 로그가 아니다. 기존 telemetry 용량·관측 품질 계약도 적용된다. 구성한 GossipSub 공격 runtime의 정책 counter는 실제 0회에서 시작하고 정책 변경에도 누적한다. 과거 로그에 없는 정책 값을 0으로 만들어 넣지 않는다.
 
 | Counter 종류 | 의미 |
 | --- | --- |
@@ -135,9 +154,11 @@ IP collocation은 관측할 배포 조건이며 자동 boolean 공격 모드가 
 | IWANT | `considered`, `withheld`, `unknown`. 원래 응답 가능한 개별 메시지 단위다. |
 | 연결 | 회차·후보/연결 관측·dial 시도/성공/실패. 요청 목표는 options에 남는다. |
 | 제어 생성 | 생성 GRAFT 항목 또는 IHAVE RPC/ID 수. `queuedRPCs`·`droppedRPCs`는 실제 fragment, `suppressedGrafts`는 논리 항목, `skippedRequests`는 transport 부재 요청, `sendUncertain`은 취소·실패 명령이다. 큐 접수는 wire 전송이나 상대 수신이 아니다. |
+| 전달 억제 | `publishConsidered`/`publishWithheld`, `ihaveConsidered`/`ihaveWithheld`, `unknown`. 대상별 기회이며 IWANT 데이터는 별도 IWANT 필터를 통과한 publish 기회다. |
+| 손상 wire 데이터 | `generatedMessages`, `queuedRPCs`, `droppedRPCs`, `skippedRequests`, `generationErrors`, `sendUncertain`, `unknown`. 애플리케이션 발행 수를 만들지 않는다. |
 | Registry | 조회 실패. 각 정책에서도 ID 해석 불가 판단을 unknown으로 기록한다. |
 
-Node metadata에는 `attackOptions`, `attackStats`, `attackStatsObservedAt`, `attackRevision`, 조회한 경우 `attackRegistryObservedAt`을 노출한다. `pubsubAuthorId`·`pubsubAuthorMode`는 공개 서명 ID다. Agent의 종료 heartbeat도 이 공격·ID 필드를 보존한다. 최종 counter의 기준은 최종 이벤트 스트림이며 metadata 값은 관측 시각과 함께 읽는다. 이 metadata에 비공개 서명 키를 추가하지 않는다.
+Node metadata에는 `attackOptions`, `attackStats`, `attackStatsObservedAt`, `attackRevision`, 조회한 경우 `attackRegistryObservedAt`을 노출한다. `pubsubAuthorId`·`pubsubAuthorMode`는 공개 서명 ID다. Agent는 완성된 공격 관측을 자체 revision·관측 시각으로 보존한다. 이전 revision이나 같은 revision의 더 새롭지 않은 관측은 이를 교체하지 않으며, 불완전하거나 없는 과거 필드로 기존 counter를 새 관측인 것처럼 표시하지 않는다. 공개 서명 ID는 명시적 익명 ID까지 독립적으로 보존하며 종료 heartbeat도 이 필드를 유지한다. 최종 counter의 기준은 최종 이벤트 스트림이며 metadata 값은 관측 시각과 함께 읽는다. metadata 관측 시각은 Peer wall clock이며 이벤트 시각은 기존 telemetry의 clock·품질 필드를 따른다. 이 metadata에 비공개 서명 키를 추가하지 않는다.
 
 기존 [session-window-v1 도달률·bounds·coverage](https://github.com/k-p2p-lab/kpl-v3/wiki/Experiment-Metrics-KO)를 유지한다. 공격자의 구독은 의도적으로 수신을 무시할 수 있으므로 원래 전체 구독자 결과와 정상 수신 집단의 결과를 함께 비교한다. 우회 경로가 성공하면 정상 도달률이 유지될 수 있다. 정책 정확성·실제 공격 배치·네트워크 피해·관측 완전성을 각각 판정한다.
 

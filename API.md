@@ -28,7 +28,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `GET` | `/api/v1/network` | Peers with `peerScores`, connection edges, and propagation metrics |
 | `GET` | `/api/v1/bootstrap?runId={runId}` | Ready bootstrap peers belonging only to the required run ID |
 | `GET` | `/api/v1/discovery?runId={runId}&topic={topic}&requesterNodeId={nodeId}` | Ready, online PubSub transport candidates from the same run and exact topic |
-| `GET` | `/api/v1/attack-targets?runId={runId}&requesterNodeId={nodeId}` | Run/generation-scoped public transport/signing identity registry for worker attack selectors |
+| `GET` | `/api/v1/attack-targets?runId={runId}&requesterNodeId={nodeId}&generation={generation}` | Run/generation-scoped public transport/signing identity registry for worker attack selectors |
 | `GET` | `/api/v1/events` | Recent trace events |
 | `GET` | `/api/v1/stream` | Real-time snapshot SSE stream, including `peerScores` |
 | `GET` | `/api/v1/experiments` | Experiment state plus `activeJobs`, `completedJobs`, `failedJobs`, and `canceledJobs` counters |
@@ -128,9 +128,11 @@ All resource endpoints require login. History uses the fixed resource selector a
 
 ### Attack target registry
 
-`GET /api/v1/attack-targets` requires `runId` and `requesterNodeId`, and accepts the existing internal service key or an authenticated browser session. The requester must be a live worker in that Run. `200` returns an array of `{nodeId, group, peerId, authorPeerId?, addresses?, ready}` limited to its generation. Public signing identity can differ from transport identity; anonymous authors have no signing ID. Retained terminal identities can identify late messages, but `ready: false` records are not dial candidates. No private keys are returned.
+`GET /api/v1/attack-targets` requires `runId`, `requesterNodeId` and an unsigned `generation`, and accepts the existing internal service key or an authenticated browser session. The requester must be a live worker in that Run and match the caller generation, including before serving cached bytes. `200` returns an array of `{nodeId, group, peerId, authorPeerId?, addresses?, ready}` limited to its generation. Public signing identity can differ from transport identity; anonymous authors have no signing ID. Retained terminal identities can identify late messages, but `ready: false` records are not dial candidates. No private keys are returned.
 
-Missing query fields return `400`; unknown, terminal, boot-role or cross-run requesters return `409`; unsupported methods return `405`. Responses use `Cache-Control: no-store`. The bounded internal cache is refreshed at most once per second; more than 50,000 identities or 8 MiB returns `503`. See [worker target resolution](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks#select-targets-and-authors) for polling, expiry, ambiguity and unknown evidence.
+Missing/malformed query fields return `400`; unknown, terminal, boot-role, cross-run or stale-generation requesters return `409`; unsupported methods return `405`. Responses use `Cache-Control: no-store`. The bounded internal cache is refreshed at most once per second; more than 50,000 identities or 8 MiB returns `503`. See [worker target resolution](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks#select-targets-and-authors) for polling, expiry, ambiguity and unknown evidence.
+
+Controller and Peer images using the v4 attack registry must be updated together. Older calls without generation are rejected; ordinary schema 1–3 Peers do not call this registry.
 
 ### Service resource telemetry
 
@@ -490,7 +492,7 @@ Controller `topology_generated` records model, parameters, effective seed, gener
 
 ### Profile update command
 
-Schema v4 also permits `set.sink`, `set.censorship` and `set.messageDelay` with only `enabled`/`probability`. Their effective ACK sections contain both normalized values. Agent metadata merges preserve attack state across later unrelated changes; role/router and resolved author checks precede activation. See [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks#runtime-changes).
+Schema v4 also permits `set.sink`, `set.censorship`, `set.messageDelay` and `set.forwarding` with only `enabled`/`probability`. Their effective ACK sections contain both normalized values. Agent metadata merges preserve attack state across later unrelated changes; role/router and resolved author checks precede activation. See [Worker attacks](https://github.com/k-p2p-lab/kpl-v3/wiki/Worker-Attacks#runtime-changes).
 
 Scenario v3/v4 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/Scenario-Reference#profile-schedules) send `POST /api/v1/nodes/{nodeId}/profile` to the Agent, which forwards to Peer `POST /profile`. Both require internal authentication, POST and one JSON value, reject unknown fields, and bound requests/acknowledgments to 32 KiB. The Agent includes `X-KPL-Node-ID`; both hops check the exact run, generation, readiness and Peer incarnation, and the Agent checks run fences before and after forwarding.
 
