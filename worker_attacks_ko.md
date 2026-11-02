@@ -64,7 +64,7 @@ censorship:
 
 publishers를 생략하면 선택 토픽의 모든 발행자, topics를 생략하면 선택 발행자의 모든 참여 토픽이 대상이다. 제한 없는 검열은 거부하며 sink로 표현한다. payload의 JSON `publisher` 필드는 원 발행자 선택기가 아니다.
 
-지연은 제한된 비동기 대기 작업을 사용해 제어 루프의 응답성을 유지한다. 어느 큐 한도든 초과하면 새 지연 대상 메시지를 폐기하고 overflow를 따로 기록한다. 취소된 대기 작업도 계산하고 최종 공격 telemetry 전에 정리한다. 종료 시 진행 중인 라우팅 callback도 기다리므로 forwarding·IWANT counter가 확정된 뒤 최종 snapshot을 기록한다. 해제된 메시지는 기존 유한 validation 큐로 돌아가 `validateWorkers` 제한을 지키며, 애플리케이션 검증 전 큐 압력으로 별도 거부될 수 있다. 지연 해제 후 큐 포화는 validation throttling으로 기록하며, 잘못된 메시지에 대한 패널티 없이 score·연결 tag의 추적 상태를 정리한다. 바이트 한도는 대기 data 크기이며 메시지 수로 메시지별 부가 비용도 제한한다. 큐의 초기 설정은 실행 중 바꾸지 않는다. 이미 대기 중인 메시지는 정책을 비활성화해도 원래 선택한 지연을 유지하며, 취소 시에는 남은 작업을 폐기한다. 표본 지연 선택·overflow·취소 trace는 이후 정책 변경과 관계없이 선택 당시 revision을 보존한다.
+지연은 제한된 비동기 대기 작업을 사용해 제어 루프의 응답성을 유지한다. 어느 큐 한도든 초과하면 새 지연 대상 메시지를 폐기하고 overflow를 따로 기록한다. 취소된 대기 작업도 계산한다. 종료 시 지연 작업과 진행 중인 라우팅 callback의 정리를 기다리며, 최종 이벤트에 이 장벽의 완료 여부를 기록한다. 해제된 메시지는 기존 유한 validation 큐로 돌아가 `validateWorkers` 제한을 지키며, 애플리케이션 검증 전 큐 압력으로 별도 거부될 수 있다. 지연 해제 후 큐 포화는 validation throttling으로 기록하며, 잘못된 메시지에 대한 패널티 없이 score·연결 tag의 추적 상태를 정리한다. 바이트 한도는 대기 data 크기이며 메시지 수로 메시지별 부가 비용도 제한한다. 큐의 초기 설정은 실행 중 바꾸지 않는다. 이미 대기 중인 메시지는 정책을 비활성화해도 원래 선택한 지연을 유지하며, 취소 시에는 남은 작업을 폐기한다. 표본 지연 선택·overflow·취소 trace는 이후 정책 변경과 관계없이 선택 당시 revision을 보존한다.
 
 ## 대상과 발행자 선택
 
@@ -160,7 +160,9 @@ IP collocation은 관측할 배포 조건이며 자동 boolean 공격 모드가 
 | 손상 wire 데이터 | `generatedMessages`, `queuedRPCs`, `droppedRPCs`, `skippedRequests`, `generationErrors`, `sendUncertain`, `unknown`. 애플리케이션 발행 수를 만들지 않는다. |
 | Registry | 조회 실패. 각 정책에서도 ID 해석 불가 판단을 unknown으로 기록한다. |
 
-Node metadata에는 `attackOptions`, `attackStats`, `attackStatsObservedAt`, `attackRevision`, 조회한 경우 `attackRegistryObservedAt`을 노출한다. `pubsubAuthorId`·`pubsubAuthorMode`는 공개 서명 ID다. Agent는 완성된 공격 관측을 자체 revision·관측 시각으로 보존한다. 이전 revision이나 같은 revision의 더 새롭지 않은 관측은 이를 교체하지 않으며, 불완전하거나 없는 과거 필드로 기존 counter를 새 관측인 것처럼 표시하지 않는다. 공개 서명 ID는 명시적 익명 ID까지 독립적으로 보존하며 종료 heartbeat도 이 필드를 유지한다. 최종 counter의 기준은 최종 이벤트 스트림이며 metadata 값은 관측 시각과 함께 읽는다. metadata 관측 시각은 Peer wall clock이며 이벤트 시각은 기존 telemetry의 clock·품질 필드를 따른다. 동기화가 유효할 때 `attack_stats`와 `attack_decision`은 `clockBasis`·`clockOffsetMs`·`clockUncertaintyMs`를 포함하며, 동기화가 만료되었거나 없으면 이 품질을 주장하지 않는다. 이 metadata에 비공개 서명 키를 추가하지 않는다.
+최종 `attack_stats` 이벤트에는 `policyDrainComplete`를 포함한다. true는 이 snapshot 전에 로컬 지연 결정과 라우팅 callback의 정리가 끝났다는 뜻이다. false이면 `drainError`를 추가하며, counter는 마지막 관측일 뿐 timeout 뒤에도 바뀔 수 있다. 이 필드가 telemetry 전달이나 실험 전체 coverage를 보증하지는 않는다. 주기 이벤트에는 포함하지 않고, 과거 최종 이벤트에 필드가 없으면 정리 완료 여부는 unknown이다.
+
+Node metadata에는 `attackOptions`, `attackStats`, `attackStatsObservedAt`, `attackRevision`, 조회한 경우 `attackRegistryObservedAt`을 노출한다. `pubsubAuthorId`·`pubsubAuthorMode`는 공개 서명 ID다. Agent는 완성된 공격 관측을 자체 revision·관측 시각으로 보존한다. 이전 revision이나 같은 revision의 더 새롭지 않은 관측은 이를 교체하지 않으며, 불완전하거나 없는 과거 필드로 기존 counter를 새 관측인 것처럼 표시하지 않는다. 공개 서명 ID는 명시적 익명 ID까지 독립적으로 보존하며 종료 heartbeat도 이 필드를 유지한다. 마지막으로 관측한 counter의 기준은 최종 이벤트 스트림이며, 로컬 정책 작업의 정리 여부는 `policyDrainComplete`로 확인한다. metadata 값은 관측 시각과 함께 읽는다. metadata 관측 시각은 Peer wall clock이며 이벤트 시각은 기존 telemetry의 clock·품질 필드를 따른다. 동기화가 유효할 때 `attack_stats`와 `attack_decision`은 `clockBasis`·`clockOffsetMs`·`clockUncertaintyMs`를 포함하며, 동기화가 만료되었거나 없으면 이 품질을 주장하지 않는다. 이 metadata에 비공개 서명 키를 추가하지 않는다.
 
 기존 [session-window-v1 도달률·bounds·coverage](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko)를 유지한다. 공격자의 구독은 의도적으로 수신을 무시할 수 있으므로 원래 전체 구독자 결과와 정상 수신 집단의 결과를 함께 비교한다. 우회 경로가 성공하면 정상 도달률이 유지될 수 있다. 정책 정확성·실제 공격 배치·네트워크 피해·관측 완전성을 각각 판정한다.
 

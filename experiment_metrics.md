@@ -159,6 +159,8 @@ Paths and eager/lazy classification are reconstructed across the whole network b
 
 New Peer events retain the node's `group`. Historical results recover node/group identities from saved graph snapshots, including snapshots omitted from display downsampling. Missing or conflicting identities appear as **Unknown Group**; node IDs are never parsed to guess a group. Batch charts match group names, weight available runs equally, and keep measured zeros while excluding absent groups. PNG/CSV exports preserve the group series. Old analysis caches regenerate when opened with the current computation version.
 
+From computation version 9, each receiver-group Hop PDF retains every observed hop value and normalizes over reconstructed hops only. Unknown hops remain excluded. Downsampling the CDF preview does not remove discrete PDF values or probability mass.
+
 ### Research graph observations
 
 The Controller records available fresh transport, Kademlia and GossipSub relationships in `observations.jsonl`. Graphs include qualifying isolated nodes, use undirected unique edges, and merge a peer pair's GossipSub topics into one pair for each saved protocol graph. The live API still has topic-specific edges. These are reported relationships, not proof of a packet transfer or an atomic cluster snapshot; see [topology](https://github.com/k-p2p-lab/kpl-v3/wiki/topology#api-and-retained-data).

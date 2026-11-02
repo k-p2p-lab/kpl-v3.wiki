@@ -73,6 +73,8 @@ Bootstrap 응답은 `{nodeId, peerId, addresses}` 항목 배열이며 비어 있
 
 응답은 `200`과 `{agents, requested, refreshed, failures}`입니다. 탐색 시 `discovery: {enabled, addresses, added, error?}`도 포함합니다. `addresses`는 제한 적용 전 중복을 제거한 task 주소 수이며, `added`는 요청 시작 당시 목록에 없던 ID 중 갱신에 성공한 수입니다. 여러 주소에서 같은 Agent를 확인해도 성공 Agent와 실패한 알려진 ID는 각각 한 번만 집계합니다. 식별하지 못한 task 주소는 개별 실패로 집계합니다. 각 실패에는 `{id, name, error}`가 있으며, 미식별 주소는 빈 `id`와 URL을 `name`으로 사용합니다. DNS·설정 오류는 성공한 갱신을 유지한 채 `discovery.error`에 표시합니다. 연결 실패 시 Agent 기록을 삭제하지 않으며 Offline 판정에는 기존 heartbeat 만료 기준을 적용합니다. 새로고침·탐색이 이미 진행 중이면 `409`, 잘못된 `discover` 값은 `400`입니다. task 자체가 시작되지 않거나 제어 API를 열지 못한 경우에는 Swarm·Docker 시작 오류를 확인해야 합니다. 등록 복구를 사용하려면 Controller와 Agent 이미지를 함께 갱신하고 stack 설정을 재배포하십시오.
 
+실험 실행·정리 중 상태 갱신에도 같은 Agent 식별자 검사를 적용합니다. 다른 Agent의 응답은 inventory나 상태를 갱신하기 전에 거부합니다.
+
 ## Agent 용량 설정
 
 `PUT /api/v1/agents/{agentID}/capacity`는 로그인 세션과 `X-KPL-Request: dashboard`를 요구합니다. 필수 `capacity` 필드는 양의 정수 또는 예외값을 삭제하는 `null`을 받습니다. 알 수 없는 필드·소수·0 이하 값은 `400`입니다. 갱신한 Agent와 `200`을 반환하며, 없는 ID는 `404`, 이 기능 지원을 보고하지 않는 Agent는 `409`입니다. 등록된 오프라인 Agent도 설정할 수 있습니다. 저장 실패 시 오류를 반환하고 현재 설정은 변경하지 않습니다.
@@ -306,7 +308,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | 상태 필드 | 의미 |
 |---|---|
 | `id`, `runId` | 분석 시도 ID와 원본 실행 ID. 재시도·갱신으로 새 시도가 생길 수 있음 |
-| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `8`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
+| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `9`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
 | `phase`, `processedBytes`, `totalBytes`, `progress` | 현재 단계와 로그 읽기 바이트 진행률(0–100). 읽기 100% 뒤에도 그래프·전파 계산과 저장이 남으므로 `state: completed`를 확인 |
 | `createdAt`, `startedAt`, `updatedAt`, `finishedAt` | 작업 시각. 아직 도달하지 않은 단계의 시각에는 의미가 없음 |
 | `sourceHash`, `sourceRevision`, `reused` | 원본 표본의 해시, 가벼운 변경 감지용 값, 해시 확인 후 기존 분석 재사용 여부 |
@@ -345,7 +347,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 통합 결과의 `reliability`는 `attempts`, `failed`, `canceled`, `interrupted`, `retries`, `failedAttemptRate`, `unknownAttempts`, `unverifiedRuns`, `incompleteRuns`, `environments`, `environmentChanged`, `warnings`를 제공합니다. 실제 시작한 시도와 삭제 후 보존된 시도 이력을 집계하며 미시작 대기 기록은 제외합니다. 실패율은 `failed / attempts`이고 지표 평균은 계속 최신 완료 회차만 사용합니다. 환경별 fingerprint, Run ID, Agent 스냅샷과 Controller 빌드 정보를 제공하지만 호스트 부하·미기록 네트워크 차이는 fingerprint 범위 밖입니다.
 
-결과는 `version: 1`, `analysisVersion: 8`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko#같은-실험의-반복-run-통합-평균)을 참고하십시오.
+결과는 `version: 1`, `analysisVersion: 9`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko#같은-실험의-반복-run-통합-평균)을 참고하십시오.
 
 완료 파일은 `<data-dir>/batch-analyses/{batchId}/job.json`, `result.json`에 저장됩니다. 창 종료와 서버 재시작 후 재사용할 수 있습니다. 명시적인 `jobId` 다운로드는 해당 완료 스냅샷에 고정되며 다른 시도로 교체됐으면 `409`입니다. 개별 원본 삭제는 기존 통합 스냅샷 파일을 지우지 않습니다. 변경된 구성으로 다시 분석하면 현재 파일을 교체하므로 이전 결과가 필요하면 먼저 다운로드하십시오.
 
@@ -390,7 +392,7 @@ Docker 삭제 성공 응답 이후 Manager는 통합 network 목록에서 정확
 
 `createReplay: true`를 알리는 Agent는 `POST /api/v1/nodes` 응답이 끊긴 경우의 복구를 지원합니다. Controller는 해당 Agent의 `startedAt`을 `CreateNodeRequest.agentStartedAt`에 복사하며, Agent 실행 인스턴스가 다르면 입장 전에 `409`로 거절합니다. 같은 노드 ID와 동일하게 디코딩된 요청이면 동시 요청은 최초 입장 처리가 끝나기를 기다리고, 이후 요청은 로컬 이력의 종료 상태를 포함한 기존 Peer 상태를 반환합니다. 요청 내용이 다르거나 최초 입장 처리가 실패했다면 `409`입니다. Agent는 기존 프로세스·이력 기록의 `metadata.createRequestHash`와 `metadata.createAdmission`에 SHA-256 요청 지문과 입장 결과를 보관하며 별도로 계속 커지는 요청 캐시를 만들지 않습니다. 두 필드는 Agent가 관리합니다. 복구로 Peer를 다시 실행하거나 lifetime을 초기화하지 않습니다. `agentStartedAt`을 생략한 요청은 기존처럼 중복 ID를 거절합니다.
 
-지원 Agent에서는 EOF·응답 잘림·연결 reset/refusal·broken pipe·요청 timeout에 한해 같은 Agent URL·실행 인스턴스로 총 3회까지 시도하며, 사이 대기는 250ms와 500ms입니다. 각 요청의 기존 HTTP 제한은 10초이고 시나리오 context가 더 짧으면 이를 따릅니다. 복구 중 최종 프로필·seed·lifetime·노드 ID는 고정하며 실험 시계는 계속 진행합니다. HTTP 거절과 잘못된 확인 응답은 통신 재시도 대상이 아닙니다. 생성 응답의 `500`–`599` 상태만으로 입장 실패를 확정하지 않습니다. 입장 전 유예임이 명확한 응답을 제외하면 예약을 유지하고 자동 재전송하거나 다른 Agent에 배치하지 않습니다. 기존 용량 `429`와 안전한 `503` 유예 처리는 별도로 유지합니다. 구버전 Agent에는 새 필드를 보내거나 생성 요청을 자동 재전송하지 않습니다. 전송한 요청의 생성 여부를 끝내 확인하지 못하면 Agent가 해당 Peer를 보고하거나 해당 실행 세대의 차단·제거 완료를 확인할 때까지 예약 용량을 유지합니다. 불확실한 요청을 다른 Agent에 재배치하지 않으며, 빈 inventory만으로 늦은 생성 요청이 도착하지 않을 것이라고 판단하지 않습니다.
+지원 Agent에서는 EOF·응답 잘림·연결 reset/refusal·broken pipe·요청 timeout에 한해 같은 Agent URL·실행 인스턴스로 총 3회까지 시도하며, 사이 대기는 250ms와 500ms입니다. 각 요청의 기존 HTTP 제한은 10초이고 시나리오 context가 더 짧으면 이를 따릅니다. 복구 중 최종 프로필·seed·lifetime·노드 ID는 고정하며 실험 시계는 계속 진행합니다. HTTP 거절과 잘못된 확인 응답은 통신 재시도 대상이 아닙니다. 생성 응답의 `500`–`599` 상태만으로 입장 실패를 확정하지 않습니다. 입장 전 유예임이 명확한 응답을 제외하면 예약을 유지하고 자동 재전송하거나 다른 Agent에 배치하지 않습니다. 기존 용량 `429`와 안전한 `503` 유예 처리는 별도로 유지합니다. 구버전 Agent에는 새 필드를 보내거나 생성 요청을 자동 재전송하지 않습니다. 구버전 확인 응답에서 빠진 식별자는 요청으로 보완하지만, node·run·group·Agent·generation 식별자가 명시적으로 다르면 불확실한 생성으로 거부합니다. 자체 관측 시각이 없는 확인 응답은 이미 heartbeat로 확인한 더 최신 상태를 대체하지 못합니다. 전송한 요청의 생성 여부를 끝내 확인하지 못하면 Agent가 해당 Peer를 보고하거나 해당 실행 세대의 차단·제거 완료를 확인할 때까지 예약 용량을 유지합니다. 불확실한 요청을 다른 Agent에 재배치하지 않으며, 빈 inventory만으로 늦은 생성 요청이 도착하지 않을 것이라고 판단하지 않습니다.
 
 예약 Peer의 node `metadata.networkRequested`는 요청한 network 설정을 유지하고, `metadata.networkSchedule`은 seed로 확정한 구체적 delay를 포함한 Agent의 예약 계획을 담습니다. 이 메타데이터 값은 JSON 문자열입니다. `metadata.network`는 현재 구체적인 조건을 나타내며 `networkPending`이 `"true"`인 동안은 아직 적용 확인 전입니다. Peer에서 적용이 성공하면 상태 보고에 `networkPending: "false"`, `networkRevision`(10진수 문자열, 초기 상태는 `0`, 이후 변경 목록의 1부터 시작하는 번호), `networkAppliedAt`(RFC3339)을 설정합니다. 늦은 입장이나 타이머 지연 시 중간 revision을 건너뛸 수 있습니다. Agent는 이전 revision으로의 역전을 막고 heartbeat로 적용 상태를 Controller에 전달합니다. 이 필드는 보고 상태이며 실행 중인 Peer의 조건을 바꾸는 API가 아닙니다.
 
