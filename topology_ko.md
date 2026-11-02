@@ -54,6 +54,8 @@ Bootstrap transport 연결과 GossipSub topic discovery는 서로 다른 절차�
 
 PubSub가 시작되면 Peer는 설정한 정확한 topic마다 Controller의 `/api/v1/discovery` registry를 즉시 조회하고 이후 3초 polling loop로 다시 조회합니다. Registry는 동일 run·topic에서 ready 상태이고 PubSub가 활성화되어 있으며 Agent가 online인 모든 Peer를 반환합니다. Peer가 rendezvous hash로 순서를 정하고 publish-only·relay 후보보다 실제 subscriber를 우선합니다. 현재 PubSub `ListPeers(topic)` 수를 `DHigh`에서 빼고, 전체 hard connection cap의 여유 범위 안에서 부족한 연결을 채웁니다. Dial이 실패하면 다음 순위 후보를 시도하고 실패한 Peer ID에는 15초 retry backoff를 적용합니다. Registry 요청과 각 dial round의 제한 시간은 5초이므로 느린 round는 다음 polling을 늦출 수 있습니다. 이 방식은 churn 중 후보 연결을 보강하며 의도적으로 all-to-all graph를 만들지는 않습니다. 수신 연결이나 다른 프로토콜 연결로 topic별 discovery 목표보다 많은 연결이 생길 수는 있습니다.
 
+각 discovery 회차는 시작 시점에 가장 최근 적용을 완료한 런타임 profile의 `DHigh`를 사용합니다. 갱신을 준비하는 단계에서는 목표를 바꾸지 않습니다. 값을 낮추면 이후 discovery 시도를 제한하며 기존 transport 연결을 강제로 끊지는 않습니다.
+
 Registry는 주소와 설정된 topic 참여 정보만 제공하며 전달 결과를 조회하거나 선택하지 않습니다. 발견한 연결은 libp2p 연결이 완료된 뒤 회색 transport 레이어에 나타납니다. GossipSub는 해당 Peer의 메시를 동결하기 전까지 수락된 GRAFT로 mesh에 들어갈 topic Peer를 결정합니다. 동결된 구성원은 위의 설명처럼 재연결 시 활성 선을 복원할 수 있지만 새 transport 후보는 동결된 mesh에 들어가지 못합니다. DHT routing-table entry는 별도의 청록 선입니다. 따라서 `DHigh`는 discovery 목표이며 화면에 정확히 그 수의 transport 또는 mesh 이웃이 표시된다는 보장은 아닙니다.
 
 ## 갱신과 노드 수명
