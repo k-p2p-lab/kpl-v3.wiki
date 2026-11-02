@@ -64,7 +64,7 @@ censorship:
 
 publishers를 생략하면 선택 토픽의 모든 발행자, topics를 생략하면 선택 발행자의 모든 참여 토픽이 대상이다. 제한 없는 검열은 거부하며 sink로 표현한다. payload의 JSON `publisher` 필드는 원 발행자 선택기가 아니다.
 
-지연은 제한된 비동기 대기 작업을 사용해 제어 루프의 응답성을 유지한다. 어느 큐 한도든 초과하면 새 지연 대상 메시지를 폐기하고 overflow를 따로 기록한다. 취소된 대기 작업도 계산하고 최종 공격 telemetry 전에 정리한다. 종료 시 진행 중인 라우팅 callback도 기다리므로 forwarding·IWANT counter가 확정된 뒤 최종 snapshot을 기록한다. 해제된 메시지는 기존 유한 validation 큐로 돌아가 `validateWorkers` 제한을 지키며, 애플리케이션 검증 전 큐 압력으로 별도 거부될 수 있다. 바이트 한도는 대기 data 크기이며 메시지 수로 메시지별 부가 비용도 제한한다. 큐의 초기 설정은 실행 중 바꾸지 않는다. 이미 대기 중인 메시지는 정책을 비활성화해도 원래 선택한 지연을 유지하며, 취소 시에는 남은 작업을 폐기한다. 표본 지연 선택·overflow·취소 trace는 이후 정책 변경과 관계없이 선택 당시 revision을 보존한다.
+지연은 제한된 비동기 대기 작업을 사용해 제어 루프의 응답성을 유지한다. 어느 큐 한도든 초과하면 새 지연 대상 메시지를 폐기하고 overflow를 따로 기록한다. 취소된 대기 작업도 계산하고 최종 공격 telemetry 전에 정리한다. 종료 시 진행 중인 라우팅 callback도 기다리므로 forwarding·IWANT counter가 확정된 뒤 최종 snapshot을 기록한다. 해제된 메시지는 기존 유한 validation 큐로 돌아가 `validateWorkers` 제한을 지키며, 애플리케이션 검증 전 큐 압력으로 별도 거부될 수 있다. 지연 해제 후 큐 포화는 validation throttling으로 기록하며, 잘못된 메시지에 대한 패널티 없이 score·연결 tag의 추적 상태를 정리한다. 바이트 한도는 대기 data 크기이며 메시지 수로 메시지별 부가 비용도 제한한다. 큐의 초기 설정은 실행 중 바꾸지 않는다. 이미 대기 중인 메시지는 정책을 비활성화해도 원래 선택한 지연을 유지하며, 취소 시에는 남은 작업을 폐기한다. 표본 지연 선택·overflow·취소 trace는 이후 정책 변경과 관계없이 선택 당시 revision을 보존한다.
 
 ## 대상과 발행자 선택
 
@@ -75,7 +75,7 @@ selector는 선택적 `groups`, `nodeIds`, `peerIds` 배열을 가진다. 배열
 - 발행자 그룹과 Node ID는 Controller의 설정된 서명 ID registry로 해석한다. 발행자 선택은 기본값을 포함한 strict-sign을 요구한다. 대상 익명 발행자나 같은 서명 ID를 공유하는 노드 중 일부만 선택하는 경우는 해석 시 거부한다. runtime prepare도 활성화 전에 해석된 ID를 검사하며, 이후 모호한 ID가 생기면 해당 Peer를 오류로 종료한다.
 - 그룹 이름은 이후 join을 포함해 같은 시나리오 generation의 선언을 가리켜야 한다. 선언된 집단이 아직 없으면 후보를 기다린다. ID selector는 runtime에 해석할 수 있다.
 
-[내부 registry API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#공격-대상-registry)는 살아 있는 요청자의 Run·generation으로 제한한다. 보존된 종료 ID는 늦은 메시지 선택에 쓰되, 실제 연결은 ready 상태의 유효 후보만 시도한다. 응답 캐시는 하나이며 최대 50,000개 ID·8 MiB로 제한하고 최소 1초 간격으로 재생성한다. 공격 Peer는 1초마다 조회하고 받은 snapshot이 5초를 넘으면 unknown으로 처리한다. 해석 불가 발행자·연결 선택은 건너뛰고 수를 기록하며 payload 헤더로 추정하지 않는다. registry 실패도 별도 기록한다. 참가·실패·제어 네트워크 장애 시 이 해석 공백을 결과와 함께 고려해야 한다.
+[내부 registry API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#공격-대상-registry)는 살아 있는 요청자의 Run·generation으로 제한한다. 보존된 종료 ID는 늦은 메시지 선택에 쓰되, 실제 연결은 ready 상태의 유효 후보만 시도한다. 응답 캐시는 하나이며 최대 50,000개 ID·8 MiB로 제한하고 최소 1초 간격으로 재생성한다. 공격 Peer는 1초마다 조회하고 받은 snapshot이 5초를 넘으면 unknown으로 처리한다. 주기 갱신과 runtime prepare의 조회는 취소 가능한 단일 경로에서 직렬화하여 늦은 응답이 더 새 snapshot을 덮어쓰지 않도록 한다. 해석 불가 발행자·연결 선택은 건너뛰고 수를 기록하며 payload 헤더로 추정하지 않는다. registry 실패도 별도 기록한다. 참가·실패·제어 네트워크 장애 시 이 해석 공백을 결과와 함께 고려해야 한다.
 
 ## 연결과 제어 정책
 
@@ -160,7 +160,7 @@ IP collocation은 관측할 배포 조건이며 자동 boolean 공격 모드가 
 | 손상 wire 데이터 | `generatedMessages`, `queuedRPCs`, `droppedRPCs`, `skippedRequests`, `generationErrors`, `sendUncertain`, `unknown`. 애플리케이션 발행 수를 만들지 않는다. |
 | Registry | 조회 실패. 각 정책에서도 ID 해석 불가 판단을 unknown으로 기록한다. |
 
-Node metadata에는 `attackOptions`, `attackStats`, `attackStatsObservedAt`, `attackRevision`, 조회한 경우 `attackRegistryObservedAt`을 노출한다. `pubsubAuthorId`·`pubsubAuthorMode`는 공개 서명 ID다. Agent는 완성된 공격 관측을 자체 revision·관측 시각으로 보존한다. 이전 revision이나 같은 revision의 더 새롭지 않은 관측은 이를 교체하지 않으며, 불완전하거나 없는 과거 필드로 기존 counter를 새 관측인 것처럼 표시하지 않는다. 공개 서명 ID는 명시적 익명 ID까지 독립적으로 보존하며 종료 heartbeat도 이 필드를 유지한다. 최종 counter의 기준은 최종 이벤트 스트림이며 metadata 값은 관측 시각과 함께 읽는다. metadata 관측 시각은 Peer wall clock이며 이벤트 시각은 기존 telemetry의 clock·품질 필드를 따른다. 이 metadata에 비공개 서명 키를 추가하지 않는다.
+Node metadata에는 `attackOptions`, `attackStats`, `attackStatsObservedAt`, `attackRevision`, 조회한 경우 `attackRegistryObservedAt`을 노출한다. `pubsubAuthorId`·`pubsubAuthorMode`는 공개 서명 ID다. Agent는 완성된 공격 관측을 자체 revision·관측 시각으로 보존한다. 이전 revision이나 같은 revision의 더 새롭지 않은 관측은 이를 교체하지 않으며, 불완전하거나 없는 과거 필드로 기존 counter를 새 관측인 것처럼 표시하지 않는다. 공개 서명 ID는 명시적 익명 ID까지 독립적으로 보존하며 종료 heartbeat도 이 필드를 유지한다. 최종 counter의 기준은 최종 이벤트 스트림이며 metadata 값은 관측 시각과 함께 읽는다. metadata 관측 시각은 Peer wall clock이며 이벤트 시각은 기존 telemetry의 clock·품질 필드를 따른다. 동기화가 유효할 때 `attack_stats`와 `attack_decision`은 `clockBasis`·`clockOffsetMs`·`clockUncertaintyMs`를 포함하며, 동기화가 만료되었거나 없으면 이 품질을 주장하지 않는다. 이 metadata에 비공개 서명 키를 추가하지 않는다.
 
 기존 [session-window-v1 도달률·bounds·coverage](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko)를 유지한다. 공격자의 구독은 의도적으로 수신을 무시할 수 있으므로 원래 전체 구독자 결과와 정상 수신 집단의 결과를 함께 비교한다. 우회 경로가 성공하면 정상 도달률이 유지될 수 있다. 정책 정확성·실제 공격 배치·네트워크 피해·관측 완전성을 각각 판정한다.
 
