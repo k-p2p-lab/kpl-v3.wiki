@@ -46,7 +46,7 @@ This is the scholarly reference for HopWave. KPL's current [HopWave implementati
 
 ## Citing K-P2PLab
 
-Please cite the platform publication relevant to your work and identify the software version or commit used in your experiments.
+Cite the platform publication relevant to your work and identify the software version or commit used in your experiments.
 
 For experiments using **v3**, reference the [public implementation repository][v3-repo] and record the version or commit. The v1 and v2 papers document earlier implementations and may also be cited for the project's design history; they should not be treated as documentation of the exact v3 implementation.
 

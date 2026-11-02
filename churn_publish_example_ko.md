@@ -8,7 +8,7 @@
 
 ## 준비와 실행
 
-먼저 [Swarm 배포 절차](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)를 완료하십시오. **online Agent 두 개 이상과 전체 여유 슬롯 40개 이상**으로 시작합니다. 다른 실험이 없는 capacity 20의 Agent 두 개가 한 예입니다. **Agent status**에서 `online` 행만 세고 **Peers**의 점유량 / 용량을 확인하십시오. 요약의 **Available slots**에는 offline Agent도 포함될 수 있습니다. 비교가 쉽도록 다른 실험은 종료해 두십시오.
+먼저 [Swarm 배포 절차](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)를 완료하십시오. **online Agent 두 개 이상과 전체 여유 슬롯 40개 이상**으로 시작합니다. 다른 실험이 없는 capacity 20의 Agent 두 개가 한 예입니다. **Agent status**에서 비활성화되지 않은 `online` 행만 세고 **Peers**의 점유량 / 용량을 확인하십시오. 요약의 **Available slots**는 온라인이며 비활성화되지 않은 Agent의 여유 슬롯만 합산합니다. 비교가 쉽도록 다른 실험은 종료해 두십시오.
 
 배포할 때와 같은 사용자·Docker context를 사용합니다. 아래 명령은 sudo를 사용하며, 배포 계정에 이미 Docker 권한이 있다면 일관되게 생략합니다.
 

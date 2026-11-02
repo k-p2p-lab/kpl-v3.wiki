@@ -4,7 +4,7 @@
 
 [문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index_ko) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-churn-prysm-block.yaml)은 제시한 boot 10개, warm-up 5분, 4KiB 실험을 확장하여 세 그룹에서 동시에 churn을 실행합니다. 모든 worker가 `kpl/prysm/beacon_block` 토픽을 공유하며 발행 그룹을 돌아가면서 선택합니다.
+[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-churn-prysm-block.yaml)은 boot 10개, warm-up 5분, 4KiB의 기본 실험을 확장하여 세 그룹에서 동시에 churn을 실행합니다. 모든 worker가 `kpl/prysm/beacon_block` 토픽을 공유하며 발행 그룹을 돌아가면서 선택합니다.
 
 ## 그룹과 실행 순서
 
@@ -48,22 +48,22 @@ Worker profile 사이에서는 지연만 다릅니다. Balanced 배치로 각 �
 
 `E` epoch에 대한 slot당 decay는 `0.01^(1/(32×E))`입니다. P2는 20 epoch, P4는 50, P7은 10입니다. 비활성 mesh 항목도 5 epoch decay, threshold `16`, cap `160`, activation `25m36s`, window `2s`로 기록했습니다. 이 기준 실험에서는 두 mesh 가중치를 모두 0으로 유지합니다. 점수 inspection은 `1s`이며 decay의 `12s`와 별개입니다.
 
-이 실험은 **Prysm 스코어 파라미터를 적용한 KPL 합성 트래픽**입니다. Discovery·Kademlia·envelope는 KPL 구현이며 mesh degree도 요청한 `6/5/12`, `dScore: 3`을 사용합니다. Ethereum SSZ/snappy 블록, fork digest, 합의 검증이나 mainnet 블록 발행 일정을 재현하지 않습니다. 일반 트랜잭션 gossip은 [실행 계층 네트워크](https://ethereum.org/developers/docs/networking-layer/)의 역할이며 선택한 기준은 합의 계층의 `beacon_block`입니다.
+이 실험은 **Prysm 스코어 파라미터를 적용한 KPL 합성 트래픽**입니다. Discovery·Kademlia·envelope는 KPL 구현이며 mesh degree도 설정한 `6/5/12`, `dScore: 3`을 사용합니다. Ethereum SSZ/snappy 블록, fork digest, 합의 검증이나 mainnet 블록 발행 일정을 재현하지 않습니다. 일반 트랜잭션 gossip은 [실행 계층 네트워크](https://ethereum.org/developers/docs/networking-layer/)의 역할이며 선택한 기준은 합의 계층의 `beacon_block`입니다.
 
 지연이 낮으면 P2 최초 전달 보상을 더 받을 수 있다는 가설을 관측합니다. P1은 mesh 체류 시간에도 영향을 받으므로 지연순 점수 순위를 보장하지 않습니다. P3/P3b가 꺼져 있어 느린 전달만으로 전달 부족 벌점이 생기지는 않습니다. 정상 합성 메시지는 Ethereum 고유의 P4 검증 실패도 만들지 않습니다. 동일한 외부 IP로 보이는 Peer나 프로토콜 행동 벌점은 지연과 별개로 점수를 바꿀 수 있습니다. 짧은 churn 수명에서는 한 시간짜리 P1 cap까지 도달하는 경우가 드뭅니다. `retainScore`는 연결 해제 Peer에 대한 router 정책이며 점수 이력 저장이나 새로운 Peer ID로의 승계가 아닙니다.
 
 ## 실행과 수집
 
-[Swarm 배포](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)를 마친 뒤 아래 명령으로 검증하고, 출력한 YAML을 Dashboard에 붙여 넣어 설정된 대시보드 계정으로 로그인한 뒤 실행합니다.
+[Swarm 배포](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)를 마친 뒤 아래 명령으로 검증하고, 출력한 YAML을 Dashboard에 붙여 넣어 설정된 대시보드 계정으로 로그인한 뒤 실행하십시오.
 
 ```sh
 go run ./cmd/kpl validate --scenario examples/swarm-churn-prysm-block.yaml
 sh scripts/swarm.sh scenario examples/swarm-churn-prysm-block.yaml
 ```
 
-토폴로지에서 노드를 선택하면 관측한 점수 개수와 평균을 볼 수 있습니다. `peerScores[remotePeerId]`는 **관측 노드가 상대 Peer에 부여한 점수**이며 관측 노드 자신의 평판이 아닙니다. 평가자 그룹 × 평가 대상 그룹의 점수와 mesh 포함 여부, 노드 나이, ready 모집단을 함께 비교합니다.
+토폴로지에서 노드를 선택하면 관측한 점수 개수와 평균을 볼 수 있습니다. `peerScores[remotePeerId]`는 **관측 노드가 상대 Peer에 부여한 점수**이며 관측 노드 자신의 평판이 아닙니다. 평가자 그룹 × 평가 대상 그룹의 점수와 mesh 포함 여부, 노드 나이, ready 모집단을 함께 비교하십시오.
 
-Controller는 그룹별 점수·토폴로지 요약을 약 5초마다 `observations.jsonl`에 자동 저장하며 결과 ZIP과 [Saved results → Images](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko)에서 제공합니다. 평가자 그룹별 요약이므로 개별 점수 쌍, 평가 대상 그룹별 내역, 전체 mesh 이력은 남기지 않으며 Prometheus에도 점수 시계열은 없습니다. 평가자 그룹 × 평가 대상 그룹 분석에는 저장소에서 다음 Bash 수집기를 warm-up 중 시작하고 마지막 수집 구간 뒤 Ctrl-C로 종료하십시오. Controller URL과 실제 run ID를 교체합니다. `curl`, `jq`가 필요하며 공개 읽기 전용 snapshot API를 사용합니다. 요청·처리 시간에 더해 5초마다 기록합니다.
+Controller는 그룹별 점수·토폴로지 요약을 약 5초마다 `observations.jsonl`에 자동 저장하며 결과 ZIP과 [Saved results → Images](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko)에서 제공합니다. 평가자 그룹별 요약이므로 개별 점수 쌍, 평가 대상 그룹별 내역, 전체 mesh 이력은 남기지 않으며 Prometheus에도 점수 시계열은 없습니다. 평가자 그룹 × 평가 대상 그룹 분석에는 저장소에서 다음 Bash 수집기를 warm-up 중 시작하고 마지막 수집 구간 뒤 Ctrl-C로 종료하십시오. Controller URL과 실제 run ID를 교체하십시오. `curl`, `jq`가 필요하며 공개 읽기 전용 snapshot API를 사용합니다. 요청·처리 시간에 더해 5초마다 기록합니다.
 
 ```bash
 KPL_CONTROLLER_URL=http://control-node:8080
@@ -78,7 +78,7 @@ do
 done
 ```
 
-[`score-cohorts.jq`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/score-cohorts.jq)는 같은 run에서 online Agent의 ready Peer와 현재 transport 연결이 있는 점수 쌍만 선택하여 연결 해제 후 보존된 점수를 제외합니다. 평가 방향별 그룹 평균·최소·최대, 음수 평가 쌍 수, mesh 쌍 수, starting/ready 모집단을 출력합니다. 자동 요약은 신선하게 보고한 평가자의 점수 전체를 사용하지만 이 수집기는 현재 transport 연결이 있는 쌍만 사용하므로 평균이 다를 수 있습니다. `pairs`는 평가 쌍 수이며 고유 평가 대상 노드 수가 아닙니다. 행이 없으면 해당 관측이 없는 것이며 점수 0을 뜻하지 않습니다. 평균에서는 평가 쌍마다 같은 가중치를 사용합니다. 상태 보고가 오래됐거나 반복될 수 있고, `generatedAt`은 API 생성 시각이며 정확한 score inspection 시각은 아닙니다. 이상이 있으면 노드의 `lastSeen`과 Agent 상태도 확인합니다. 개별 Peer의 원본 데이터가 필요하면 snapshot도 저장하십시오.
+[`score-cohorts.jq`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/score-cohorts.jq)는 같은 run에서 online Agent의 ready Peer와 현재 transport 연결이 있는 점수 쌍만 선택하여 연결 해제 후 보존된 점수를 제외합니다. 평가 방향별 그룹 평균·최소·최대, 음수 평가 쌍 수, mesh 쌍 수, starting/ready 모집단을 출력합니다. 자동 요약은 신선하게 보고한 평가자의 점수 전체를 사용하지만 이 수집기는 현재 transport 연결이 있는 쌍만 사용하므로 평균이 다를 수 있습니다. `pairs`는 평가 쌍 수이며 고유 평가 대상 노드 수가 아닙니다. 행이 없으면 해당 관측이 없는 것이며 점수 0을 뜻하지 않습니다. 평균에서는 평가 쌍마다 같은 가중치를 사용합니다. 상태 보고가 오래됐거나 반복될 수 있고, `generatedAt`은 API 생성 시각이며 정확한 score inspection 시각은 아닙니다. 이상이 있으면 노드의 `lastSeen`과 Agent 상태도 확인하십시오. 개별 Peer의 원본 데이터가 필요하면 snapshot도 저장하십시오.
 
 ```sh
 curl --fail --output "$KPL_RUN_ID-snapshot.json" \
@@ -87,6 +87,6 @@ jq --arg run "$KPL_RUN_ID" -f scripts/score-cohorts.jq \
   "$KPL_RUN_ID-snapshot.json"
 ```
 
-Grafana의 **KP2PLab Experiment Analysis**에서 run 단위 도달률·coverage·지연·graft/prune 트래픽을 함께 봅니다. `kpl_nodes`, `kpl_network_configured_*`에는 그룹 label이 있지만 기존 도달률·지연 지표에는 없습니다. Balanced 배치이므로 Agent 필터로 그룹을 대신할 수도 없습니다. `1s` 수신 기한에는 다중 hop·TCP 재전송으로 늦게 도착한 메시지가 빠질 수 있고 이것이 invalid-message 벌점을 뜻하지는 않습니다. Unknown, pending, telemetry drop도 확인합니다. 전체 수집 이벤트와 세션 기간 지표를 위해 결과 ZIP도 별도로 내려받습니다. 점수 JSONL은 별도 수집 파일입니다.
+Grafana의 **KP2PLab Experiment Analysis**에서 run 단위 도달률·coverage·지연·graft/prune 트래픽을 함께 확인하십시오. `kpl_nodes`, `kpl_network_configured_*`에는 그룹 label이 있지만 기존 도달률·지연 지표에는 없습니다. Balanced 배치이므로 Agent 필터로 그룹을 대신할 수도 없습니다. `1s` 수신 기한에는 다중 hop·TCP 재전송으로 늦게 도착한 메시지가 빠질 수 있고 이것이 invalid-message 벌점을 뜻하지는 않습니다. Unknown, pending, telemetry drop도 확인하십시오. 전체 수집 이벤트와 세션 기간 지표를 위해 결과 ZIP도 별도로 내려받으십시오. 점수 JSONL은 별도 수집 파일입니다.
 
-스코어링을 끈 대조 실험은 YAML을 복사하여 `name`과 공통 `score.enabled: false`만 바꾸면 세 profile 모두에 적용됩니다. 지연·churn·mesh·발행·seed를 유지하고 별도 run으로 실행합니다. 반복 실행과 실제 모집단·발행 수를 함께 비교하십시오. 같은 seed가 컨테이너 타이밍과 프로토콜 결과까지 같게 만들지는 않습니다. [지표 정의](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko)와 [프로토콜 설정](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko)을 참고하십시오.
+스코어링을 끈 대조 실험은 YAML을 복사하여 `name`과 공통 `score.enabled: false`만 바꾸면 세 profile 모두에 적용됩니다. 지연·churn·mesh·발행·seed를 유지하고 별도 run으로 실행하십시오. 반복 실행과 실제 모집단·발행 수를 함께 비교하십시오. 같은 seed가 컨테이너 타이밍과 프로토콜 결과까지 같게 만들지는 않습니다. [지표 정의](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko)와 [프로토콜 설정](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko)을 참고하십시오.

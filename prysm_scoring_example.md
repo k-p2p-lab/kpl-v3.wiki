@@ -4,7 +4,7 @@
 
 [Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-churn-prysm-block.yaml) extends the supplied 10-boot, 5-minute warm-up, 4-KiB experiment with three concurrent churn jobs. All workers share `kpl/prysm/beacon_block`; publisher cohorts rotate while all three cohorts receive messages.
+[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-churn-prysm-block.yaml) extends the baseline 10-boot, 5-minute warm-up, 4-KiB experiment with three concurrent churn jobs. All workers share `kpl/prysm/beacon_block`; publisher cohorts rotate while all three cohorts receive messages.
 
 ## Cohorts and scheduling
 
@@ -27,7 +27,7 @@ Pareto lifetime `xm: 120s`, `alpha: 2.5` has mean **200s**. The three sequential
 5. Preserve 4,096-byte envelope payloads, `1s` delivery windows, exponential mean `1s` intra-round gaps, and 29 explicit `10s` inter-round waits. Empty cohorts still get the explicit wait.
 6. Collect for another 30 seconds, then `stop-all` cancels remaining jobs and removes this run's peers. Churn continues while its finite join budgets last.
 
-With ten publishers every round, nominal waiting time is `300 + 30×9 + 29×10 + 30 = 890s`, **14m50s**, plus bootstrap, requests, and cleanup. Slow requests can extend the run and exhaust join budgets earlier. Publisher rotation replaces the supplied pooled random selection with equal per-cohort round budgets. See [scheduling and measurement details](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_publish_example).
+With ten publishers every round, nominal waiting time is `300 + 30×9 + 29×10 + 30 = 890s`, **14m50s**, plus bootstrap, requests, and cleanup. Slow requests can extend the run and exhaust join budgets earlier. Publisher rotation replaces the baseline pooled random selection with equal per-cohort round budgets. See [scheduling and measurement details](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_publish_example).
 
 ## Prysm baseline
 
@@ -48,7 +48,7 @@ Parameters come from **Prysm v7.1.8**, commit `51b5a75ebbadf05af22bd2601b5baf7a9
 
 Per-slot decay for `E` epochs is `0.01^(1/(32×E))`: P2 uses 20 epochs, P4 50, P7 10. The inactive mesh terms retain 5-epoch decay, threshold `16`, cap `160`, activation `25m36s`, and window `2s`. Keep both mesh weights zero for this baseline. Inspection runs every `1s`, independently of the `12s` decay interval.
 
-This is **KPL synthetic traffic with Prysm scoring**, using KPL discovery, Kademlia, envelopes, and the requested mesh degree `6/5/12` with `dScore: 3`. It does not reproduce Ethereum SSZ/snappy blocks, fork digests, consensus validation, or mainnet block timing. Ordinary transaction gossip belongs to Ethereum's [execution network](https://ethereum.org/developers/docs/networking-layer/); the selected baseline is the consensus `beacon_block` topic.
+This is **KPL synthetic traffic with Prysm scoring**, using KPL discovery, Kademlia, envelopes, and the configured mesh degree `6/5/12` with `dScore: 3`. It does not reproduce Ethereum SSZ/snappy blocks, fork digests, consensus validation, or mainnet block timing. Ordinary transaction gossip belongs to Ethereum's [execution network](https://ethereum.org/developers/docs/networking-layer/); the selected baseline is the consensus `beacon_block` topic.
 
 Lower delay may improve P2 first-delivery rewards; P1 also depends on mesh age. Measure that hypothesis rather than assuming a ranking. With P3/P3b disabled, slow delivery alone does not cause a delivery-deficit penalty. Valid synthetic traffic does not exercise Ethereum-specific P4 failures. Shared apparent IPs or protocol behaviour penalties can affect scores independently of delay. Short-lived peers rarely reach the one-hour P1 cap. `retainScore` is router policy for disconnected peers, not historical logging or persistence across new Peer IDs.
 
@@ -61,7 +61,7 @@ go run ./cmd/kpl validate --scenario examples/swarm-churn-prysm-block.yaml
 sh scripts/swarm.sh scenario examples/swarm-churn-prysm-block.yaml
 ```
 
-A topology node's score count/mean describes its observations: `peerScores[remotePeerId]` is **the observer's opinion of the remote peer**, not the observer's own reputation. Compare observer-group × evaluated-group scores, mesh membership, age, and ready populations.
+A topology node's score count/mean describes its observations: `peerScores[remotePeerId]` is **the score assigned by the observer to the remote peer**, not the observer's own reputation. Compare observer-group × evaluated-group scores, mesh membership, age, and ready populations.
 
 The Controller automatically saves group score and topology summaries about every five seconds in `observations.jsonl`, included in the result ZIP and shown by [Saved results → Images](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization). These are observer-group summaries; they do not retain individual score pairs, evaluated-group breakdowns or full mesh history, and Prometheus does not expose score time series. For observer-group × evaluated-group analysis, run this Bash collector from the repository during warm-up and stop it with Ctrl-C after the final collection window. Replace the Controller URL and actual run ID. It requires `curl` and `jq` and uses the public read-only snapshot API. Each interval includes request/processing time plus 5 seconds.
 

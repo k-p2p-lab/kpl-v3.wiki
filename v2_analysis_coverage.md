@@ -12,7 +12,7 @@ The following visualization families are available through **Saved results → I
 
 | v2 family | v3 representation and conditions |
 |---|---|
-| `node_count`, `average_degree`, `average_degree_excluding_leaves` | Protocol/group timelines and summaries. The non-leaf denominator statistic is ALL degrees divided by the number of nodes with degree > 1 |
+| `node_count`, `average_degree`, `average_degree_excluding_leaves` | Protocol/group timelines and summaries. The non-leaf denominator statistic is the sum of all node degrees divided by the number of nodes with degree > 1 |
 | `diameter`, `shortest_path_length` | Computed from saved edges. Excludes self/unreachable pairs and reports connected-pair coverage |
 | `clustering_coefficient`, `assortativity`, `modularity` | Mean local clustering, degree correlation and seeded Louvain modularity; undefined statistics remain N/A |
 | Five centralities: betweenness, PageRank, degree, closeness, eigenvector | Normalized global/group means for saved graph observations |

@@ -30,9 +30,9 @@ Peer는 실제 구독 설정을 완료한 뒤 `measurement_start`에 `sessionId`
 
 확인된 발행 시점 쌍에는 위 세 가지 지속 결과 중 정확히 하나가 대응하므로 `K = S + D + C`가 성립합니다. 강제 종료는 두 종류의 불명 꼬리 구간을 남길 수 있으며, 이를 이탈이나 수신 실패로 자동 분류하지 않습니다.
 
-Agent는 프로세스·컨테이너 종료를 확인하면 `measurement_terminated`도 기록할 수 있습니다. Controller는 이 Agent 이벤트를 받을 때 Agent 호스트의 시각을 Controller 수신 시각으로 바꾸고 원래 값은 `fields.sourceTimestamp`에 보존합니다. 이 수신 시각은 호스트 간 비교 가능한 **종료 시각의 상한**이며 정확한 사망 시각이나 수신 checkpoint가 아닙니다. 발행 전 종료가 확실한 세션을 제외하거나, 별도 Peer checkpoint로 발행 시 생존이 이미 증명된 경우 마감 전 이탈을 확정할 수 있습니다. 불명 꼬리 구간이 마감까지 살아 있었음을 증명하지는 못합니다. Docker churn은 강제 제거를 유지하며 강제 종료는 Peer의 정상 종료 telemetry drain을 실행하지 않습니다.
+Agent는 프로세스·컨테이너 종료를 확인하면 `measurement_terminated`도 기록할 수 있습니다. Controller는 이 Agent 이벤트를 받을 때 Agent 호스트의 시각을 Controller 수신 시각으로 바꾸고 원래 값은 `fields.sourceTimestamp`에 보존합니다. 이 수신 시각은 호스트 간 비교 가능한 **종료 시각의 상한**이며 정확한 종료 시각이나 수신 checkpoint가 아닙니다. 발행 전 종료가 확실한 세션을 제외하거나, 별도 Peer checkpoint로 발행 시 생존이 이미 증명된 경우 마감 전 이탈을 확정할 수 있습니다. 불명 꼬리 구간이 마감까지 살아 있었음을 증명하지는 못합니다. Docker churn은 강제 제거를 유지하며 강제 종료는 Peer의 정상 종료 telemetry drain을 실행하지 않습니다.
 
-Transport 단절, GRAFT/PRUNE, mesh 제거, 오래된 inventory, offline Agent는 구독 세션의 stop 증거가 아닙니다. 토폴로지에서 원을 지워도 지표가 좋아지지 않습니다. 이후 도착한 동일 세션의 증거는 이전의 불명 분류를 정정할 수 있습니다.
+Transport 단절, GRAFT/PRUNE, mesh 제거, 오래된 inventory, offline Agent는 구독 세션의 stop 증거가 아닙니다. 토폴로지 화면에서 노드를 숨겨도 지표가 개선되지는 않습니다. 이후 도착한 동일 세션의 증거는 이전의 불명 분류를 정정할 수 있습니다.
 
 구독 기간은 `[t, d)`입니다. 정확히 `d`에서 종료한 세션은 해당 기간 동안 계속 구독한 것으로 보고, 정확히 `d`에 수신한 메시지는 기한 내 성공입니다. `t`에서 이미 종료한 세션은 발행 당시 대상에서 제외합니다.
 

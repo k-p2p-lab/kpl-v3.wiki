@@ -76,7 +76,7 @@ See [capacity and placement][v3-capacity], [retained results][v3-results], and [
 
 ## Measurement Background
 
-The [HyParView technical report, §2.5 and §5.2][hyparview] evaluates dissemination in terms of active nodes and examines behavior after failures. It provides context for asking about delivery among surviving participants. Our interpretation is that such a question must state its population explicitly; it does not justify excluding only departed receivers that failed to receive.
+The [HyParView technical report, §2.5 and §5.2][hyparview] evaluates dissemination in terms of active nodes and examines behavior after failures. It provides context for asking about delivery among surviving participants. This guide interprets such a question as requiring an explicit statement of its population; it does not justify excluding only departed receivers that failed to receive.
 
 [Pongthawornkamol et al., ICAC 2013, §2.2 and §3.2.2–3][icac-reliability] connect reliability with delivery before an event deadline and weight publisher-subscriber flows by event rates. Their model concerns broker and link failures, which differs from tracking receiver subscription sessions under churn.
 

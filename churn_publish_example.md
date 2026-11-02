@@ -8,7 +8,7 @@ Use [`examples/swarm-churn-publish.yaml`](https://github.com/k-p2p-lab/kpl-v3/bl
 
 ## Prepare and Run
 
-First complete the [Swarm deployment workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment). Start with **at least two online Agents and 40 total available slots**, such as two otherwise idle Agents configured for capacity 20 each. In **Agent status**, count only `online` rows: **Peers** is occupied / capacity. The summary's **Available slots** can include offline Agents. Keep other experiments stopped for a useful comparison.
+First complete the [Swarm deployment workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment). Start with **at least two online Agents and 40 total available slots**, such as two otherwise idle Agents configured for capacity 20 each. In **Agent status**, count only enabled `online` rows: **Peers** is occupied / capacity. The summary's **Available slots** includes only the free slots of online, enabled Agents. Keep other experiments stopped for a useful comparison.
 
 Use the same account and Docker context as deployment. The commands below use sudo; omit it consistently if your deployment account already has Docker access.
 

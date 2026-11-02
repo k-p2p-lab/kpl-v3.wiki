@@ -4,7 +4,7 @@
 
 [문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index_ko) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-이 문서는 고정 의존성 `go-libp2p-pubsub v0.13.1`, `go-libp2p-kad-dht v0.31.0`에 대한 선언형 노드 설정을 설명합니다. 각 블록은 시나리오 profile 또는 join phase의 `node`에 작성합니다. [시나리오 설정](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko)과 [프로토콜 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml)를 참고하십시오. 실험은 [Swarm](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)에서 실행하며 배포 전에 `kpl validate --scenario FILE`로 YAML을 검증합니다.
+이 문서는 고정 의존성 `go-libp2p-pubsub v0.13.1`, `go-libp2p-kad-dht v0.31.0`에 대한 선언형 노드 설정을 설명합니다. 각 블록은 시나리오 profile 또는 join phase의 `node`에 작성합니다. [시나리오 설정](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko)과 [프로토콜 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml)를 참고하십시오. 실험은 [Swarm](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)에서 실행하며 배포 전에 `kpl validate --scenario FILE`로 YAML을 검증하십시오.
 
 Duration에는 `250ms`, `1s`, `5m` 같은 Go 문자열을 사용합니다. 포인터로 표현하는 숫자·boolean 설정은 유효한 범위에서 명시적인 `0`·`false`를 보존합니다. List와 map은 상속된 list·map 전체를 교체합니다. `score`, `peerGater`, `discovery` 같은 선택적 객체 블록도 상속된 객체 전체를 교체하므로 유지하려는 설정을 다시 작성해야 합니다. `enabled: true`가 없는 `score` 블록은 활성 profile score를 교체한 경우에도 비활성입니다.
 
@@ -236,7 +236,7 @@ Scoring은 계속 명시적으로 활성화해야 합니다(`gossipsub.score.ena
 | Topic cap | 모든 topic 기여도를 합산한 뒤의 상한 조정값. 상한에 걸리지 않으면 0. |
 | Total | 같은 측정 쌍에 대한 실제 router 총점. |
 
-Topic 항목은 점수를 매기는 topic 전체를 합산합니다. 가중치가 0이면 측정된 0이며, 측정 누락·inspection 비활성은 빈 구간입니다. Router inspector와 동일하게 연결 해제 후 보존 중인 상대 Peer 점수도 포함합니다. P3는 prune 후에도 활성 상태일 수 있으며, P3b는 상한이 적용된 총점에서 정확히 역산할 수 없습니다. 고정한 libp2p-pubsub 소스에 [점수 관측 확장](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)을 적용하여 실제 활성 flag·누적 counter·snapshot 시각을 제공합니다. Router의 점수·감쇠·라우팅 산식은 유지하며, 늦게 실행된 callback이 최신 측정을 되돌리지 못하도록 했습니다.
+Topic 항목은 점수를 매기는 topic 전체를 합산합니다. 가중치가 0이면 측정된 0이며, 측정 누락·inspection 비활성은 빈 구간입니다. Router inspector와 동일하게 연결 해제 후 보존 중인 상대 Peer 점수도 포함합니다. P3는 prune 후에도 활성 상태일 수 있으며, P3b는 상한이 적용된 총점에서 정확히 역산할 수 없습니다. 고정한 libp2p-pubsub 소스에 [점수 관측 확장](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)을 적용하여 실제 활성 flag·누적 counter·snapshot 시각을 제공합니다. Router의 점수·감쇠·라우팅 산식은 유지하며, 늦게 실행된 callback이 최신 측정을 되돌리지 못하도록 합니다.
 
 Inspection마다 관측 Peer당 `peer_score` 이벤트 하나에 유효한 상대 Peer들의 항목별 count/mean/min/max를 기록합니다. 개별 상대 Peer·topic 행렬은 직렬화하지 않아 관측자·상대·topic 조합 수만큼 이벤트 크기가 늘어나지 않도록 합니다. 기존 telemetry 버퍼·유실 보고와 로컬 우선 결과 저장을 따릅니다. Node 상태에는 최신 `scoreSample`도 보고하며, Controller는 기존 5초 관측 주기에 측정 쌍 수로 가중한 그룹 통계를 `observations.jsonl`에 기록합니다. `max(30초, inspection 간격 × 2 + 5초)`보다 오래된 표본은 제외합니다. 그룹은 평가받는 상대가 아닌 **관측자** 기준입니다.
 
@@ -349,7 +349,7 @@ Connector 블록이 없으면 libp2p 기본 connector를 사용합니다. Routin
 | `optimisticProvide`, `optimisticProvideJobsPoolSize` | Optimistic provide 활성화와 양수 백그라운드 job pool 크기. |
 | `bootstrapTimeout`, `bootstrapRetryInterval` | KPL 최초 transport bootstrap 예산·재시도 주기. 기본 `60s`·`1s`, 모두 양수. |
 | `bootstrapSource`, `bootstrapPeers` | DHT bootstrap 원천인 `none`, `static`, `controller`. Static에는 transport `/p2p/<Peer ID>` multiaddress가 필요하며 controller는 run 범위 bootstrap Peer를 읽습니다. KPL 최초 transport bootstrap과 별도로 DHT 복구 bootstrap을 설정합니다. |
-| `queryFilter`, `routingTableFilter`, `addressFilter` | 각각 `policy`, `allowCIDRs`, `denyCIDRs`를 포함합니다. 아래 설명 참고. |
+| `queryFilter`, `routingTableFilter`, `addressFilter` | 각각 `policy`, `allowCIDRs`, `denyCIDRs`를 포함합니다. 아래 설명을 참고하십시오. |
 | `routingTableDiversity` | `enabled`, 양수 `maxPerCpl`, 양수 `maxForTable`. 블록이 있으면 기본 활성이고 생략한 한도는 고정 라이브러리 기본값을 사용합니다. |
 | `datastore` | `memory`(기본 동작) 또는 `null`. Memory는 Peer별 저장소로 컨테이너 종료 시 소멸하며 null은 기록을 버립니다. |
 | `validator` | `mode: default`는 기본 `pk`·`ipns`를 유지하고 namespace를 추가할 수 있습니다. `mode: namespaced`는 전체 namespace map을 지정합니다. `namespaces.<이름>`은 `public-key`, `ipns`, `bytes`, `reject` 중 선택합니다. |

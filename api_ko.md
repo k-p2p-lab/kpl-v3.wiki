@@ -38,7 +38,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` / `POST` | `/api/v1/library-groups` | 시나리오·결과가 공유하는 그룹 조회 또는 그룹 생성 |
 | `PUT` | `/api/v1/library-groups/members` | 선택한 시나리오·결과 묶음을 한 그룹 또는 Ungrouped로 이동 |
 | `PATCH` / `DELETE` | `/api/v1/library-groups/{id}` | 시나리오·결과를 보존하면서 그룹 이름 변경 또는 그룹 삭제 |
-| `GET` | `/api/v1/result-storage` | 로컬 여유 공간·시작 기준과 캐시된 NAS 보관 상태. 요청 중 NAS를 조회하지 않음 저장 상태 변경 시에만 로컬 결과 목록을 갱신할 수 있는 `resultsRevision` 문자열을 포함합니다. 숫자로 변환하지 않고 토큰으로 비교하십시오. |
+| `GET` | `/api/v1/result-storage` | 로컬 여유 공간·시작 기준과 캐시된 NAS 보관 상태. 요청 중에는 NAS를 조회하지 않습니다. 저장 상태 변경 시에만 로컬 결과 목록을 갱신할 수 있는 `resultsRevision` 문자열을 포함합니다. 숫자로 변환하지 않고 토큰으로 비교하십시오. |
 | `GET` | `/api/v1/results` | 이전 Controller 실행에서 저장한 실험을 포함하는 결과 목록 |
 | `GET` / `PUT` | `/api/v1/results/{id}/note` | 실행별 공유 메모 조회·저장. revision으로 동시 수정 충돌 감지 |
 | `GET` / `PUT` | `/api/v1/result-batches/{batchId}/note` | 개별 Run 메모와 독립적인 그룹 메모 조회·저장. revision으로 동시 수정 충돌 감지 |
@@ -142,7 +142,7 @@ v4 공격 registry를 사용하는 Controller·Peer 이미지는 함께 갱신�
 
 `POST /api/v1/services/resources/report`는 내부 Bearer 인증만 허용합니다. 본문은 `{nodeId, nodeName, reportedAt, services: [{service, state, resources?}], error?}`이며 보고 상태는 `running`, `not_running`, `unknown`입니다. 요청 128 KiB, 노드당 중복 없는 서비스 64개, 서비스당 컨테이너 512개로 제한합니다. ID는 길이가 제한된 단순 식별자입니다. 표본 시각은 Controller 시계로 정규화하고 순서가 뒤늦은 보고는 무시합니다. 캐시는 노드 최대 512개이며 30초 뒤 stale, 10분 동안 미수신하면 만료됩니다. 정상 보고는 `204`, 잘못된 보고 `400`, 인증 실패 `401`, 캐시 한도 초과 `503`입니다. 브라우저 세션으로 텔레메트리를 제출할 수 없습니다.
 
-자원 이력과 저장 구간 내보내기는 같은 제한된 Prometheus 요청에 `kpl_service_*` 지표를 포함합니다. 각 series에는 `entityType` (`agent` 또는 `service`)이 추가됩니다. 서비스 series에는 `service`·`nodeId`가 있으며 `agentId`는 비우고 `scope=controller|third_party|monitor`를 사용합니다. `running`과 `resource_report_fresh`의 단위는 `boolean`이고 CPU·메모리·커버리지의 이름과 단위는 기존과 같습니다. 통계와 중복 검사 키는 scope뿐 아니라 **서비스와 호스트**를 모두 구분합니다. 현재 값·이력·요약 CSV의 기존 열 뒤에 `entity_type,service,node_id,node_name`을 추가하며 이력의 `node_name`은 비웁니다. 기존 Agent 합계/하위 범위 이력도 유지됩니다. [Controller 및 관리 서비스](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#controller-및-관리-서비스)를 참고하세요.
+자원 이력과 저장 구간 내보내기는 같은 제한된 Prometheus 요청에 `kpl_service_*` 지표를 포함합니다. 각 series에는 `entityType` (`agent` 또는 `service`)이 추가됩니다. 서비스 series에는 `service`·`nodeId`가 있으며 `agentId`는 비우고 `scope=controller|third_party|monitor`를 사용합니다. `running`과 `resource_report_fresh`의 단위는 `boolean`이고 CPU·메모리·커버리지의 이름과 단위는 기존과 같습니다. 통계와 중복 검사 키는 scope뿐 아니라 **서비스와 호스트**를 모두 구분합니다. 현재 값·이력·요약 CSV의 기존 열 뒤에 `entity_type,service,node_id,node_name`을 추가하며 이력의 `node_name`은 비웁니다. 기존 Agent 합계/하위 범위 이력도 유지됩니다. [Controller 및 관리 서비스](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#controller-및-관리-서비스)를 참고하십시오.
 
 ## 시나리오 라이브러리
 
@@ -418,7 +418,7 @@ Spool 복구는 파일 위치/Run 인덱스와 최대 5,000개 / 직렬화 기�
 
 Agent 정상 종료 또는 `DELETE /api/v1/nodes`의 telemetry drain은 마지막 Peer 이벤트를 포함해 대기 큐와 이미 전송 중인 batch 모두 Controller의 수신 확인을 받을 때까지 기다립니다. 실패한 batch는 순서를 유지해 재시도하며, 제한 시간 내 수신 확인을 완료하지 못하면 drain 실패를 보고합니다.
 
-JSON 본문에는 값 하나만 있어야 합니다. 본문 한도 내의 후행 공백은 허용하며, 두 번째 JSON 값·후행 쓰레기 데이터·디코더 본문 한도 초과는 `400`을 반환합니다. Controller/Agent의 일반 JSON handler는 10 MiB, Peer `/publish`는 1 MiB, `/mesh-freeze`는 4 KiB 한도를 사용합니다. 시나리오 요청 envelope에는 위에서 설명한 별도 한도가 적용됩니다. Peer 내부에서 생성된 이벤트가 JSON으로 인코딩되지 않거나 단일 batch 한도를 넘으면 로그와 `telemetry_drop`에 유실 수를 남기고, 소스 sequence의 빈 번호를 유지한 채 후속 이벤트를 전송합니다. 네트워크 실패 시에는 대기 중인 batch를 보존해 재시도합니다.
+JSON 본문에는 값 하나만 있어야 합니다. 본문 한도 내의 후행 공백은 허용하며, 두 번째 JSON 값·유효하지 않은 후행 데이터·디코더 본문 한도 초과는 `400`을 반환합니다. Controller/Agent의 일반 JSON handler는 10 MiB, Peer `/publish`는 1 MiB, `/mesh-freeze`는 4 KiB 한도를 사용합니다. 시나리오 요청 envelope에는 위에서 설명한 별도 한도가 적용됩니다. Peer 내부에서 생성된 이벤트가 JSON으로 인코딩되지 않거나 단일 batch 한도를 넘으면 로그와 `telemetry_drop`에 유실 수를 남기고, 소스 sequence의 빈 번호를 유지한 채 후속 이벤트를 전송합니다. 네트워크 실패 시에는 대기 중인 batch를 보존해 재시도합니다.
 
 Peer `/publish`의 10초 발행 제한시간에는 다른 로컬 발행 뒤에서 기다리는 시간도 포함됩니다. 요청 취소나 제한시간 만료 시 현재 발행의 종료를 기다리지 않고 대기에서 빠져나오며, gate/readiness 대기 중에는 `504`를 반환합니다. 대기 중 취소된 요청은 발행하거나 성공 `publish` 이벤트를 남기지 않습니다. 발행 시각은 기존처럼 gate와 readiness 대기 이후에 기록합니다.
 

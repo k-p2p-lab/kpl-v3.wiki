@@ -8,7 +8,7 @@
 
 실행 가능한 배포 근거는 [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml), [`scripts/swarm.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm.sh), [`scripts/swarm-config.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm-config.sh)입니다. 실제 서비스·네트워크 대응은 [v3 아키텍처](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko)를, 개념 아키텍처는 [공통 개념](https://github.com/k-p2p-lab/kpl-v3/wiki/concepts_ko)를 참고하십시오.
 
-스택은 Linux 노드마다 global `resource-monitor` 서비스를 함께 배포합니다. Agent 활성화와 독립적으로 Controller·Prometheus·Grafana·수집기 컨테이너 자원을 수집합니다. 웹 Controller에는 Docker 소켓을 마운트하지 않으며 수집기가 로컬 소켓을 읽고 monitoring 네트워크로 보고합니다. 이미지와 스택을 **함께** 갱신해야 서비스 라벨과 새 Grafana 설정까지 적용됩니다. 수집기 로그는 `sh scripts/swarm.sh logs resource-monitor --tail 100`으로 확인합니다. [관리 서비스 자원 측정](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#controller-및-관리-서비스)을 참고하세요.
+스택은 Linux 노드마다 global `resource-monitor` 서비스를 함께 배포합니다. Agent 활성화와 독립적으로 Controller·Prometheus·Grafana·수집기 컨테이너 자원을 수집합니다. 웹 Controller에는 Docker 소켓을 마운트하지 않으며 수집기가 로컬 소켓을 읽고 monitoring 네트워크로 보고합니다. 이미지와 스택을 **함께** 갱신해야 서비스 라벨과 새 Grafana 설정까지 적용됩니다. 수집기 로그는 `sh scripts/swarm.sh logs resource-monitor --tail 100`으로 확인합니다. [관리 서비스 자원 측정](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#controller-및-관리-서비스)을 참고하십시오.
 
 ## 배포 전 준비
 

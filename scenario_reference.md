@@ -211,16 +211,16 @@ Timers end when their Peer stops, including cancellation and repeated-run cleanu
 
 ## Scenarios and jobs
 
-The recommended scenario format is version 3 YAML. It retains version 2's execution controls, job tracking, and readiness barriers, and adds mesh freezing, graph formation and runtime profile schedules. The old line-oriented `.kpl` DSL is not parsed directly; translate its commands into phases.
+The current YAML format retains version 2's execution controls, job tracking, and readiness barriers, as well as mesh freezing, graph formation and runtime profile schedules introduced in version 3. The old line-oriented `.kpl` DSL is not parsed directly; translate its commands into phases.
 
 | Action | Purpose |
 |---|---|
 | `join` | Creates nodes using available Agent capacity. |
 | `wait-ready` | Waits until a target percentage of a group/type is ready, optionally after named jobs or a `minCount` floor. |
 | `publish` | Selects ready nodes from a group to publish messages. `deliveryWindow` sets the per-message receipt deadline (default `10s`, positive, at most `1h`). |
-| `mesh-freeze` | Version 3 only. Freezes the GossipSub mesh on Peers selected by group, KPL node IDs, or libp2p Peer IDs, and waits for acknowledgments. |
-| `schedule` | Version 3 only. Changes selected existing and future Peers' runtime profile settings at scheduled times. |
-| `topology` | Version 3 only. Generates a graph over selected Peers, prepares its connections, then installs and freezes the specified topic mesh. |
+| `mesh-freeze` | Versions 3 and 4. Freezes the GossipSub mesh on Peers selected by group, KPL node IDs, or libp2p Peer IDs, and waits for acknowledgments. |
+| `schedule` | Versions 3 and 4. Changes selected existing and future Peers' runtime profile settings at scheduled times. |
+| `topology` | Versions 3 and 4. Generates a graph over selected Peers, prepares its connections, then installs and freezes the specified topic mesh. |
 | `leave` | Selects and stops nodes from a group. |
 | `wait` / `sleep` | Waits for a fixed duration. `sleep` is a v2-compatible alias. |
 | `wait-jobs` | Waits for selected background job IDs, or all jobs when `jobs` is empty. |

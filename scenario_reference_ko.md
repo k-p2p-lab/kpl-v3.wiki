@@ -146,7 +146,7 @@ node:
 | `tbf` | 양수 유한값인 `rateMbps`, `burstKbit`(kilobit)와 `1us`~`4294967295us`의 `latency`로 token bucket을 설정합니다. 양수 netem `rateMbps`와 배타적입니다. |
 | `schedule` | 시간 기준에 따른 누적 조건 변경입니다. [예약 네트워크 변경](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko#예약-네트워크-변경)을 참고하십시오. |
 
-v2 실험을 옮기실 때는 [재현 검토와 설정 대응표](https://github.com/k-p2p-lab/kpl-v3/wiki/v2_reproduction_ko), [churn 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/v2-churn.yaml)를 참고하십시오. 여기에는 배치(`balanced`, 노드별 `random`, batch별 `single-agent`, 명시적 `agentId`), churn을 위한 `onError: continue`, 정확한 PubSub 데이터 크기를 위한 `payloadEncoding: raw`, 전체 topic 발행을 위한 `topic: '*'`를 설명합니다. Network scope와 payload encoding은 기존 기본값을 유지합니다. Worker bootstrap은 seed 기반 첫 연결 성공 선택을 사용하며 transport stack은 TCP/Noise/Yamux로 명시합니다.
+v2 실험을 옮길 때는 [재현 검토와 설정 대응표](https://github.com/k-p2p-lab/kpl-v3/wiki/v2_reproduction_ko), [churn 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/v2-churn.yaml)를 참고하십시오. 여기에는 배치(`balanced`, 노드별 `random`, batch별 `single-agent`, 명시적 `agentId`), churn을 위한 `onError: continue`, 정확한 PubSub 데이터 크기를 위한 `payloadEncoding: raw`, 전체 topic 발행을 위한 `topic: '*'`를 설명합니다. Network scope와 payload encoding은 기존 기본값을 유지합니다. Worker bootstrap은 seed 기반 첫 연결 성공 선택을 사용하며 transport stack은 TCP/Noise/Yamux로 명시합니다.
 
 네트워크 조건을 적용하는 Peer에는 Linux `NET_ADMIN`과 호스트 커널의 `sch_netem` 지원이 필요합니다. Docker 런타임은 version 3 `schedule`로 네트워크 변경을 받을 join에도 첫 제한 적용 전부터 `NET_ADMIN`을 부여합니다. 커널 지원이 없거나 `tc` 명령이 실패하면 노드 시작도 명시적인 오류로 실패합니다.
 
@@ -163,7 +163,7 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 
 #### 예약 네트워크 변경
 
-version 2와 version 3 모두 profile과 inline `node` 설정에서 `network.schedule`을 사용할 수 있습니다. 기존 정적 설정은 초기 조건으로 유지합니다. 현재 실험이 시작된 지 10분 후 delay를 10 ms에서 100 ms로 바꾸고, 15분 후 복원하려면 다음과 같이 작성합니다.
+version 2와 version 3 모두 profile과 inline `node` 설정에서 `network.schedule`을 사용할 수 있습니다. 기존 정적 설정은 초기 조건으로 유지합니다. 현재 실험이 시작된 지 10분 후 delay를 10 ms에서 100 ms로 바꾸고, 15분 후 복원하려면 다음과 같이 작성하십시오.
 
 ```yaml
 network:
@@ -179,7 +179,7 @@ network:
           delay: 10ms
 ```
 
-각 Peer마다 별도의 시간을 적용하려면 `reference`를 `peer-join`으로 바꿉니다(생략 시 기본값). 다음 예제는 각 Peer가 초기화를 시작할 때 10 ms로 시작하고, 3분 후 100 ms로 변경합니다.
+각 Peer마다 별도의 시간을 적용하려면 `reference`를 `peer-join`으로 설정하십시오(생략 시 기본값). 다음 예제는 각 Peer가 초기화를 시작할 때 10 ms로 시작하고, 3분 후 100 ms로 변경합니다.
 
 ```yaml
 network:
@@ -201,7 +201,7 @@ network:
 
 `delay: 0s`, `lossPercent: 0`, `rateMbps: 0`처럼 명시적인 값으로 상속한 조건을 해제합니다. 기존 delay에 jitter나 재정렬이 있었다면 delay를 없애는 같은 단계에서 해당 종속 설정도 해제해야 합니다. 새 `delay`는 기존 `delayDistribution`을 대체하며 반대도 동일합니다. 분포는 Agent가 Peer별 seed로 확정합니다. 변경 단계에서 새로 명시한 분포만 한 번 추출하며, 이미 추출한 delay를 상속할 때는 다시 뽑지 않습니다.
 
-Profile을 덮어쓰면 `schedule` 전체를 교체하며 변경 목록을 이어 붙이지 않습니다. 초기 network 설정을 유지하면서 상속한 예약만 없애려면 `schedule: {changes: []}`를 지정합니다. 초기 조건을 모두 생략하여 제한 없이 시작하고 예약 시점부터 조건을 적용할 수도 있으며, 이 Peer에도 `NET_ADMIN`을 부여합니다.
+Profile을 덮어쓰면 `schedule` 전체를 교체하며 변경 목록을 이어 붙이지 않습니다. 초기 network 설정을 유지하면서 상속한 예약만 없애려면 `schedule: {changes: []}`를 지정하십시오. 초기 조건을 모두 생략하여 제한 없이 시작하고 예약 시점부터 조건을 적용할 수도 있으며, 이 Peer에도 `NET_ADMIN`을 부여합니다.
 
 실험 기준 예약은 초기 네트워크 조건을 적용하기 **전에** Controller와 시계를 동기화합니다. 시작 시각이 없거나 동기화에 실패하면 Peer 시작을 실패 처리합니다. 이후 각 Peer 내부에서 단조 시계 기준 타이머를 실행하므로 Controller polling이나 후속 시계 보정으로 카운트다운이 밀리지 않습니다. OS 스케줄링과 `tc` 실행에 따른 지연은 생길 수 있으며, 여러 시점을 지나서 타이머가 실행되면 현재 시점의 최신 누적 조건을 적용합니다. `scope: all`로 telemetry 전달이 지연돼도 이 로컬 타이머는 계속 동작합니다.
 
@@ -211,16 +211,16 @@ Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설�
 
 ## 시나리오와 잡
 
-권장 시나리오 형식은 version 3 YAML입니다. version 2의 실행 제어, job 추적과 readiness barrier를 유지하며 메시 동결·그래프 형성·런타임 profile schedule을 추가합니다. 기존 줄 단위 `.kpl` DSL 자체를 직접 읽지는 않으므로 해당 명령을 phase로 변환해야 합니다.
+현재 YAML 형식은 version 2의 실행 제어, job 추적과 readiness barrier뿐 아니라 version 3에서 도입한 메시 동결·그래프 형성·런타임 profile schedule도 유지합니다. 기존 줄 단위 `.kpl` DSL 자체를 직접 읽지는 않으므로 해당 명령을 phase로 변환해야 합니다.
 
 | Action | 역할 |
 |---|---|
 | `join` | Agent 용량을 고려하여 노드를 생성합니다. |
 | `wait-ready` | 필요하면 지정 job 완료 또는 `minCount` 하한을 먼저 확인한 뒤 그룹/type의 목표 준비율을 기다립니다. |
 | `publish` | 준비된 노드를 그룹에서 선택해 메시지를 발행합니다. `deliveryWindow`는 메시지별 수신 기한입니다(기본 `10s`, 양수, 최대 `1h`). |
-| `mesh-freeze` | Version 3 전용입니다. 그룹, KPL node ID 또는 libp2p Peer ID로 선택한 Peer의 GossipSub 메시를 동결하고 적용 응답을 기다립니다. |
-| `schedule` | Version 3 전용입니다. 지정한 시각에 선택한 기존·이후 입장 Peer의 런타임 profile 설정을 변경합니다. |
-| `topology` | Version 3 전용입니다. 선택한 Peer에 그래프를 생성하고 연결을 준비한 뒤 지정 토픽의 메시를 설치하고 동결합니다. |
+| `mesh-freeze` | Version 3과 4에서 지원합니다. 그룹, KPL node ID 또는 libp2p Peer ID로 선택한 Peer의 GossipSub 메시를 동결하고 적용 응답을 기다립니다. |
+| `schedule` | Version 3과 4에서 지원합니다. 지정한 시각에 선택한 기존·이후 입장 Peer의 런타임 profile 설정을 변경합니다. |
+| `topology` | Version 3과 4에서 지원합니다. 선택한 Peer에 그래프를 생성하고 연결을 준비한 뒤 지정 토픽의 메시를 설치하고 동결합니다. |
 | `leave` | 지정 그룹에서 노드를 선택해 종료합니다. |
 | `wait` / `sleep` | 지정 시간 동안 기다립니다. `sleep`은 v2 호환 alias입니다. |
 | `wait-jobs` | `jobs`에 지정한 background job을 기다리며, 목록이 비어 있으면 모든 job을 기다립니다. |
@@ -261,7 +261,7 @@ Version 3의 `schedule`은 선택한 Peer와 같은 Run 세대에서 이후 입�
 | `set.network` | Delay, jitter, loss, rate, scope, queue/TBF 등의 구체적 네트워크 조건입니다. 이 위치의 중첩 `schedule`·`delayDistribution`은 지원하지 않습니다. |
 | `set.sink`, `set.censorship`, `set.messageDelay`, `set.forwarding` | v4의 `enabled`·`probability`. 활성화·상속·관측 계약은 [워커 공격](https://github.com/k-p2p-lab/kpl-v3/wiki/worker_attacks_ko#runtime-변경)을 따릅니다. |
 | Phase `timeout` | 각 변경 시점부터 기본 `2m`이며 입장 조정·ready 대기·준비·적용을 포함합니다. `after`까지 기다리는 시간은 제외합니다. |
-| Phase `await`, `job` | 기존 추적 잡과 같습니다. 기본 `await: true`는 전체 변경 완료를 기다립니다. 발행·churn과 병행하려면 `await: false`와 `wait-jobs` 또는 `onExit: drain`을 사용합니다. |
+| Phase `await`, `job` | 기존 추적 잡과 같습니다. 기본 `await: true`는 전체 변경 완료를 기다립니다. 발행·churn과 병행하려면 `await: false`와 `wait-jobs` 또는 `onExit: drain`을 사용하십시오. |
 
 나열한 런타임 설정을 지원하며 router·topics·heartbeat timer·queue 크기·scoring 등의 생성 설정은 이 액션으로 바꿀 수 없습니다. GossipSub 변경에는 활성 GossipSub가 필요합니다. Degree 조정은 일반 heartbeat를 따르며 이미 동결된 메시 멤버십은 유지합니다. 설정 변경이 즉시 목표 degree 달성을 보장하지는 않습니다. HopWave factor/interval 변경은 기존 활성화 상태를 유지합니다.
 
@@ -269,7 +269,7 @@ Group/profile 선택은 validation에서 현재 세대의 이후 join을 포함�
 
 Controller는 기존 대상 전체를 검사하고 모든 prepare 응답을 받은 다음 같은 준비 값을 적용합니다. 동시 요청은 최대 16개입니다. 이 작업과 신규 입장을 조정하여 이미 접수한 Peer는 대상에 포함하고 이후 입장 Peer에는 성공한 패치를 적용합니다. 개별 요청 한도는 Peer 8초·Agent 10초·Controller 12초입니다. HTTP·OS 스케줄링과 네트워크 조건으로 적용이 늦어질 수 있으며 클러스터 전체의 동시 적용을 보장하지 않습니다. Apply가 시작된 후 실패하거나 응답이 누락되면 일부만 적용됐을 수 있습니다. 액션과 Run은 실패하며 자동 apply 재시도나 분산 롤백은 수행하지 않습니다. 적용 실패 Peer는 후속 profile 변경을 거부합니다. Agent가 네트워크 적용을 확인하지 못하면 다시 관측될 때까지 현재 조건을 pending으로 표시합니다.
 
-`stop-all`/`reset`은 schedule 잡을 취소하고 종료를 기다린 뒤 다음 세대의 상속 패치를 비웁니다. 중지·실패·자연 종료의 `onExit: cancel`은 남은 타이머를 취소합니다. 자연 완료 후 유지되는 Peer는 마지막 적용 설정을 유지하고 Controller 예약 잡은 남지 않습니다. 재시도·이어하기·반복 Run은 원래 profile과 새 예약 상태로 시작합니다. 여러 schedule은 적용 시 직렬화하며 같은 기한에 겹치는 선택자의 순서를 seed로 고정하지 않습니다. 순서가 중요하면 하나의 변경 목록이나 명시적 잡 장벽을 사용합니다.
+`stop-all`/`reset`은 schedule 잡을 취소하고 종료를 기다린 뒤 다음 세대의 상속 패치를 비웁니다. 중지·실패·자연 종료의 `onExit: cancel`은 남은 타이머를 취소합니다. 자연 완료 후 유지되는 Peer는 마지막 적용 설정을 유지하고 Controller 예약 잡은 남지 않습니다. 재시도·이어하기·반복 Run은 원래 profile과 새 예약 상태로 시작합니다. 여러 schedule은 적용 시 직렬화하며 같은 기한에 겹치는 선택자의 순서를 seed로 고정하지 않습니다. 순서가 중요하면 하나의 변경 목록이나 명시적 잡 장벽을 사용하십시오.
 
 Controller `schedule_change`는 요청 패치·revision·단계·응답 수·지연을 보존합니다. Peer `profile_config_applied`는 확인한 유효 설정을, `profile_config_failed`는 불완전 적용을 기록합니다. 이는 설정 관측이며 측정 지연이나 메시 수렴을 의미하지 않습니다. [내부 명령 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#profile-update-command)와 [전체 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-schedule.yaml)를 참고하십시오. Controller·Agent·Peer 이미지를 함께 재빌드·배포해야 합니다.
 
@@ -336,7 +336,7 @@ Phase는 선택한 모든 Peer의 적용 응답을 기다립니다. `timeout`은
     seed: 1001
 ```
 
-전체 [500-Peer 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-topology.yaml)는 생성·준비·발행·정리를 포함합니다. Worker와 bootstrap Peer를 수용할 Swarm 용량이 필요합니다. `topology`가 그래프 설치와 동결을 함께 수행하므로 별도 `mesh-freeze` phase는 필요하지 않습니다. 이미 동결한 다른 메시는 교체할 수 없으며, 다른 그래프에는 새 Peer 프로세스를 사용합니다.
+전체 [500-Peer 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-topology.yaml)는 생성·준비·발행·정리를 포함합니다. Worker와 bootstrap Peer를 수용할 Swarm 용량이 필요합니다. `topology`가 그래프 설치와 동결을 함께 수행하므로 별도 `mesh-freeze` phase는 필요하지 않습니다. 이미 동결한 다른 메시는 교체할 수 없으며, 다른 그래프에는 새 Peer 프로세스를 사용하십시오.
 
 `topology` 블록의 모델 키는 아래 소문자이며 표시된 파라미터를 모두 지정해야 합니다. 다른 모델의 파라미터는 거부합니다.
 
