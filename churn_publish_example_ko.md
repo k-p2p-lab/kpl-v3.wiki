@@ -13,10 +13,10 @@
 배포할 때와 같은 사용자·Docker context를 사용합니다. 아래 명령은 sudo를 사용하며, 배포 계정에 이미 Docker 권한이 있다면 일관되게 생략합니다.
 
 ```sh
-sudo sh scripts/swarm.sh status
-sudo sh scripts/swarm.sh access
-sudo sh scripts/swarm.sh credentials
-sudo sh scripts/swarm.sh scenario examples/swarm-churn-publish.yaml
+sudo bin/kpl swarm status
+sudo bin/kpl swarm access
+sudo bin/kpl swarm credentials
+sudo bin/kpl swarm scenario examples/swarm-churn-publish.yaml
 ```
 
 `access`의 Controller URL을 여십시오. **Run experiment**에서 **YAML scenario** 전체를 출력된 내용으로 교체하고, 대시보드에 로그인한 상태에서 **Run**을 누릅니다. `scenario`는 YAML만 출력하며 웹 동작이 실험을 시작합니다. 웹 폼의 기본값과 helper의 기본 `scenario` 출력은 다른 예제입니다.
@@ -82,7 +82,7 @@ PubSub `join`/`leave`는 **Peer 생성·종료 기록이 아닙니다**. 측정 
 
 실험 항목 또는 **Saved results**의 **Download results**를 사용하십시오. ZIP에는 최근 300개 버퍼와 별개로 제출한 시나리오·실험 메타데이터·내보내기 경계까지 저장된 전체 이벤트 로그가 들어갑니다. `metrics.json`과 수집된 구독 세션 이벤트도 포함하지만 별도의 완전한 Docker lifecycle snapshot, 메시지 payload dump, PCAP, Prometheus/Grafana 데이터베이스는 포함하지 않습니다. 실행 중 다운로드는 snapshot이며 다운로드로 누락된 telemetry를 복구할 수는 없습니다. [파일 구성과 보존 정책](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#실험-결과-다운로드)
 
-`sudo sh scripts/swarm.sh remove`로 웹 서비스를 내리기 전에 다운로드하십시오. 데이터 volume과 외부 Peer network는 남습니다. 재시작 후 보이는 `interrupted` 결과는 자동 재개하지 않으며 Peer 정리 완료를 증명하지 않습니다.
+`sudo bin/kpl swarm remove`로 웹 서비스를 내리기 전에 다운로드하십시오. 데이터 volume과 외부 Peer network는 남습니다. 재시작 후 보이는 `interrupted` 결과는 자동 재개하지 않으며 Peer 정리 완료를 증명하지 않습니다.
 
 ## 조정할 값
 

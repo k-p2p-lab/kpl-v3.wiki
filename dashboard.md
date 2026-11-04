@@ -4,7 +4,7 @@
 
 [Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-Open the Controller address from `sh scripts/swarm.sh access` and log in with the configured account. This guide covers live panels and controls. Use [experiment execution and recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments) to run work, [saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/results) to preserve it, and [topology](https://github.com/k-p2p-lab/kpl-v3/wiki/topology) to interpret nodes and edges.
+Open the Controller address from `bin/kpl swarm access` and log in with the configured account. This guide covers live panels and controls. Use [experiment execution and recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments) to run work, [saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/results) to preserve it, and [topology](https://github.com/k-p2p-lab/kpl-v3/wiki/topology) to interpret nodes and edges.
 
 ## Built-in Dashboard visualization
 

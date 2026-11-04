@@ -48,7 +48,7 @@ kpl swarm restart --platforms linux/amd64,linux/arm64 --workers
 
 The Go CLI performs configuration parsing, image publishing, deployment checks and service lifecycle operations without invoking Make or the legacy manager scripts. Removing those old entrypoints does not remove the new command's implementation. The runtime Dockerfile, stack/monitoring assets and Agent container bootstrap remain necessary application inputs.
 
-Existing Make targets and the Bash `swarm` shortcut retain their original shell implementation for compatibility. For example, `make swarm ARGS='status'`, `make swarm-status`, and `sh scripts/swarm.sh status` remain supported. `kpl test compat` explicitly checks these retained entrypoints when they are present. They are not required by normal `kpl` operations.
+`make` and `make build` only bootstrap `bin/kpl`. Run every development and operational command through `kpl`; the former management shell entrypoints have been removed.
 
 | Legacy Make input | Native CLI form |
 | --- | --- |
@@ -83,7 +83,7 @@ kpl --env-file .env.<Tab>
 
 To load completion in later terminals, add the same command to `~/.bashrc` after making the operator binary available on `PATH`. Remove it from the current shell with `complete -r kpl`. No `bash-completion` package or automatic privilege elevation is required.
 
-The old `source scripts/activate-swarm.sh` shortcut remains available for compatibility. It defines `swarm` for that checkout's legacy script and is independent of `kpl` completion. Remove it with `complete -r swarm` and `unset -f swarm`.
+Remove a previously loaded shortcut with `complete -r swarm` and `unset -f swarm`; use `kpl` completion for new sessions.
 
 ## First Deployment, Experiment, and Download
 
@@ -252,7 +252,7 @@ kpl swarm add-node --workers
 kpl swarm remove-node --all-excluding-self
 ```
 
-The [common command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) preserve this selection behavior, including `make swarm-add-node NODES='--workers'`.
+The [common command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) preserve this selection behavior, including `kpl swarm add-node --workers`.
 
 | Command | Behavior |
 |---|---|
@@ -383,15 +383,15 @@ The Controller keeps Agent event ingestion available after canceling runs, then 
 
 ### Rebuild and restart
 
-Use `make swarm-restart` for a planned rebuild and restart of an existing stack. It requires an existing Controller and Agent service and a mutable `KPL_IMAGE` tag. The command validates deployment settings, effective Agent placement and retained task history, builds and pushes the image, and resolves the registry digest before stopping services. Build, push or pull failure leaves the services running. Placement and task history are checked again after the build. Unavailable task owners, missing history and retained failed or unclean tasks block restart.
+Use `kpl swarm restart` for a planned rebuild and restart of an existing stack. It requires an existing Controller and Agent service and a mutable `KPL_IMAGE` tag. The command validates deployment settings, effective Agent placement and retained task history, builds and pushes the image, and resolves the registry digest before stopping services. Build, push or pull failure leaves the services running. Placement and task history are checked again after the build. Unavailable task owners, missing history and retained failed or unclean tasks block restart.
 
 ```sh
 # Rebuild and restart with the current Agent selection.
-make swarm-restart
+kpl swarm restart
 # Also select currently eligible worker nodes; retain existing Agent labels.
-make swarm-restart NODES='--workers'
+kpl swarm restart --workers
 # Publish multiple platforms with the configured Buildx builder.
-make swarm-restart PLATFORMS='linux/amd64,linux/arm64'
+kpl swarm restart --platforms linux/amd64,linux/arm64
 # Use a different configuration file and explicitly add an Agent node.
 kpl swarm --env-file /path/to/lab.env restart --platforms linux/amd64 worker-c
 ```
@@ -402,7 +402,7 @@ If shutdown verification fails, no deployment is submitted; services already pau
 
 ### Data storage and restart
 
-Controller records, network-manager recovery state, Prometheus time series, and Grafana data live in separate named volumes on `KPL_CONTROL_NODE_ID`. Ordinary service recreation and `swarm.sh remove` retain these volumes. Preserve the entire Controller data directory to retain scenarios, run records, and deletion markers; back up Prometheus and Grafana separately if their history or settings are needed. Volume deletion is not part of routine shutdown. If using custom storage or bind mounts, verify write access for the container UID/GID and remember that paths are resolved on the Docker daemon's host.
+Controller records, network-manager recovery state, Prometheus time series, and Grafana data live in separate named volumes on `KPL_CONTROL_NODE_ID`. Ordinary service recreation and `kpl swarm remove` retain these volumes. Preserve the entire Controller data directory to retain scenarios, run records, and deletion markers; back up Prometheus and Grafana separately if their history or settings are needed. Volume deletion is not part of routine shutdown. If using custom storage or bind mounts, verify write access for the container UID/GID and remember that paths are resolved on the Docker daemon's host.
 
 Keep the Controller data volume local, with only its `/var/lib/kpl/data/runs` subdirectory mounted on the NAS when desired. Active recording and a small archive metadata index use `/var/lib/kpl/data/current-run`. NAS copies, verification, and deletion run independently of experiment persistence; pending files survive service recreation. Preserve both directories and hidden storage/deletion manifests when backing up. Existing NAS results are indexed asynchronously after restart. See [result storage](https://github.com/k-p2p-lab/kpl-v3/wiki/results#local-recording-and-archive-storage).
 
@@ -418,7 +418,7 @@ Background job state, completed analysis JSON and compact summaries also live in
 
 ## Validation Scope
 
-Use `kpl test swarm` for native Go operator regressions. `kpl test compat` optionally audits retained shell, Bash-completion and Make entrypoints. `kpl test linux` runs the module Go and patched PubSub tests in the Docker test stage without those legacy entrypoints. The native operator and compatibility tests simulate Docker responses to verify direct removal despite unhealthy tasks/offline nodes/missing history, isolation from other stacks, removal/query errors, partial-cleanup retries, clean shutdown verification for `remove-node` and `restart`, configuration-file handling, and command argument forwarding. They do not deploy a real cluster. See [development checks](https://github.com/k-p2p-lab/kpl-v3/wiki/development#container-and-browser-regression-checks) for the direct Docker build command and the separate browser and opt-in kernel tests.
+Use `kpl test swarm` for native Go command, generated Bash completion, Agent container bootstrap and optional Make bootstrap regressions. These checks simulate Docker responses, including unhealthy tasks, missing history, ownership conflicts, cleanup retries and restart ordering. `kpl test linux` runs all Go and patched PubSub tests in the Docker test stage. These tests do not deploy a real cluster. See [development checks](https://github.com/k-p2p-lab/kpl-v3/wiki/development#container-and-browser-regression-checks) for scope and dependencies.
 
 An earlier validation record reports `remove-node`, `add-node`, and full `remove` with Controller and Agent test services that exit on SIGTERM in a separate Docker 29.7.2 daemon. It reports clean exits recorded as `shutdown / PID 0 / exit 0`, a new task after placement was restored, zero stack services after final removal, and preservation of an unaffected running task ID when another node was excluded. The original execution artifacts are not included in the `kpl-v3` source repository, so this is a historical report, not verification of the current checkout or a full registry/Peer experiment. That report predates the current direct-service-removal behavior of `remove`; use the native operator tests described above when assessing the current implementation.
 

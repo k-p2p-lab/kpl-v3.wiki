@@ -46,9 +46,9 @@ kpl swarm restart --platforms linux/amd64,linux/arm64 --workers
 
 `--repo`는 런타임 소스 checkout과 배포 자산을 선택합니다. 기본 설정 파일은 해당 checkout의 `.env.swarm`입니다. 명시한 `--env-file`과 시나리오 경로는 `--repo`가 다른 곳을 가리켜도 호출 당시 작업 디렉터리를 기준으로 해석합니다. 전역 옵션은 `--` 구분자 앞에서 명령 전후에 지정할 수 있습니다. `logs --context`는 Controller access/auth 파일을 읽을 Docker daemon만 선택하며 서비스 탐색은 호출자의 manager context에서 수행합니다.
 
-Go CLI는 Make나 기존 manager 스크립트를 실행하지 않고 설정 파싱, 이미지 게시, 배포 검사와 서비스 수명 관리를 수행합니다. 이전 진입점을 제거해도 새 명령의 구현은 유지됩니다. 런타임 Dockerfile, stack·모니터링 자산과 Agent 컨테이너 부트스트랩은 계속 필요한 애플리케이션 입력입니다.
+Go CLI가 설정 파싱·이미지 게시·배포 검사·서비스 수명 관리를 처리합니다. Dockerfile, stack YAML과 monitoring 파일은 배포 자산입니다. 이미지의 모든 KPL 역할은 같은 실행 파일을 사용하며 `kpl swarm-agent`가 task 주소와 고정 이미지 ID를 확인한 뒤 같은 프로세스에서 Agent를 시작합니다.
 
-기존 Make target과 Bash `swarm` 단축 명령은 호환성을 위해 원래 셸 구현을 유지합니다. 예를 들어 `make swarm ARGS='status'`, `make swarm-status`, `sh scripts/swarm.sh status`를 계속 사용할 수 있습니다. 파일이 남아 있을 때 `kpl test compat`로 이 진입점들을 명시적으로 검사합니다. 일반 `kpl` 운영에는 필요하지 않습니다.
+`make`와 `make build`는 `bin/kpl`을 준비하는 역할만 합니다. 모든 개발·운영 명령은 `kpl`로 실행하며 이전 관리 셸 진입점은 제거했습니다.
 
 | 기존 Make 입력 | 네이티브 CLI 형식 |
 | --- | --- |
@@ -83,7 +83,7 @@ kpl --env-file .env.<Tab>
 
 새 터미널에도 적용하려면 운영 바이너리가 `PATH`에서 보이도록 한 뒤 같은 명령을 `~/.bashrc`에 추가하십시오. 현재 셸에서는 `complete -r kpl`로 해제합니다. 별도의 `bash-completion` 패키지나 자동 권한 상승은 필요하지 않습니다.
 
-이전 `source scripts/activate-swarm.sh` 단축 명령도 호환용으로 유지합니다. 해당 checkout의 기존 스크립트를 실행하는 `swarm` 함수를 정의하며 `kpl` 자동완성과는 독립적입니다. `complete -r swarm`, `unset -f swarm`으로 해제합니다.
+이전에 로드한 단축 명령은 `complete -r swarm`, `unset -f swarm`으로 해제하고 새 세션에서는 `kpl` 자동완성을 사용하십시오.
 
 ## 첫 배포부터 실험과 다운로드까지
 
@@ -254,7 +254,7 @@ kpl swarm add-node --workers
 kpl swarm remove-node --all-excluding-self
 ```
 
-[공통 명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)에서도 같은 선택 방식을 유지하므로 `make swarm-add-node NODES='--workers'`도 같은 대상을 선택합니다.
+[공통 명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)에서도 같은 선택 방식을 유지하므로 `kpl swarm add-node --workers`도 같은 대상을 선택합니다.
 
 | 명령 | 동작 |
 |---|---|
@@ -385,15 +385,15 @@ Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, �
 
 ### 재빌드와 재시작
 
-기존 stack을 계획적으로 재빌드·재시작하려면 `make swarm-restart`를 사용하십시오. 기존 Controller·Agent 서비스와 변경 가능한 `KPL_IMAGE` 태그가 필요합니다. 배포 설정, 실제 Agent 배치와 보존된 task 이력을 검증한 후 이미지를 빌드·push하고 registry digest를 확정한 다음 서비스를 중지합니다. 빌드·push·pull에 실패하면 서비스는 계속 실행됩니다. 빌드 후에는 배치와 task 이력을 다시 확인합니다. task 소유 노드가 접근 불가능하거나 이력이 없거나 실패·비정상 종료 이력이 남아 있으면 재시작을 차단합니다.
+기존 stack을 계획적으로 재빌드·재시작하려면 `kpl swarm restart`를 사용하십시오. 기존 Controller·Agent 서비스와 변경 가능한 `KPL_IMAGE` 태그가 필요합니다. 배포 설정, 실제 Agent 배치와 보존된 task 이력을 검증한 후 이미지를 빌드·push하고 registry digest를 확정한 다음 서비스를 중지합니다. 빌드·push·pull에 실패하면 서비스는 계속 실행됩니다. 빌드 후에는 배치와 task 이력을 다시 확인합니다. task 소유 노드가 접근 불가능하거나 이력이 없거나 실패·비정상 종료 이력이 남아 있으면 재시작을 차단합니다.
 
 ```sh
 # 현재 Agent 선택을 유지하며 재빌드·재시작합니다.
-make swarm-restart
+kpl swarm restart
 # 기존 Agent label을 유지하며 현재 배치 가능한 worker 노드도 선택합니다.
-make swarm-restart NODES='--workers'
+kpl swarm restart --workers
 # 설정된 Buildx builder로 여러 플랫폼의 이미지를 게시합니다.
-make swarm-restart PLATFORMS='linux/amd64,linux/arm64'
+kpl swarm restart --platforms linux/amd64,linux/arm64
 # 다른 설정 파일을 사용하며 Agent 노드를 명시적으로 추가합니다.
 kpl swarm --env-file /path/to/lab.env restart --platforms linux/amd64 worker-c
 ```
@@ -404,7 +404,7 @@ kpl swarm --env-file /path/to/lab.env restart --platforms linux/amd64 worker-c
 
 ### 데이터 저장소와 재시작
 
-Controller 기록, Prometheus 시계열과 Grafana 데이터는 `KPL_CONTROL_NODE_ID`의 별도 named volume에 저장됩니다. 일반 서비스 재생성과 `swarm.sh remove`는 이 volume을 보존합니다. 시나리오, 실행 기록과 삭제 표식을 유지하려면 Controller 데이터 디렉터리 전체를 보존하고 Prometheus 이력과 Grafana 설정이 필요하면 별도로 백업하십시오. Volume 삭제는 일반 종료 절차에 포함되지 않습니다. 사용자 지정 저장소나 bind mount를 사용하면 컨테이너 UID/GID의 쓰기 권한을 확인하고 경로가 Docker daemon 호스트에서 해석됨을 고려하십시오.
+Controller 기록, Prometheus 시계열과 Grafana 데이터는 `KPL_CONTROL_NODE_ID`의 별도 named volume에 저장됩니다. 일반 서비스 재생성과 `kpl swarm remove`는 이 volume을 보존합니다. 시나리오, 실행 기록과 삭제 표식을 유지하려면 Controller 데이터 디렉터리 전체를 보존하고 Prometheus 이력과 Grafana 설정이 필요하면 별도로 백업하십시오. Volume 삭제는 일반 종료 절차에 포함되지 않습니다. 사용자 지정 저장소나 bind mount를 사용하면 컨테이너 UID/GID의 쓰기 권한을 확인하고 경로가 Docker daemon 호스트에서 해석됨을 고려하십시오.
 
 Controller 데이터 volume은 로컬에 유지하고 필요하면 `/var/lib/kpl/data/runs` 하위 디렉터리만 NAS에 마운트하십시오. 실행 중 기록과 작은 보관 인덱스는 `/var/lib/kpl/data/current-run`을 사용합니다. NAS 복사·검증·삭제는 실험 저장과 독립적으로 처리하며 미보관 파일은 서비스 재생성 후에도 유지합니다. 두 디렉터리와 숨김 저장·삭제 manifest를 함께 백업해야 합니다. 기존 NAS 결과는 재시작 후 비동기 인덱스로 발견합니다. [결과 저장소](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관)를 참고하십시오.
 
@@ -420,7 +420,7 @@ Controller 데이터 디렉터리에 쓸 수 없으면 시작이 실패합니다
 
 ## 검증 범위
 
-네이티브 Go 운영 프로그램 회귀 검사는 `kpl test swarm`으로 실행합니다. `kpl test compat`는 보존한 셸·Bash 자동완성·Make 진입점을 선택적으로 검사합니다. `kpl test linux`는 이전 진입점 없이 Docker test stage에서 모듈 Go·패치된 PubSub 테스트를 실행합니다. 네이티브 운영 프로그램과 호환 검사는 Docker 응답을 모사하여 비정상 task·offline 노드·이력 부재에도 직접 철거, 다른 stack 변경 방지, 삭제·조회 오류, 부분 정리 후 재시도, `remove-node`·`restart` 정상 종료 확인, 설정 파일 처리와 명령 인자 전달을 검증합니다. 실제 클러스터를 배포하지 않습니다. Docker build 직접 호출과 별도 브라우저 테스트·명시적으로 활성화하는 커널 테스트는 [개발 검사](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#컨테이너와-브라우저-회귀-검사)를 참고하십시오.
+`kpl test swarm`은 네이티브 Go 명령·생성한 Bash 자동완성·Agent 컨테이너 부트스트랩과 선택적 Make 부트스트랩 회귀를 검사합니다. Docker 응답을 모의하여 비정상 task·이력 부재·소유권 충돌·정리 재시도·재시작 순서를 확인합니다. `kpl test linux`는 Docker test stage에서 전체 Go·패치된 PubSub 검사를 실행합니다. 실제 클러스터를 배포하는 검사는 아닙니다. 범위와 의존성은 [개발 검사](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#컨테이너와-브라우저-회귀-검사)를 참고하십시오.
 
 이전 검증 기록은 별도 Docker 29.7.2 daemon에서 SIGTERM 종료용 Controller·Agent 테스트 서비스로 `remove-node`, `add-node`, 전체 `remove`를 실행했다고 보고합니다. 정상 종료의 `shutdown / PID 0 / exit 0`, 재배치 후 새 task, 최종 stack 서비스 0개, 다른 노드를 제외할 때 영향 없는 실행 중 task ID 유지가 기록되어 있습니다. 원본 실행 산출물은 `kpl-v3` 소스 저장소에 포함되어 있지 않으므로 현재 checkout이나 전체 registry·Peer 실험의 검증 결과가 아닌 과거 보고입니다. 이 기록은 현재 `remove`의 서비스 직접 삭제 방식으로 변경하기 전 보고입니다. 현재 구현을 평가할 때는 위에서 설명한 네이티브 운영 프로그램 테스트를 사용하십시오.
 

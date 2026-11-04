@@ -4,7 +4,7 @@
 
 [문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index_ko) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-`sh scripts/swarm.sh access`의 Controller 주소를 열고 설정한 계정으로 로그인합니다. 이 문서는 실시간 패널과 조작을 설명합니다. 실행 절차는 [실험 실행·복구](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko), 기록 보존은 [저장 결과](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko), 노드·간선의 의미는 [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko)를 참고하십시오.
+`bin/kpl swarm access`의 Controller 주소를 열고 설정한 계정으로 로그인합니다. 이 문서는 실시간 패널과 조작을 설명합니다. 실행 절차는 [실험 실행·복구](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko), 기록 보존은 [저장 결과](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko), 노드·간선의 의미는 [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko)를 참고하십시오.
 
 ## Dashboard 내장 시각화
 

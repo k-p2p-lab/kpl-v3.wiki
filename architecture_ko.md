@@ -109,7 +109,7 @@ Peer는 P2P 연결을 열기 전에 자기 namespace 안에서 `tc` 규칙을 �
 
 단일 노드 Swarm도 다중 호스트 배포와 같은 stack과 overlay를 사용합니다. 이 구성에서는 `deploy --all`로 manager를 Agent 노드로 선택하고 `KPL_MIN_AGENTS=1`을 설정합니다.
 
-`stack.swarm.yaml`은 Controller, network-manager, Prometheus와 Grafana replica를 각각 하나씩 `KPL_CONTROL_NODE_ID`가 가리키는 control manager에 배치합니다. Agent는 `scripts/swarm.sh`에서 선택한 노드로 제한한 global service입니다. 각 Agent는 자기 노드의 Docker daemon만 제어하고, Controller는 등록된 Agent의 가용 수용 용량에 따라 새 Peer를 분산합니다. Agent를 추가해도 기존 Peer를 재배치하지 않습니다. Agent 노드를 제거하면 그 Agent의 Peer도 중지되므로 [Swarm 배포 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)의 cleanup 절차를 따라야 합니다.
+`stack.swarm.yaml`은 Controller, network-manager, Prometheus와 Grafana replica를 각각 하나씩 `KPL_CONTROL_NODE_ID`가 가리키는 control manager에 배치합니다. Agent는 `kpl swarm`에서 선택한 노드로 제한한 global service입니다. 각 Agent는 자기 노드의 Docker daemon만 제어하고, Controller는 등록된 Agent의 가용 수용 용량에 따라 새 Peer를 분산합니다. Agent를 추가해도 기존 Peer를 재배치하지 않습니다. Agent 노드를 제거하면 그 Agent의 Peer도 중지되므로 [Swarm 배포 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)의 cleanup 절차를 따라야 합니다.
 
 실험 overlay는 호스트 사이의 Peer 주소 연결성을 제공하지만 실제 지연과 손실에는 서버의 물리 네트워크와 Swarm VXLAN 경로도 포함됩니다. 호스트 시각 동기화와 underlay 용량은 별도의 배포 책임입니다.
 
@@ -131,7 +131,7 @@ Controller의 백그라운드 분석은 저장한 이벤트·관측 파일의 �
 
 | 동작 | 구현 근거 |
 |---|---|
-| 컴포넌트 진입점과 Swarm 배치 | [`cmd/kpl/main.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/cmd/kpl/main.go), [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml) |
+| 컴포넌트 진입점과 Swarm 배치 | [`cmd/kpl-master/main.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/cmd/kpl-master/main.go), [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml) |
 | API, scenario scheduling, admission, run cleanup | [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go), [`internal/controller/runner.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/runner.go), [`internal/controller/repeat.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/repeat.go) |
 | Agent lifecycle과 Docker 격리 | [`internal/agent/agent.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/agent.go), [`internal/agent/docker.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/docker.go) |
 | Peer 프로토콜, transport discovery, traffic control | [`internal/peer/peer.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/peer.go), [`internal/peer/discovery.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/discovery.go), [`internal/netem/netem.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/netem/netem.go) |

@@ -109,7 +109,7 @@ This boundary prevents one Peer's traffic-control rules from changing another Pe
 
 A single-node Swarm uses the same stack and overlay as a deployment across multiple hosts. Select the manager as an Agent node with `deploy --all` and set `KPL_MIN_AGENTS=1` for that setup.
 
-`stack.swarm.yaml` places one Controller, network-manager, Prometheus, and Grafana replica on the control manager identified by `KPL_CONTROL_NODE_ID`. The Agent is a global service constrained to the nodes selected by `scripts/swarm.sh`. Each Agent controls only its node-local Docker daemon, and the Controller distributes new Peers across registered Agents according to available admission capacity. Existing Peers are not rebalanced when an Agent is added. Removing an Agent node stops that Agent's Peers, so node removal must follow the cleanup procedure in the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment).
+`stack.swarm.yaml` places one Controller, network-manager, Prometheus, and Grafana replica on the control manager identified by `KPL_CONTROL_NODE_ID`. The Agent is a global service constrained to the nodes selected by `kpl swarm`. Each Agent controls only its node-local Docker daemon, and the Controller distributes new Peers across registered Agents according to available admission capacity. Existing Peers are not rebalanced when an Agent is added. Removing an Agent node stops that Agent's Peers, so node removal must follow the cleanup procedure in the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment).
 
 The experimental overlay provides cross-host Peer addressing, while actual delay and loss also include the servers' physical network and the Swarm VXLAN path. Host clock synchronization and underlay capacity remain deployment responsibilities.
 
@@ -131,7 +131,7 @@ The production target is rootful Docker Engine on Linux. Per-Peer network condit
 
 | Behavior | Source of truth |
 |---|---|
-| Component entry points and Swarm placement | [`cmd/kpl/main.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/cmd/kpl/main.go), [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml) |
+| Component entry points and Swarm placement | [`cmd/kpl-master/main.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/cmd/kpl-master/main.go), [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml) |
 | API, scenario scheduling, admission, run cleanup | [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go), [`internal/controller/runner.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/runner.go), [`internal/controller/repeat.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/repeat.go) |
 | Agent lifecycle and Docker isolation | [`internal/agent/agent.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/agent.go), [`internal/agent/docker.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/docker.go) |
 | Peer protocols, transport discovery, traffic control | [`internal/peer/peer.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/peer.go), [`internal/peer/discovery.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/discovery.go), [`internal/netem/netem.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/netem/netem.go) |

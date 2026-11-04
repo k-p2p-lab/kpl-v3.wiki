@@ -57,8 +57,8 @@ Lower delay may improve P2 first-delivery rewards; P1 also depends on mesh age. 
 Complete [Swarm deployment](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment), validate, then paste the printed YAML into the Dashboard and log in with the configured dashboard account and start the run:
 
 ```sh
-go run ./cmd/kpl validate --scenario examples/swarm-churn-prysm-block.yaml
-sh scripts/swarm.sh scenario examples/swarm-churn-prysm-block.yaml
+bin/kpl validate --scenario examples/swarm-churn-prysm-block.yaml
+bin/kpl swarm scenario examples/swarm-churn-prysm-block.yaml
 ```
 
 A topology node's score count/mean describes its observations: `peerScores[remotePeerId]` is **the score assigned by the observer to the remote peer**, not the observer's own reputation. Compare observer-group × evaluated-group scores, mesh membership, age, and ready populations.

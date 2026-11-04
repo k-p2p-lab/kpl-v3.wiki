@@ -13,10 +13,10 @@ First complete the [Swarm deployment workflow](https://github.com/k-p2p-lab/kpl-
 Use the same account and Docker context as deployment. The commands below use sudo; omit it consistently if your deployment account already has Docker access.
 
 ```sh
-sudo sh scripts/swarm.sh status
-sudo sh scripts/swarm.sh access
-sudo sh scripts/swarm.sh credentials
-sudo sh scripts/swarm.sh scenario examples/swarm-churn-publish.yaml
+sudo bin/kpl swarm status
+sudo bin/kpl swarm access
+sudo bin/kpl swarm credentials
+sudo bin/kpl swarm scenario examples/swarm-churn-publish.yaml
 ```
 
 Open the Controller URL from `access`. Choose **Run experiment**, replace the entire **YAML scenario** field with the scenario output, log in with the account from `credentials` if needed, and click **Run**. `scenario` only prints YAML; the web action starts the experiment. The default web form and the helper's default `scenario` output are different examples.
@@ -82,7 +82,7 @@ After the run ends, confirm Peer cleanup and, when no other runs are active, zer
 
 Use **Download results** on the run or in **Saved results**. The ZIP includes the submitted scenario, run metadata, and full saved event log at the export boundary, independently of the 300-event recent buffer. It includes `metrics.json` and collected subscription-session events, but no separate complete Docker lifecycle snapshot, message payload dump, PCAP, or Prometheus/Grafana database. Running downloads are snapshots, and missing telemetry cannot be recovered by downloading. [Archive contents and retention](https://github.com/k-p2p-lab/kpl-v3/wiki/results#download-experiment-results)
 
-Download before `sudo sh scripts/swarm.sh remove` takes the web services offline. The data volumes and external Peer network remain. A retained `interrupted` result after restart is not resumed and does not prove Peer cleanup.
+Download before `sudo bin/kpl swarm remove` takes the web services offline. The data volumes and external Peer network remain. A retained `interrupted` result after restart is not resumed and does not prove Peer cleanup.
 
 ## Adjust the Experiment
 

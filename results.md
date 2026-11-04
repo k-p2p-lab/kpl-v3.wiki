@@ -142,7 +142,7 @@ Storage errors include their detail in the status line. **Archive unavailable** 
 
 During a run, local space and recording failures are checked about once per second. Falling below the threshold or a log/metadata write error fails the active run, triggers cleanup and cancels its queued remainder. Incomplete data is explicitly marked; failed metadata writes are retried once storage recovers. This is a guard, not a hard quota: a burst can fill the disk between checks, and filesystem I/O can still stall. The next run waits for enough local space.
 
-The CLI and Swarm deployment default to requiring **1 GiB free locally before starting a run**. Set `--run-min-free-bytes` or `KPL_RUN_MIN_FREE_BYTES` (for example `sh scripts/swarm.sh configure KPL_RUN_MIN_FREE_BYTES=2147483648`), then redeploy; `0` disables free-space checks. A new submission below the threshold receives `507`. A repetition batch waits before its next run and remains cancelable; archival can free space while it waits. This is an admission threshold, not a reservation or a per-run size limit: provision enough local space for the largest run, analysis output, and any NAS outage backlog.
+The CLI and Swarm deployment default to requiring **1 GiB free locally before starting a run**. Set `--run-min-free-bytes` or `KPL_RUN_MIN_FREE_BYTES` (for example `bin/kpl swarm configure KPL_RUN_MIN_FREE_BYTES=2147483648`), then redeploy; `0` disables free-space checks. A new submission below the threshold receives `507`. A repetition batch waits before its next run and remains cancelable; archival can free space while it waits. This is an admission threshold, not a reservation or a per-run size limit: provision enough local space for the largest run, analysis output, and any NAS outage backlog.
 
 After the first successful connection, `.archive-store-id` locally and `runs/.kpl-store-id` identify the archive destination. Initial creation is exclusive and synchronized so concurrent readers cannot overwrite the identity chosen by the worker. If the mount disappears or a different destination appears, copying is deferred instead of filling the directory beneath a missing mount. Ensure the intended NAS is mounted before the first initialization, and preserve both identifiers in backups. A missing local identity with retained archive references also requires verified reconnection. Do not delete the markers to bypass destination checks.
 
@@ -152,7 +152,7 @@ Reconnection uses the existing experiment pause and transfer limits. Saved resul
 
 ## Storage and backups
 
-In Swarm with `KPL_STACK_NAME=kpl`, the `kpl_controller-data` volume on the control node is mounted at `/var/lib/kpl/data`. Live files and the retained metadata index are under `current-run/<run-id>`; archived objects are under `runs/<run-id>`. Ordinary service recreation and `swarm.sh remove` preserve the volume. There is no automatic raw-event retention limit or cross-node replication.
+In Swarm with `KPL_STACK_NAME=kpl`, the `kpl_controller-data` volume on the control node is mounted at `/var/lib/kpl/data`. Live files and the retained metadata index are under `current-run/<run-id>`; archived objects are under `runs/<run-id>`. Ordinary service recreation and `kpl swarm remove` preserve the volume. There is no automatic raw-event retention limit or cross-node replication.
 
 Preserve the entire Controller data directory, including hidden entries:
 
