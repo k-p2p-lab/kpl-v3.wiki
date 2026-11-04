@@ -34,6 +34,30 @@ Peer는 overlay IPv4 주소의 TCP 20000으로 통신하며 Peer 제어 HTTP는 
 
 Linux 노드 하나에서도 같은 stack과 attachable overlay로 개발 또는 작은 실험을 수행할 수 있습니다. 활성 Swarm manager를 준비하고 아래 `init` 명령의 `KPL_MIN_AGENTS=1`을 설정한 뒤 `deploy --all`을 사용하십시오. Controller, 모니터링 서비스, Agent와 Peer가 해당 호스트 자원을 공유합니다. Registry, 커널, 인증과 정리 요구사항은 동일합니다. Smoke 시나리오를 실행할 수 있지만 호스트 간 분산과 연결을 검증하려면 Agent 노드가 최소 두 개 필요합니다.
 
+## 공통 명령 진입점
+
+Swarm 운영 명령은 [`scripts/swarm.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm.sh)를 사용합니다. Make target과 아래의 Bash `swarm` 단축 명령도 같은 구현으로 전달합니다. 저장소 디렉터리에서 `make help`로 프로젝트 명령 목록을, `make swarm-help`로 Swarm 옵션을 확인하십시오. 두 명령은 Docker에 접속하거나 배포 자격 증명을 읽지 않습니다.
+
+```sh
+make swarm ARGS='status'
+make swarm ENV_FILE='/path/to/lab.env' ARGS='logs auth --tail 200 --context control-node'
+# 대응하는 개별 target도 같은 진입점을 사용합니다.
+make swarm-status
+make swarm-logs ENV_FILE='/path/to/lab.env' COMPONENT=auth TAIL=200 CONTEXT=control-node
+```
+
+`make swarm`은 `ARGS`로 원래 명령과 인자를 전달하며, `ARGS`를 생략하면 도움말을 표시합니다. `ENV_FILE`은 이 형식과 모든 개별 Swarm target의 설정 파일을 지정하며 공백이 있는 경로도 인자 하나로 유지합니다. `ARGS`는 `make swarm` 전용입니다. 개별 target은 이를 거부하며 다음 매개변수를 사용합니다.
+
+| 매개변수 | 개별 target |
+| --- | --- |
+| `SETTINGS` | `swarm-init`, `swarm-configure`: 리터럴 `KEY=VALUE` 인자. 공백이 있는 값은 셸 따옴표로 감쌈 |
+| `NODES` | `swarm-deploy`, `swarm-restart`, `swarm-add-node`, `swarm-remove-node`: 노드 이름·ID 또는 선택 옵션 하나 |
+| `PLATFORMS` | `swarm-publish`, `swarm-restart`: Buildx에 전달할 Linux 플랫폼 목록 |
+| `COMPONENT`, `TAIL`, `CONTEXT` | `swarm-logs`: 구성 요소, 줄 수 또는 `all`, access/auth 파일을 읽을 Docker context |
+| `SCENARIO` | `swarm-scenario`: 출력할 시나리오 파일 |
+
+인자 없는 `make swarm-deploy`는 이제 원래 `deploy` 및 `swarm-restart`와 같이 기존 Agent label을 재사용하며 `--workers`를 암묵적으로 추가하지 않습니다. 처음 배치할 때는 `make swarm-deploy NODES='--workers'`를 명시하고, 단일 노드 Swarm에는 `NODES='--all'`을 사용하십시오. 검사와 네트워크 재생성의 기준 target은 `swarm-check`, `swarm-reset-peer-network`이며 `check-swarm`, `swarm-reset-network`는 호환 별칭으로 유지합니다. 다른 기존 Swarm target도 계속 사용할 수 있습니다. 개발·검사 명령은 [개발 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#linux-빌드와-검증)를 참고하십시오.
+
 ## Bash 자동완성
 
 저장소 디렉터리에서 다음 명령으로 현재 Bash에 단축 명령과 자동완성을 활성화합니다.
@@ -228,7 +252,7 @@ sh scripts/swarm.sh add-node --workers
 sh scripts/swarm.sh remove-node --all-excluding-self
 ```
 
-Makefile은 `NODES`를 그대로 전달하므로 `make swarm-add-node NODES='--workers'`도 같은 대상을 선택합니다.
+[공통 명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)에서도 같은 선택 방식을 유지하므로 `make swarm-add-node NODES='--workers'`도 같은 대상을 선택합니다.
 
 | 명령 | 동작 |
 |---|---|
@@ -394,7 +418,7 @@ Controller 데이터 디렉터리에 쓸 수 없으면 시작이 실패합니다
 
 ## 검증 범위
 
-현재 Go 회귀 suite와 셸 회귀 네 개인 `test-swarm-agent.sh`, `test-check-swarm.sh`, `test-swarm-config.sh`, `test-swarm.sh`는 `make test-linux` 또는 `docker build --target test -t kpl-v3:test .`로 실행합니다. 셸 테스트는 Docker 응답을 모사하여 비정상 task·offline 노드·이력 부재에도 직접 철거, 다른 stack 변경 방지, 삭제·조회 오류, 부분 정리 후 재시도, `remove-node` 정상 종료 확인과 설정 파일 처리를 검증하며 실제 클러스터를 배포하지 않습니다. 별도 브라우저 테스트와 명시적으로 활성화하는 커널 테스트는 [개발 검사](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#컨테이너와-브라우저-회귀-검사)를 참고하십시오.
+공통 Swarm·Bash 자동완성·Make 명령 회귀 검사는 `make test-swarm`으로 실행하며, Go 회귀 suite와 함께 Docker test stage에서 실행하려면 `make test-linux`를 사용하십시오. 테스트는 Docker 응답을 모사하여 비정상 task·offline 노드·이력 부재에도 직접 철거, 다른 stack 변경 방지, 삭제·조회 오류, 부분 정리 후 재시도, `remove-node`·`restart` 정상 종료 확인, 설정 파일 처리와 명령 인자 전달을 검증합니다. 실제 클러스터를 배포하지 않습니다. Docker build 직접 호출과 별도 브라우저 테스트·명시적으로 활성화하는 커널 테스트는 [개발 검사](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#컨테이너와-브라우저-회귀-검사)를 참고하십시오.
 
 이전 검증 기록은 별도 Docker 29.7.2 daemon에서 SIGTERM 종료용 Controller·Agent 테스트 서비스로 `remove-node`, `add-node`, 전체 `remove`를 실행했다고 보고합니다. 정상 종료의 `shutdown / PID 0 / exit 0`, 재배치 후 새 task, 최종 stack 서비스 0개, 다른 노드를 제외할 때 영향 없는 실행 중 task ID 유지가 기록되어 있습니다. 원본 실행 산출물은 `kpl-v3` 소스 저장소에 포함되어 있지 않으므로 현재 checkout이나 전체 registry·Peer 실험의 검증 결과가 아닌 과거 보고입니다. 이 기록은 현재 `remove`의 서비스 직접 삭제 방식으로 변경하기 전 보고입니다. 현재 구현은 [`scripts/swarm.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm.sh)와 mock 테스트를 참고하십시오.
 

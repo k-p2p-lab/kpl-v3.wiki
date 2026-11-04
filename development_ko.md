@@ -8,33 +8,40 @@
 
 ## Linux 빌드와 검증
 
-Linux 환경의 저장소 루트에서 다음 명령을 실행하십시오.
+Linux 환경의 저장소 루트에서 [`Makefile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Makefile)의 공통 target을 사용하십시오. `make help`는 Docker에 접속하거나 배포 자격 증명을 읽지 않고 명령을 안내합니다. 인자 없는 `make`는 기존과 같이 애플리케이션을 빌드합니다.
 
 ```sh
-go build -o bin/kpl ./cmd/kpl
-go test -buildvcs=false ./... -timeout 120s
-go vet ./...
-sh scripts/test-swarm-agent.sh
-sh scripts/test-check-swarm.sh
-sh scripts/test-swarm-config.sh
-sh scripts/test-swarm.sh
-bash scripts/test-swarm-completion.sh
-go test github.com/libp2p/go-libp2p-pubsub -run '^Test(KPL|Score)' -timeout 120s
+make help
+make check
 ```
 
-동시성 검사는 다음 명령으로 실행합니다.
+`make check`는 애플리케이션 빌드와 vet, Go·패치된 PubSub 테스트, Swarm·Make 명령 회귀 검사, UI 테스트를 실행합니다. Go, GNU Make, Bash, Linux coreutils와 Node.js가 필요합니다. 필요한 범위만 검사할 때에는 개별 target을 사용하십시오.
+
+| Target | 범위 |
+| --- | --- |
+| `make build` | `bin/kpl` 빌드 |
+| `make vet` | Go 정적 검사 |
+| `make test-go` | Go 패키지와 패치된 PubSub KPL/Score 테스트 |
+| `make test` | `test-go` 호환 별칭. 기존 Go 전용 검사 범위 유지 |
+| `make test-swarm` | Agent·배포 검사·설정·manager·Peer network·gateway·Bash 자동완성·Make 명령의 모의 회귀 검사 |
+| `make test-ui` | Node.js UI 회귀 테스트 |
+| `make test-race` | race 검출기를 사용하는 Go 패키지 테스트 |
+
+Race 검사는 `check`와 별도로 실행합니다.
 
 ```sh
-GORACE=atexit_sleep_ms=0 go test -race -buildvcs=false ./... -count=1 -timeout 120s
+make test-race
 ```
 
-Agent 테스트는 Docker 명령을 모의하기 위해 테스트 실행 파일을 여러 번 자식 프로세스로 실행합니다. 이 설정은 각 자식 프로세스가 종료할 때 race 런타임이 기다리는 시간을 없애며, race 검출은 계속 활성화합니다.
+Race target은 `GORACE=atexit_sleep_ms=0`을 설정합니다. Agent 테스트는 Docker 명령을 모의하기 위해 테스트 실행 파일을 여러 번 자식 프로세스로 실행하므로, 각 자식 프로세스가 종료할 때 race 런타임이 기다리는 시간을 없애며 race 검출은 유지합니다. `test-swarm`은 manager suite를 통해 Peer network·gateway 검사를 한 번씩 실행하며 실제 Docker daemon에 접속하지 않습니다.
 
 실행하지 않고 시나리오를 검증하는 명령은 다음과 같습니다.
 
 ```sh
-./bin/kpl validate --scenario examples/smoke.yaml
+make validate SCENARIO=examples/smoke.yaml
 ```
+
+`SCENARIO`를 생략하면 `examples/smoke.yaml`을 사용합니다. Swarm 운영 명령과 Make 별칭은 같은 [명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)을 사용합니다.
 
 ## Swarm에서 개발 실험 실행
 
@@ -50,12 +57,12 @@ make test-linux
 docker build --target test -t kpl-v3:test .
 ```
 
-[`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile)의 test target은 Swarm 셸 회귀 스크립트 네 개, Go 패키지 테스트와 패치된 PubSub의 KPL/Score 테스트를 실행합니다. 위의 Bash completion 검사는 별도로 실행하며 `sh` 대신 Bash를 사용합니다. 셸 테스트는 Docker 응답을 모의합니다. 별도 컨테이너 두 개를 사용하는 네트워크 조건 테스트는 명시적으로 활성화해야 하며 일반 test 빌드에서는 건너뜁니다. 따라서 이 target만으로 실제 Swarm 배치, 호스트 간 연결, 커널 네트워크 조건 동작을 검증한 것은 아닙니다.
+[`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile)의 test stage는 Make·Bash·coreutils를 설치하고 같은 `test-swarm`·`test-go` target을 `CGO_ENABLED=0`으로 실행합니다. Bash 자동완성과 Make 명령 회귀 검사도 포함합니다. 셸 테스트는 Docker 응답을 모의합니다. 별도 컨테이너 두 개를 사용하는 네트워크 조건 테스트는 명시적으로 활성화해야 하며 일반 test 빌드에서는 건너뜁니다. 따라서 이 target만으로 실제 Swarm 배치, 호스트 간 연결, 커널 네트워크 조건 동작을 검증한 것은 아닙니다.
 
 브라우저 로직에는 Docker test target과 별개인 Node.js 회귀 테스트도 있습니다. Node.js가 설치되어 있으면 다음 명령을 실행하십시오.
 
 ```sh
-node --test internal/webui/*_test.cjs
+make test-ui
 ```
 
 ## Windows 작업 공간 규칙

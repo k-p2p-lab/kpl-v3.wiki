@@ -34,6 +34,30 @@ Peers communicate using overlay IPv4 addresses on TCP 20000; Peer control HTTP u
 
 A single Linux node can run the same stack and attachable overlay for development or a smaller experiment. Start with an active Swarm manager, set `KPL_MIN_AGENTS=1` in the `init` command below, and use `deploy --all`. The Controller, monitoring services, Agent, and Peers then share that host's resources. Follow the same registry, kernel, authentication, and cleanup requirements. The smoke scenario can run there, but cross-host distribution and connectivity need at least two Agent nodes.
 
+## Common command entry points
+
+Swarm operations use [`scripts/swarm.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm.sh). The Make targets and the Bash `swarm` shortcut below forward to this same implementation. From the repository directory, use `make help` for the project command list or `make swarm-help` for the Swarm options; neither command contacts Docker or reads deployment credentials.
+
+```sh
+make swarm ARGS='status'
+make swarm ENV_FILE='/path/to/lab.env' ARGS='logs auth --tail 200 --context control-node'
+# The corresponding named targets use the same entry point.
+make swarm-status
+make swarm-logs ENV_FILE='/path/to/lab.env' COMPONENT=auth TAIL=200 CONTEXT=control-node
+```
+
+`make swarm` accepts the native command and its arguments in `ARGS`; without `ARGS`, it shows help. `ENV_FILE` selects the configuration file for both this form and every named Swarm target and preserves a path containing spaces as one argument. `ARGS` is reserved for `make swarm`; named targets reject it and use these parameters:
+
+| Parameter | Named targets |
+| --- | --- |
+| `SETTINGS` | `swarm-init`, `swarm-configure`: literal `KEY=VALUE` arguments, with shell quoting for values containing spaces |
+| `NODES` | `swarm-deploy`, `swarm-restart`, `swarm-add-node`, `swarm-remove-node`: node names/IDs or one selector |
+| `PLATFORMS` | `swarm-publish`, `swarm-restart`: Linux platform list for Buildx |
+| `COMPONENT`, `TAIL`, `CONTEXT` | `swarm-logs`: component, line count or `all`, and the Docker context used for access/auth file reads |
+| `SCENARIO` | `swarm-scenario`: scenario file to print |
+
+Bare `make swarm-deploy` now matches native `deploy` and `swarm-restart`: it reuses existing Agent labels and does not implicitly add `--workers`. For initial placement, specify `make swarm-deploy NODES='--workers'`, or `NODES='--all'` for a single-node Swarm. The canonical check and network-reset targets are `swarm-check` and `swarm-reset-peer-network`; `check-swarm` and `swarm-reset-network` remain compatibility aliases. Other existing named Swarm targets remain available. Development and test commands are listed in the [development guide](https://github.com/k-p2p-lab/kpl-v3/wiki/development#build-and-validate-on-linux).
+
 ## Bash completion
 
 From the repository directory, enable the shortcut and completion in the current Bash session:
@@ -226,7 +250,7 @@ sh scripts/swarm.sh add-node --workers
 sh scripts/swarm.sh remove-node --all-excluding-self
 ```
 
-Makefile targets forward `NODES` unchanged, so `make swarm-add-node NODES='--workers'` runs the same selection.
+The [common command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) preserve this selection behavior, including `make swarm-add-node NODES='--workers'`.
 
 | Command | Behavior |
 |---|---|
@@ -392,7 +416,7 @@ Background job state, completed analysis JSON and compact summaries also live in
 
 ## Validation Scope
 
-Use `make test-linux` or `docker build --target test -t kpl-v3:test .` for the current Go regression suite and all four shell regressions: `test-swarm-agent.sh`, `test-check-swarm.sh`, `test-swarm-config.sh`, and `test-swarm.sh`. These shell tests simulate Docker responses to verify direct removal despite unhealthy tasks/offline nodes/missing history, isolation from other stacks, removal/query errors, partial-cleanup retries, clean shutdown verification for `remove-node`, and configuration-file handling. They do not deploy a real cluster. See [development checks](https://github.com/k-p2p-lab/kpl-v3/wiki/development#container-and-browser-regression-checks) for the separate browser and opt-in kernel tests.
+Use `make test-swarm` for the shared Swarm, Bash-completion and Make-command regressions, or `make test-linux` to run them with the Go regression suite in the Docker test stage. These tests simulate Docker responses to verify direct removal despite unhealthy tasks/offline nodes/missing history, isolation from other stacks, removal/query errors, partial-cleanup retries, clean shutdown verification for `remove-node` and `restart`, configuration-file handling, and command argument forwarding. They do not deploy a real cluster. See [development checks](https://github.com/k-p2p-lab/kpl-v3/wiki/development#container-and-browser-regression-checks) for the direct Docker build command and the separate browser and opt-in kernel tests.
 
 An earlier validation record reports `remove-node`, `add-node`, and full `remove` with Controller and Agent test services that exit on SIGTERM in a separate Docker 29.7.2 daemon. It reports clean exits recorded as `shutdown / PID 0 / exit 0`, a new task after placement was restored, zero stack services after final removal, and preservation of an unaffected running task ID when another node was excluded. The original execution artifacts are not included in the `kpl-v3` source repository, so this is a historical report, not verification of the current checkout or a full registry/Peer experiment. That report predates the current direct-service-removal behavior of `remove`; see [`scripts/swarm.sh`](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/swarm.sh) and its mock tests for the current implementation.
 

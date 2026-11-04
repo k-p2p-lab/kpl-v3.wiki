@@ -8,33 +8,40 @@ The canonical Go module path is `github.com/k-p2p-lab/kpl-v3`, and [`go.mod`](ht
 
 ## Build and Validate on Linux
 
-Run the following commands from the repository root in Linux:
+Use the shared targets in the [`Makefile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Makefile) from the repository root in Linux. `make help` lists the commands without contacting Docker or loading deployment credentials. Bare `make` still builds the application.
 
 ```sh
-go build -o bin/kpl ./cmd/kpl
-go test -buildvcs=false ./... -timeout 120s
-go vet ./...
-sh scripts/test-swarm-agent.sh
-sh scripts/test-check-swarm.sh
-sh scripts/test-swarm-config.sh
-sh scripts/test-swarm.sh
-bash scripts/test-swarm-completion.sh
-go test github.com/libp2p/go-libp2p-pubsub -run '^Test(KPL|Score)' -timeout 120s
+make help
+make check
 ```
 
-For concurrency checks, run:
+`make check` builds the application and runs vet, Go and patched PubSub tests, the Swarm/Make command regressions, and UI tests. It requires Go, GNU Make, Bash, Linux coreutils and Node.js. Run an individual target when only that scope is needed:
+
+| Target | Scope |
+| --- | --- |
+| `make build` | Build `bin/kpl` |
+| `make vet` | Run Go static checks |
+| `make test-go` | Run Go package tests and the patched PubSub KPL/Score tests |
+| `make test` | Compatibility alias for `test-go`; it keeps the existing Go-only scope |
+| `make test-swarm` | Run mocked Agent, deployment-check, configuration, manager, Peer-network, gateway, Bash-completion and Make-command regressions |
+| `make test-ui` | Run the Node.js UI regression tests |
+| `make test-race` | Run Go package tests with the race detector |
+
+Race checks are separate from `check`:
 
 ```sh
-GORACE=atexit_sleep_ms=0 go test -race -buildvcs=false ./... -count=1 -timeout 120s
+make test-race
 ```
 
-The Agent tests launch the test executable repeatedly to simulate Docker commands. This setting removes the race runtime's exit delay for each child process; race detection remains enabled.
+The race target sets `GORACE=atexit_sleep_ms=0`. Agent tests launch the test executable repeatedly to simulate Docker commands; this removes the race runtime's exit delay for each child process while retaining race detection. `test-swarm` invokes the Peer-network and gateway checks through the manager suite once and does not contact a real Docker daemon.
 
 Validate a scenario without running it:
 
 ```sh
-./bin/kpl validate --scenario examples/smoke.yaml
+make validate SCENARIO=examples/smoke.yaml
 ```
+
+Omitting `SCENARIO` uses `examples/smoke.yaml`. Swarm operation commands and their Make aliases share the [command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points).
 
 ## Run development experiments on Swarm
 
@@ -50,12 +57,12 @@ make test-linux
 docker build --target test -t kpl-v3:test .
 ```
 
-The [`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile) test target runs four Swarm shell regression scripts, the Go package tests, and the patched PubSub KPL/Score tests. The Bash completion check above runs separately; use Bash rather than `sh`. Its shell tests simulate Docker responses. The two-container network impairment test is opt-in and skips in an ordinary test build; this target does not establish actual Swarm placement, cross-host connectivity, or kernel shaping behavior.
+The [`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile) test stage installs Make, Bash and coreutils and runs the same `test-swarm` and `test-go` targets with `CGO_ENABLED=0`. This includes Bash completion and Make-command regression checks. The shell tests simulate Docker responses. The two-container network impairment test is opt-in and skips in an ordinary test build; this target does not establish actual Swarm placement, cross-host connectivity, or kernel shaping behavior.
 
 The browser logic also has Node.js regression tests, which are separate from the Docker test target. With Node.js installed, run:
 
 ```sh
-node --test internal/webui/*_test.cjs
+make test-ui
 ```
 
 ## Windows Workspace Rules
