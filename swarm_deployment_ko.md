@@ -233,6 +233,7 @@ Makefile은 `NODES`를 그대로 전달하므로 `make swarm-add-node NODES='--w
 | 명령 | 동작 |
 |---|---|
 | `sh scripts/swarm.sh deploy [NODE...]` | 노드 목록 또는 선택 옵션 하나로 배포·업데이트하며, 둘 다 없으면 기존 label 재사용. 이미지 태그를 pull·확정하거나 명시 digest 사용 |
+| `sh scripts/swarm.sh restart [--platforms CSV] [NODE...]` | 이미지 빌드·게시와 서비스 정상 종료 확인 후 재배포. 기존 Agent label을 유지하며 노드 목록 또는 선택 옵션으로 추가 가능 |
 | `sh scripts/swarm.sh status` | Docker stack 서비스·Agent task·선택된 노드 표시. API readiness는 검사하지 않음 |
 | `sh scripts/swarm.sh nodes` | 현재 Swarm 노드 목록 조회 |
 | `sh scripts/swarm.sh init [KEY=VALUE...]` | 검증된 비공개 설정과 자격 증명 생성. 기존 파일은 덮어쓰지 않음 |
@@ -354,7 +355,26 @@ Controller crash만으로 Agent의 Peer가 종료되지는 않습니다. 정상 
 
 SIGTERM을 받으면 Controller는 새 실험 수락을 중단하고 HTTP 연결, 실험 job, Peer 정리와 최종 상태 저장을 기다립니다. 기본 `jobShutdownTimeout: 3m`은 job 종료와 Peer 정리에 각각 적용되므로 stack은 Controller 종료 유예를 `10m`로 설정합니다. Agent에는 최대 175초의 Peer 정리, HTTP handler 종료와 제한된 telemetry drain을 포함하는 `4m`를 제공합니다. 시나리오의 `jobShutdownTimeout`을 늘리면 Controller 유예도 함께 늘리고 외부 서비스 관리자가 이 시간을 단축하지 않도록 하십시오.
 
-Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, 완료된 실험이 남긴 Peer와 Agent 전송 큐까지 정리한 뒤 HTTP를 닫습니다. 이 최종 Agent 정리·전송에는 최대 190초를 추가로 허용합니다. 전체 `remove`는 이 과정을 기다리지 않습니다. `KPL_CONTROLLER_STOP_TIMEOUT`은 기존 설정 호환을 위해 읽지만 더 이상 사용하지 않습니다. `KPL_AGENT_STOP_TIMEOUT`은 `remove-node`의 정리 확인과 각 Docker 조회에 적용하며, `KPL_DOCKER_TIMEOUT`은 삭제 명령과 서비스 제거 확인 대기에 적용합니다.
+Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, 완료된 실험이 남긴 Peer와 Agent 전송 큐까지 정리한 뒤 HTTP를 닫습니다. 이 최종 Agent 정리·전송에는 최대 190초를 추가로 허용합니다. 전체 `remove`는 이 과정을 기다리지 않습니다. `KPL_CONTROLLER_STOP_TIMEOUT`은 `restart`에서 Controller 종료 확인을 수행하는 각 회차에 적용하며 기본값은 660초입니다. `KPL_AGENT_STOP_TIMEOUT`의 기본값은 240초이며, `restart`의 다른 서비스별 종료 확인 회차와 `remove-node`의 정리 확인에 Docker 조회를 포함하여 적용합니다. 이 클라이언트 제한 시간은 Docker에 설정한 종료 유예를 늘리지 않습니다. `KPL_DOCKER_TIMEOUT`은 개별 데몬 명령과 서비스 제거 확인 대기에 적용합니다.
+
+### 재빌드와 재시작
+
+기존 stack을 계획적으로 재빌드·재시작하려면 `make swarm-restart`를 사용하십시오. 기존 Controller·Agent 서비스와 변경 가능한 `KPL_IMAGE` 태그가 필요합니다. 배포 설정, 실제 Agent 배치와 보존된 task 이력을 검증한 후 이미지를 빌드·push하고 registry digest를 확정한 다음 서비스를 중지합니다. 빌드·push·pull에 실패하면 서비스는 계속 실행됩니다. 빌드 후에는 배치와 task 이력을 다시 확인합니다. task 소유 노드가 접근 불가능하거나 이력이 없거나 실패·비정상 종료 이력이 남아 있으면 재시작을 차단합니다.
+
+```sh
+# 현재 Agent 선택을 유지하며 재빌드·재시작합니다.
+make swarm-restart
+# 기존 Agent label을 유지하며 현재 배치 가능한 worker 노드도 선택합니다.
+make swarm-restart NODES='--workers'
+# 설정된 Buildx builder로 여러 플랫폼의 이미지를 게시합니다.
+make swarm-restart PLATFORMS='linux/amd64,linux/arm64'
+# 다른 설정 파일을 사용하며 Agent 노드를 명시적으로 추가합니다.
+sh scripts/swarm.sh --env-file /path/to/lab.env restart --platforms linux/amd64 worker-c
+```
+
+먼저 Controller 배치를 일시 정지하고 정상 종료를 기다립니다. 이때 Agent는 Peer 정리와 최종 telemetry 전달을 위해 계속 실행됩니다. 이후 Agent와 모니터링을 포함한 나머지 서비스를 중지하며, 처음 확보한 task와 스케줄러가 만든 교체 task를 모두 확인합니다. 임시 배치 제약은 이 과정에서 교체 task가 시작되는 것을 막습니다. 검사를 모두 통과하면 stack 배포로 선언된 배치를 복원하므로 이미지 digest가 같아도 서비스를 다시 시작합니다. 서비스 정의, 데이터 volume, 네트워크, configs와 standalone gateway는 유지합니다. 모니터링 config를 변경할 때는 위에서 설명한 버전명과 참조 변경 규칙을 따르십시오.
+
+종료 확인에 실패하면 재배포를 제출하지 않으며 이미 일시 정지한 서비스는 점검할 수 있도록 그대로 둡니다. task 이력, 노드 상태와 서비스 로그를 확인한 뒤 `restart`를 재시도하십시오. 이후 배포 단계의 오류는 일부 서비스를 일시 정지하거나 일부만 갱신한 상태로 남길 수 있으므로 `status`와 오류 원인을 확인한 뒤 복구하십시오. 별도 `remove` 명령은 비정상 상태에서도 철거하는 경로를 유지합니다. 재시작 제출 성공은 API 준비 완료를 뜻하지 않습니다. `status`, Controller 접속과 Agent 등록을 확인한 후 다음 실험을 시작하십시오. 계획된 유지보수 전에 실험을 완료·취소하고 결과를 저장하십시오. 재시작은 미완료 실험을 자동으로 이어서 실행하지 않습니다.
 
 ### 데이터 저장소와 재시작
 

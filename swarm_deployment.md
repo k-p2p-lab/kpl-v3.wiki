@@ -231,6 +231,7 @@ Makefile targets forward `NODES` unchanged, so `make swarm-add-node NODES='--wor
 | Command | Behavior |
 |---|---|
 | `sh scripts/swarm.sh deploy [NODE...]` | Deploy or update using a node list or one selector; without either, reuse existing labels. Pull and resolve the image tag or use an explicit digest |
+| `sh scripts/swarm.sh restart [--platforms CSV] [NODE...]` | Build and publish, verify clean service shutdown, then redeploy; keep existing Agent labels and optionally add nodes or one selector |
 | `sh scripts/swarm.sh status` | Show Docker stack services, Agent tasks, and selected nodes; does not check API readiness |
 | `sh scripts/swarm.sh nodes` | List current Swarm nodes |
 | `sh scripts/swarm.sh init [KEY=VALUE...]` | Create validated private configuration and credentials; never overwrite an existing file |
@@ -352,7 +353,26 @@ Use `sh scripts/swarm.sh remove` for full removal, including recovery from unhea
 
 On SIGTERM, the Controller stops accepting new experiments and waits for HTTP connections, experiment jobs, Peer cleanup, and the final run-state save. The default `jobShutdownTimeout: 3m` applies separately to job shutdown and Peer cleanup, so the stack gives the Controller a `10m` stop grace period. Agents receive `4m`, covering up to 175 seconds of Peer cleanup followed by HTTP-handler completion and a bounded telemetry drain. Increase the Controller grace period as well when a scenario uses a longer `jobShutdownTimeout`; external service managers must allow those grace periods to finish.
 
-The Controller keeps Agent event ingestion available after canceling runs, then removes Peers retained by completed runs and drains Agent queues before closing HTTP. This final Agent cleanup/drain has an additional 190-second budget. Full `remove` does not wait for this process; `KPL_CONTROLLER_STOP_TIMEOUT` is accepted for compatibility but no longer used. `KPL_AGENT_STOP_TIMEOUT` still bounds cleanup verification in `remove-node`, including each Docker inspection. `KPL_DOCKER_TIMEOUT` bounds removal commands and the service-removal verification wait.
+The Controller keeps Agent event ingestion available after canceling runs, then removes Peers retained by completed runs and drains Agent queues before closing HTTP. This final Agent cleanup/drain has an additional 190-second budget. Full `remove` does not wait for this process. `KPL_CONTROLLER_STOP_TIMEOUT` bounds each Controller shutdown verification pass in `restart` and defaults to 660 seconds. `KPL_AGENT_STOP_TIMEOUT` defaults to 240 seconds and bounds each other service's verification pass in `restart` and cleanup verification in `remove-node`, including Docker inspections. These client-side limits do not extend Docker's configured stop grace periods. `KPL_DOCKER_TIMEOUT` bounds individual daemon commands and the service-removal verification wait.
+
+### Rebuild and restart
+
+Use `make swarm-restart` for a planned rebuild and restart of an existing stack. It requires an existing Controller and Agent service and a mutable `KPL_IMAGE` tag. The command validates deployment settings, effective Agent placement and retained task history, builds and pushes the image, and resolves the registry digest before stopping services. Build, push or pull failure leaves the services running. Placement and task history are checked again after the build. Unavailable task owners, missing history and retained failed or unclean tasks block restart.
+
+```sh
+# Rebuild and restart with the current Agent selection.
+make swarm-restart
+# Also select currently eligible worker nodes; retain existing Agent labels.
+make swarm-restart NODES='--workers'
+# Publish multiple platforms with the configured Buildx builder.
+make swarm-restart PLATFORMS='linux/amd64,linux/arm64'
+# Use a different configuration file and explicitly add an Agent node.
+sh scripts/swarm.sh --env-file /path/to/lab.env restart --platforms linux/amd64 worker-c
+```
+
+Restart first pauses Controller placement and waits for a clean exit while Agents remain available for Peer cleanup and final telemetry. It then stops Agents and the remaining services, including monitoring, and verifies both captured tasks and scheduler replacements. Temporary placement constraints prevent replacements from starting during this sequence. Once all checks pass, stack deployment restores the declared placement and starts the services even when the image digest is unchanged. Service definitions, data volumes, networks, configs and the standalone gateway are retained. Changed monitoring configs still require new versioned names and references as described above.
+
+If shutdown verification fails, no deployment is submitted; services already paused remain paused for inspection. Check task history, node availability and service logs before retrying `restart`. A later deployment error can leave services paused or partially updated; inspect `status` and resolve the reported error before recovery. The separate `remove` command remains the failure-tolerant teardown path. Successful restart submission does not establish API readiness: check `status` and wait for Controller access and Agent registration before starting another experiment. Finish or cancel experiments and save their results before planned maintenance; a restart does not resume unfinished runs automatically.
 
 ### Data storage and restart
 
