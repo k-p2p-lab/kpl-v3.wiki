@@ -8,40 +8,50 @@ The canonical Go module path is `github.com/k-p2p-lab/kpl-v3`, and [`go.mod`](ht
 
 ## Build and Validate on Linux
 
-Use the shared targets in the [`Makefile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Makefile) from the repository root in Linux. `make help` lists the commands without contacting Docker or loading deployment credentials. Bare `make` still builds the application.
+The Go operator entrypoint is `cmd/kpl-master` in the same `kpl-v3` module. Build it as `bin/kpl`. The application entrypoint remains `cmd/kpl`; its local runtime binary is `bin/kpl-runtime`. Controller, Agent and Peer containers continue to use their runtime executable. Keep the operator and runtime output names separate.
+
+Build the operator with Go 1.25 or later from the runtime source repository root, then put `bin` on `PATH`:
 
 ```sh
-make help
-make check
+go build -o bin/kpl ./cmd/kpl-master
+export PATH="$PWD/bin:$PATH"
+kpl help
+kpl check
 ```
 
-`make check` builds the application and runs vet, Go and patched PubSub tests, the Swarm/Make command regressions, and UI tests. It requires Go, GNU Make, Bash, Linux coreutils and Node.js. Run an individual target when only that scope is needed:
+`--repo DIR` (or `KPL_REPO`) explicitly selects the `kpl-v3` checkout. Otherwise the CLI searches the current directory and ancestors, sibling `v3`/`kpl-v3` directories, and locations near its executable. Use `kpl --repo /path/to/kpl-v3 ...` when operating from elsewhere. Help and version do not read credentials or contact Docker.
 
-| Target | Scope |
+The operator implements configuration and Swarm orchestration in Go and invokes Go, Node.js and Docker directly. Its ordinary commands do not require the old Makefile or manager shell entrypoints. The v3 source and deployment assets remain necessary: Dockerfile, stack YAML, monitoring configurations, examples and the Agent's container bootstrap are application inputs, not operator entrypoints.
+
+From the selected v3 checkout, use `kpl check` to build both operator and runtime, then run vet, all Go tests including the operator, patched PubSub tests, and UI tests. Go, Bash and Node.js are required for that scope; Bash executes regression tests of the generated completion function. The following commands select a narrower check:
+
+| Command | Scope |
 | --- | --- |
-| `make build` | Build `bin/kpl` |
-| `make vet` | Run Go static checks |
-| `make test-go` | Run Go package tests and the patched PubSub KPL/Score tests |
-| `make test` | Compatibility alias for `test-go`; it keeps the existing Go-only scope |
-| `make test-swarm` | Run mocked Agent, deployment-check, configuration, manager, Peer-network, gateway, Bash-completion and Make-command regressions |
-| `make test-ui` | Run the Node.js UI regression tests |
-| `make test-race` | Run Go package tests with the race detector |
+| `kpl build` | Build operator `bin/kpl` and runtime `bin/kpl-runtime` |
+| `kpl vet` | Run Go static checks for the module |
+| `kpl test go` / `kpl test` | Run all module Go package tests, including the operator, and patched PubSub KPL/Score tests |
+| `kpl test swarm` | Run the `cmd/kpl-master` and `internal/master` regressions using simulated Docker responses and Bash completion fixtures |
+| `kpl test ui` | Run Node.js UI regression tests |
+| `kpl test race` | Run module Go package tests with the race detector |
+| `kpl test compat` | Explicitly run retained shell/Make compatibility regressions; requires those files, GNU Make, Bash and Linux utilities |
 
 Race checks are separate from `check`:
 
 ```sh
-make test-race
+kpl test race
 ```
 
-The race target sets `GORACE=atexit_sleep_ms=0`. Agent tests launch the test executable repeatedly to simulate Docker commands; this removes the race runtime's exit delay for each child process while retaining race detection. `test-swarm` invokes the Peer-network and gateway checks through the manager suite once and does not contact a real Docker daemon.
+The race command sets `GORACE=atexit_sleep_ms=0`. Agent tests launch the test executable repeatedly to simulate Docker commands; this removes the race runtime's exit delay for each child process while retaining race detection. Native Swarm tests do not contact a real Docker daemon. Compatibility tests are an optional audit of the retained entrypoints and are not a dependency of normal CLI commands.
 
 Validate a scenario without running it:
 
 ```sh
-make validate SCENARIO=examples/smoke.yaml
+kpl validate --scenario examples/smoke.yaml
 ```
 
-Omitting `SCENARIO` uses `examples/smoke.yaml`. Swarm operation commands and their Make aliases share the [command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points).
+Omitting `--scenario` uses `examples/smoke.yaml` within the selected runtime checkout. An explicitly supplied scenario path is relative to the caller's working directory, not `--repo`. Swarm commands and configuration-file paths are described in the [command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points).
+
+Existing Make target names remain compatible, including bare `make` and `make test`. The Make build now also produces operator `bin/kpl` and runtime `bin/kpl-runtime`, matching the new layout. Make is not used to execute the new CLI. `make test-swarm` audits the legacy shell implementation, while `kpl test swarm` audits the native Go implementation.
 
 ## Run development experiments on Swarm
 
@@ -49,25 +59,25 @@ Build and publish the updated image, then deploy it with the [Swarm workflow](ht
 
 ## Container and Browser Regression Checks
 
-With an already available Linux Docker daemon, run the Docker test target without installing Go on the host:
+With an already available Linux Docker daemon, run the runtime Docker test target without installing Go on the host:
 
 ```sh
-make test-linux
-# Equivalent when make is unavailable:
+kpl test linux
+# Direct equivalent from the runtime repository root:
 docker build --target test -t kpl-v3:test .
 ```
 
-The [`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile) test stage installs Make, Bash and coreutils and runs the same `test-swarm` and `test-go` targets with `CGO_ENABLED=0`. This includes Bash completion and Make-command regression checks. The shell tests simulate Docker responses. The two-container network impairment test is opt-in and skips in an ordinary test build; this target does not establish actual Swarm placement, cross-host connectivity, or kernel shaping behavior.
+The [`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile) test stage runs all module Go and patched PubSub tests directly with `CGO_ENABLED=0`. It uses Bash for generated-completion regressions, and does not invoke Make or the legacy manager entrypoints. Operator tests are included in the module suite and can also be selected with `kpl test swarm`; optional old entrypoint and Agent bootstrap tests run through `kpl test compat`. The two-container network impairment test is opt-in and skips in an ordinary test build; this target does not establish actual Swarm placement, cross-host connectivity, or kernel shaping behavior.
 
-The browser logic also has Node.js regression tests, which are separate from the Docker test target. With Node.js installed, run:
+Browser logic has Node.js regression tests, separate from the Docker test target. With Node.js installed, run:
 
 ```sh
-make test-ui
+kpl test ui
 ```
 
 ## Windows Workspace Rules
 
-Use Windows for editing and static inspection. Do not run native Windows `go test`, `go test -c`, generated test executables, or helpers such as `make test` that invoke them. Do not launch commands that require an interactive firewall, security, or elevation dialog. Use the Linux Docker test target above or an existing non-interactive Linux host for executable validation. If neither is available, report static inspection separately from runtime validation.
+Use Windows for editing and static inspection. Do not run native Windows `go test`, `go test -c`, generated test executables, or commands such as `kpl test` and `make test` that invoke them. Do not launch commands that require an interactive firewall, security, or elevation dialog. Use the Linux Docker test target above or an existing non-interactive Linux host for executable validation. If neither is available, report static inspection separately from runtime validation.
 
 The runtime image uses `CGO_ENABLED=0`. Shell scripts, Dockerfiles, and Makefiles retain LF endings through [`.gitattributes`](https://github.com/k-p2p-lab/kpl-v3/blob/master/.gitattributes). The runtime image contains the built application and runtime utilities, not Go or Node.js development tools.
 

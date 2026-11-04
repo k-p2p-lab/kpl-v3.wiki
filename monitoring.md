@@ -4,11 +4,11 @@
 
 [Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-Deploy the stack using the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment). It runs the Controller, one Agent per selected node, Prometheus, and Grafana. The data source and **KP2PLab Experiment Analysis** dashboard are provisioned automatically. Use `sh scripts/swarm.sh access` to find the published control-node addresses; the examples below use `control-node` as a placeholder for that host.
+Deploy the stack using the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment). It runs the Controller, one Agent per selected node, Prometheus, and Grafana. The data source and **KP2PLab Experiment Analysis** dashboard are provisioned automatically. Use `kpl swarm access` to find the published control-node addresses; the examples below use `control-node` as a placeholder for that host.
 
 The dashboard is written in English, and the Swarm stack sets `GF_USERS_DEFAULT_LANGUAGE=en-US` for the Grafana UI; user or organization preferences can override that UI default. See [Grafana language preferences](https://grafana.com/docs/grafana/latest/administration/organization-preferences/#change-grafana-language).
 
-Grafana initializes its SQLite database on first startup, which may take several minutes depending on disk performance. Follow initialization with `sh scripts/swarm.sh logs grafana`. Subsequent starts reuse the existing database.
+Grafana initializes its SQLite database on first startup, which may take several minutes depending on disk performance. Follow initialization with `kpl swarm logs grafana`. Subsequent starts reuse the existing database.
 
 The local SQLite database uses WAL mode. Both the database and WAL files are retained in the same Grafana named volume. See the [Grafana database settings](https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/#wal).
 
@@ -19,9 +19,9 @@ The local SQLite database uses WAL mode. Both the database and WAL files are ret
 | Prometheus queries and target status | http://control-node:9090 |
 | Controller metrics endpoint | http://control-node:8080/metrics |
 
-The Swarm stack disables anonymous Grafana access and requires `GRAFANA_ADMIN_PASSWORD`. Its setup helper stores credentials in the manager's configuration; `sh scripts/swarm.sh credentials` prints the configured login. On startup, this stack synchronizes the original Grafana administrator password to the configured value while preserving the existing username and data.
+The Swarm stack disables anonymous Grafana access and requires `GRAFANA_ADMIN_PASSWORD`. Its setup helper stores credentials in the manager's configuration; `kpl swarm credentials` prints the configured login. On startup, this stack synchronizes the original Grafana administrator password to the configured value while preserving the existing username and data.
 
-Swarm publishes the Prometheus and Grafana ports on the control node. It also publishes each Agent's dedicated metrics listener on its own node at `KPL_AGENT_METRICS_PORT` (default `9091`). Use `scripts/swarm.sh configure` to set `PROMETHEUS_PORT`, `GRAFANA_PORT`, or the Agent metrics port, then redeploy to apply the changes.
+Swarm publishes the Prometheus and Grafana ports on the control node. It also publishes each Agent's dedicated metrics listener on its own node at `KPL_AGENT_METRICS_PORT` (default `9091`). Use `kpl swarm configure` to set `PROMETHEUS_PORT`, `GRAFANA_PORT`, or the Agent metrics port, then redeploy to apply the changes.
 
 The Dashboard header links to Prometheus and Grafana in new tabs. It preserves the current Dashboard scheme and host and substitutes the configured published ports. Direct access and SSH tunnels work when those browser-facing ports match the configured values. If a proxy changes the scheme/path or local forwarding uses different ports, open the actual monitoring addresses separately.
 
@@ -175,7 +175,7 @@ The Controller `/metrics` endpoint adds `kpl_service_cpu_usage_percent`, `kpl_se
 
 **Start measurement / Stop measurement** now includes these services in the same saved interval as all three Agent/Peer scopes. Current, recent-history, interval, and summary CSVs retain their existing columns and append `entity_type`, `service`, `node_id`, and `node_name`. Agent rows use `entity_type=agent` (current totals use `agent_total`); service rows use `service` and leave Agent identity columns empty. History uses stable node IDs and leaves `node_name` empty. Group by entity type, service, node and scope; do not merge two services because both have `scope=third_party`, sum percentages across hosts, or add the three overlapping Agent scopes. Running and report freshness are history metrics with unit `boolean`; their mean is the fraction of available scrape samples with value 1, not an exact uptime percentage. Gaps remain missing.
 
-Rebuild/publish the KPL image and redeploy the stack to install the new collector, service container labels, Controller gauges, and versioned Grafana config together. Existing intervals remain usable, but service history begins only after the upgraded Controller is scraped. The collector requires Swarm containers and the labels described above; standalone/custom deployments without it show unavailable service samples. Inspect it with `sh scripts/swarm.sh logs resource-monitor --tail 100`.
+Rebuild/publish the KPL image and redeploy the stack to install the new collector, service container labels, Controller gauges, and versioned Grafana config together. Existing intervals remain usable, but service history begins only after the upgraded Controller is scraped. The collector requires Swarm containers and the labels described above; standalone/custom deployments without it show unavailable service samples. Inspect it with `kpl swarm logs resource-monitor --tail 100`.
 
 ## Web access and authentication logs
 
@@ -201,10 +201,10 @@ tail -F data/logs/access.jsonl data/logs/auth.jsonl
 For Swarm, use the manager helper to print the latest 100 lines as raw JSONL:
 
 ```sh
-sh scripts/swarm.sh logs access
-sh scripts/swarm.sh logs auth
-sh scripts/swarm.sh logs access --tail 500
-sh scripts/swarm.sh logs auth --tail all > auth.jsonl
+kpl swarm logs access
+kpl swarm logs auth
+kpl swarm logs access --tail 500
+kpl swarm logs auth --tail all > auth.jsonl
 ```
 
 `--tail` accepts a positive integer or `all`. These commands read the current file only; rotated `.1` through `.5` backups remain in the Controller volume. Output is a snapshot and can be piped to tools such as `jq`. Existing `logs controller`, `logs agent`, `logs prometheus`, and `logs grafana` continue to read timestamped service logs and also accept `--tail`.
@@ -214,8 +214,8 @@ The helper finds the running Controller task through the current manager Docker 
 ```sh
 # Replace user and control-node with your SSH login and Controller host.
 docker context create kpl-control --docker "host=ssh://user@control-node"
-sh scripts/swarm.sh logs access --context kpl-control
-sh scripts/swarm.sh logs auth --context kpl-control --tail 500
+kpl swarm logs access --context kpl-control
+kpl swarm logs auth --context kpl-control --tail 500
 ```
 
 Keep the caller's Docker context connected to a manager; `--context` on these two commands selects the daemon for the node check and file read, while task discovery stays on the manager. The helper verifies that the selected daemon is the task's actual node. It requires a running Controller with web logging enabled and reports missing files, unavailable tasks or a wrong node as errors. It does not start containers or change the stack. For continuous following or rotated backups, access the files directly on the Controller node.
@@ -243,14 +243,14 @@ Swarm configs are immutable: Prometheus and dashboard configuration changes use 
 curl http://control-node:9090/api/v1/targets
 
 # Check service status and logs from the manager.
-sh scripts/swarm.sh status
-sh scripts/swarm.sh logs prometheus
-sh scripts/swarm.sh logs grafana
+kpl swarm status
+kpl swarm logs prometheus
+kpl swarm logs grafana
 ```
 
 The Controller target also uses a browser-reachable address: `GET /api/v1/prometheus/controller-targets` returns the control node's Swarm address and published `KPL_HTTP_PORT`. The deployment helper derives `KPL_CONTROLLER_METRICS_URL` and `KPL_PROMETHEUS_EXTERNAL_URL` on each deployment, including custom ports and IPv6. Prometheus uses the latter as [`--web.external-url`](https://prometheus.io/docs/prometheus/latest/command-line/prometheus/) for its own links. Internal DNS remains in discovery requests and the Grafana datasource. Prometheus containers must be able to reach the control node's published HTTP port. An unset Controller metrics URL returns an empty target list.
 
-The Swarm stack discovers registered targets from `GET /api/v1/prometheus/agent-targets`. Use `sh scripts/swarm.sh access` to inspect the advertised URLs, ensure the configured port is free on every selected Agent node, and permit TCP traffic from the control node. If operators open an Agent metrics link directly, permit their browser's trusted management network as well; block untrusted sources. `up{job="kpl-agent"}` distinguishes successful scrapes from registered targets that are unreachable through a firewall or an incorrect Swarm `NodeAddr`.
+The Swarm stack discovers registered targets from `GET /api/v1/prometheus/agent-targets`. Use `kpl swarm access` to inspect the advertised URLs, ensure the configured port is free on every selected Agent node, and permit TCP traffic from the control node. If operators open an Agent metrics link directly, permit their browser's trusted management network as well; block untrusted sources. `up{job="kpl-agent"}` distinguishes successful scrapes from registered targets that are unreachable through a firewall or an incorrect Swarm `NodeAddr`.
 
 Image versions are pinned to Prometheus `v3.13.2` and Grafana `13.2.1`. When upgrading, consult the official [Prometheus downloads](https://prometheus.io/download/) and [Grafana Docker installation guide](https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/), then revalidate the configuration and dashboards.
 

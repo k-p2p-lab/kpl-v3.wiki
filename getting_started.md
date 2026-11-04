@@ -10,7 +10,7 @@ English is the default language for code, the UI, and documentation. Korean wiki
 
 ## Core features
 
-- Version 1 and 2 YAML scenarios with joins, leaves, readiness barriers, publishing, repeated phases, background jobs, and seeded distributions
+- Version 1 through 4 YAML scenarios with joins, leaves, readiness barriers, publishing, repeated phases, background jobs, and seeded distributions
 - Kademlia configuration and selectable GossipSub, FloodSub, and RandomSub routers
 - Isolated Peer containers with per-Peer delay, jitter, loss, duplication, corruption, reordering, and bandwidth controls
 - Docker Swarm deployment with per-Agent capacity overrides and proportional Peer placement on one or more nodes
@@ -24,7 +24,7 @@ English is the default language for code, the UI, and documentation. Korean wiki
 
 - Linux with rootful Docker Engine in an active Swarm; the supplied deployment does not support userns-remap
 - `NET_ADMIN` and the kernel `sch_prio`, `sch_netem`, `cls_u32`, and optional `sch_tbf` modules for network conditions
-- Go 1.25 or later only for development outside Docker
+- The `kpl` operator binary; Go 1.25 or later to build it or develop outside Docker
 - An active Swarm manager and an image registry reachable and trusted by every selected node
 
 See the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment) for host preparation, permissions, remote access, storage, and safe shutdown.
@@ -33,21 +33,21 @@ A fixed scenario seed repeats distribution inputs, but does not make execution t
 
 ## Swarm quick start
 
-Run these commands from the **`kpl-v3` source repository root** on the active manager. Replace the image reference with a registry accessible to every node.
+Build the `cmd/kpl-master` operator in the same checkout following the [development guide](https://github.com/k-p2p-lab/kpl-v3/wiki/development#build-and-validate-on-linux), then run these commands from the **`kpl-v3` source repository root** on the active manager. Use `kpl --repo /path/to/kpl-v3 swarm ...` from another directory. Replace the image reference with a registry accessible to every node.
 
 ```sh
-sh scripts/swarm.sh init KPL_IMAGE=registry.example.com/kpl-v3:v3 KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2
-sh scripts/swarm.sh publish
-sh scripts/swarm.sh deploy --workers
-sh scripts/swarm.sh status
-sh scripts/swarm.sh access
-sh scripts/swarm.sh credentials
-sh scripts/swarm.sh scenario
+kpl swarm init KPL_IMAGE=registry.example.com/kpl-v3:v3 KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2
+kpl swarm publish
+kpl swarm deploy --workers
+kpl swarm status
+kpl swarm access
+kpl swarm credentials
+kpl swarm scenario
 ```
 
 Use `--all` instead of `--workers` when the manager must also run an Agent. For a single-node Swarm, set `KPL_MIN_AGENTS=1` during `init` and deploy with `--all`. Open the Controller URL printed by `access`, log in with the `KPL_USER`/`KPL_PASSWORD` shown by `credentials`, then paste the scenario printed by `scenario`. `access` also lists the metrics URL on every selected Agent node. Allow TCP `KPL_AGENT_METRICS_PORT` (default `9091`) from the control node and, when operators open those links directly, from their trusted management network. The helper resolves and pins the current image digest during deployment, so tag updates do not require manual SHA edits. Read the [complete Swarm workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment) before operating or removing a production cluster.
 
-For a monitoring example, run [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml). Follow [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring) and [saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/results) to select the run in Grafana and download its event log and derived metrics. Saved run files remain downloadable after Controller restarts; live execution and counters are not restored from those files. Remove services with `sh scripts/swarm.sh remove`, including when tasks are unhealthy. This deletes services directly without verifying standalone Peer cleanup; finish/cancel runs and download results first for a planned shutdown.
+For a monitoring example, run [`examples/monitoring.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/monitoring.yaml). Follow [monitoring](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring) and [saved results](https://github.com/k-p2p-lab/kpl-v3/wiki/results) to select the run in Grafana and download its event log and derived metrics. Saved run files remain downloadable after Controller restarts; live execution and counters are not restored from those files. Remove services with `kpl swarm remove`, including when tasks are unhealthy. This deletes services directly without verifying standalone Peer cleanup; finish/cancel runs and download results first for a planned shutdown.
 
 ## Documentation
 

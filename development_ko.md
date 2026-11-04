@@ -8,40 +8,50 @@
 
 ## Linux 빌드와 검증
 
-Linux 환경의 저장소 루트에서 [`Makefile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Makefile)의 공통 target을 사용하십시오. `make help`는 Docker에 접속하거나 배포 자격 증명을 읽지 않고 명령을 안내합니다. 인자 없는 `make`는 기존과 같이 애플리케이션을 빌드합니다.
+Go 운영 프로그램의 진입점은 같은 `kpl-v3` 모듈 안의 `cmd/kpl-master`이며 `bin/kpl`로 빌드합니다. 애플리케이션 진입점은 `cmd/kpl`을 유지하고 로컬 런타임 바이너리는 `bin/kpl-runtime`입니다. Controller·Agent·Peer 컨테이너는 계속 런타임 실행 파일을 사용합니다. 운영 프로그램과 런타임 출력 이름을 구분하십시오.
+
+Go 1.25 이상으로 런타임 소스 저장소 루트에서 운영 프로그램을 빌드한 뒤 `bin` 디렉터리를 `PATH`에 추가하십시오.
 
 ```sh
-make help
-make check
+go build -o bin/kpl ./cmd/kpl-master
+export PATH="$PWD/bin:$PATH"
+kpl help
+kpl check
 ```
 
-`make check`는 애플리케이션 빌드와 vet, Go·패치된 PubSub 테스트, Swarm·Make 명령 회귀 검사, UI 테스트를 실행합니다. Go, GNU Make, Bash, Linux coreutils와 Node.js가 필요합니다. 필요한 범위만 검사할 때에는 개별 target을 사용하십시오.
+`--repo DIR` 또는 `KPL_REPO`는 `kpl-v3` checkout을 명시적으로 선택합니다. 생략하면 현재 디렉터리와 상위 디렉터리, 형제 `v3`·`kpl-v3` 디렉터리와 실행 파일 주변을 탐색합니다. 다른 곳에서 운영하려면 `kpl --repo /path/to/kpl-v3 ...`을 사용하십시오. 도움말과 버전 조회는 자격 증명을 읽거나 Docker에 접속하지 않습니다.
 
-| Target | 범위 |
+운영 프로그램은 설정 처리와 Swarm 조정을 Go로 구현하고 Go·Node.js·Docker를 직접 호출합니다. 일반 명령에는 기존 Makefile이나 manager 셸 진입점이 필요하지 않습니다. v3 소스와 배포 자산은 계속 필요합니다. Dockerfile, stack YAML, 모니터링 설정, 예제와 Agent 컨테이너의 부트스트랩은 운영 진입점이 아닌 애플리케이션 입력입니다.
+
+선택한 v3 checkout에서 `kpl check`를 실행하면 운영 프로그램·런타임 빌드, vet, 운영 프로그램을 포함한 전체 Go·패치된 PubSub 테스트와 UI 테스트를 수행합니다. 이 범위에는 Go·Bash·Node.js가 필요하며 Bash는 생성한 자동완성 함수를 회귀 검사할 때 사용합니다. 더 좁은 범위는 다음 명령으로 선택합니다.
+
+| 명령 | 범위 |
 | --- | --- |
-| `make build` | `bin/kpl` 빌드 |
-| `make vet` | Go 정적 검사 |
-| `make test-go` | Go 패키지와 패치된 PubSub KPL/Score 테스트 |
-| `make test` | `test-go` 호환 별칭. 기존 Go 전용 검사 범위 유지 |
-| `make test-swarm` | Agent·배포 검사·설정·manager·Peer network·gateway·Bash 자동완성·Make 명령의 모의 회귀 검사 |
-| `make test-ui` | Node.js UI 회귀 테스트 |
-| `make test-race` | race 검출기를 사용하는 Go 패키지 테스트 |
+| `kpl build` | 운영 프로그램 `bin/kpl`과 런타임 `bin/kpl-runtime` 빌드 |
+| `kpl vet` | 모듈 Go 정적 검사 |
+| `kpl test go` / `kpl test` | 운영 프로그램을 포함한 모듈 전체 Go 패키지와 패치된 PubSub KPL/Score 테스트 |
+| `kpl test swarm` | Docker 응답과 Bash 자동완성을 모의하는 `cmd/kpl-master`·`internal/master` 회귀 검사 |
+| `kpl test ui` | Node.js UI 회귀 테스트 |
+| `kpl test race` | race 검출기를 사용하는 모듈 Go 패키지 테스트 |
+| `kpl test compat` | 보존한 셸·Make 진입점의 명시적 호환 검사. 해당 파일, GNU Make, Bash와 Linux 유틸리티 필요 |
 
 Race 검사는 `check`와 별도로 실행합니다.
 
 ```sh
-make test-race
+kpl test race
 ```
 
-Race target은 `GORACE=atexit_sleep_ms=0`을 설정합니다. Agent 테스트는 Docker 명령을 모의하기 위해 테스트 실행 파일을 여러 번 자식 프로세스로 실행하므로, 각 자식 프로세스가 종료할 때 race 런타임이 기다리는 시간을 없애며 race 검출은 유지합니다. `test-swarm`은 manager suite를 통해 Peer network·gateway 검사를 한 번씩 실행하며 실제 Docker daemon에 접속하지 않습니다.
+Race 명령은 `GORACE=atexit_sleep_ms=0`을 설정합니다. Agent 테스트는 Docker 명령을 모의하기 위해 테스트 실행 파일을 여러 번 자식 프로세스로 실행하므로, 각 자식 프로세스가 종료할 때 race 런타임이 기다리는 시간을 없애며 race 검출은 유지합니다. 네이티브 Swarm 테스트는 실제 Docker daemon에 접속하지 않습니다. 호환 검사는 보존한 진입점을 점검하는 선택적 검사이며 일반 CLI 명령의 의존성이 아닙니다.
 
 실행하지 않고 시나리오를 검증하는 명령은 다음과 같습니다.
 
 ```sh
-make validate SCENARIO=examples/smoke.yaml
+kpl validate --scenario examples/smoke.yaml
 ```
 
-`SCENARIO`를 생략하면 `examples/smoke.yaml`을 사용합니다. Swarm 운영 명령과 Make 별칭은 같은 [명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)을 사용합니다.
+`--scenario`를 생략하면 선택한 런타임 checkout의 `examples/smoke.yaml`을 사용합니다. 명시한 시나리오 경로는 `--repo`가 아닌 호출 당시 작업 디렉터리를 기준으로 해석합니다. Swarm 명령과 설정 파일 경로는 [명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)을 참고하십시오.
+
+기존 Make target은 인자 없는 `make`, `make test`를 포함하여 명령 이름을 호환용으로 유지합니다. Make의 build도 새 구조와 같이 운영 프로그램 `bin/kpl`과 런타임 `bin/kpl-runtime`을 생성합니다. 새 CLI 실행에는 Make를 사용하지 않습니다. `make test-swarm`은 기존 셸 구현을 검사하고 `kpl test swarm`은 네이티브 Go 구현을 검사합니다.
 
 ## Swarm에서 개발 실험 실행
 
@@ -49,25 +59,25 @@ make validate SCENARIO=examples/smoke.yaml
 
 ## 컨테이너와 브라우저 회귀 검사
 
-이미 사용할 수 있는 Linux Docker daemon이 있다면 호스트에 Go를 설치하지 않고 Docker 테스트 target을 실행합니다.
+이미 사용할 수 있는 Linux Docker daemon이 있다면 호스트에 Go를 설치하지 않고 런타임 Docker 테스트 target을 실행합니다.
 
 ```sh
-make test-linux
-# Equivalent when make is unavailable:
+kpl test linux
+# 런타임 저장소 루트에서 직접 실행하는 동등한 명령입니다.
 docker build --target test -t kpl-v3:test .
 ```
 
-[`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile)의 test stage는 Make·Bash·coreutils를 설치하고 같은 `test-swarm`·`test-go` target을 `CGO_ENABLED=0`으로 실행합니다. Bash 자동완성과 Make 명령 회귀 검사도 포함합니다. 셸 테스트는 Docker 응답을 모의합니다. 별도 컨테이너 두 개를 사용하는 네트워크 조건 테스트는 명시적으로 활성화해야 하며 일반 test 빌드에서는 건너뜁니다. 따라서 이 target만으로 실제 Swarm 배치, 호스트 간 연결, 커널 네트워크 조건 동작을 검증한 것은 아닙니다.
+[`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile)의 test stage는 모듈 전체 Go·패치된 PubSub 테스트를 `CGO_ENABLED=0`으로 직접 실행합니다. 생성한 자동완성 회귀에는 Bash를 사용하며 Make나 기존 manager 진입점을 호출하지 않습니다. 운영 프로그램 테스트는 모듈 전체 검사에 포함되며 `kpl test swarm`으로 따로 선택할 수도 있습니다. 이전 진입점과 Agent 부트스트랩의 선택적 검사는 `kpl test compat`로 실행합니다. 별도 컨테이너 두 개를 사용하는 네트워크 조건 테스트는 명시적으로 활성화해야 하며 일반 test 빌드에서는 건너뜁니다. 따라서 이 target만으로 실제 Swarm 배치, 호스트 간 연결, 커널 네트워크 조건 동작을 검증한 것은 아닙니다.
 
 브라우저 로직에는 Docker test target과 별개인 Node.js 회귀 테스트도 있습니다. Node.js가 설치되어 있으면 다음 명령을 실행하십시오.
 
 ```sh
-make test-ui
+kpl test ui
 ```
 
 ## Windows 작업 공간 규칙
 
-Windows에서는 편집과 정적 검사를 수행합니다. Windows 네이티브 `go test`, `go test -c`, 생성된 테스트 실행 파일 또는 이를 호출하는 `make test` 등의 helper를 실행하지 마십시오. 대화형 방화벽·보안·권한 상승 창이 필요한 명령도 실행하지 않습니다. 실행 검증에는 위의 Linux Docker test target이나 기존의 비대화형 Linux 호스트를 사용하십시오. 둘 다 사용할 수 없으면 정적 검사와 실행 검증 여부를 구분하여 보고합니다.
+Windows에서는 편집과 정적 검사를 수행합니다. Windows 네이티브 `go test`, `go test -c`, 생성된 테스트 실행 파일 또는 이를 호출하는 `kpl test`, `make test` 등의 명령을 실행하지 마십시오. 대화형 방화벽·보안·권한 상승 창이 필요한 명령도 실행하지 않습니다. 실행 검증에는 위의 Linux Docker test target이나 기존의 비대화형 Linux 호스트를 사용하십시오. 둘 다 사용할 수 없으면 정적 검사와 실행 검증 여부를 구분하여 보고합니다.
 
 런타임 이미지는 `CGO_ENABLED=0`으로 빌드합니다. 셸 스크립트, Dockerfile과 Makefile은 [`.gitattributes`](https://github.com/k-p2p-lab/kpl-v3/blob/master/.gitattributes)를 통해 LF 줄바꿈을 유지합니다. 런타임 이미지는 빌드한 애플리케이션과 실행 유틸리티를 포함하며 Go나 Node.js 개발 도구를 포함하지 않습니다.
 
