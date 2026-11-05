@@ -6,7 +6,7 @@
 
 **Saved results → Images**에서 백그라운드 분석을 시작합니다. 서버가 로그 읽기·그래프 지표·전파 경로·분포 적합·저장 단계를 처리하고, 완료 데이터를 브라우저가 흰 배경의 가로 1,600px PNG로 만듭니다. **Graph images**는 기본으로 접힌 차트 제목 목록이며, 제목을 펼치면 이미지와 **PNG ↓ / CSV ↓** 링크를 표시합니다. **Analysis tools → Download analysis JSON**으로 서버에 저장된 전체 분석을 받으며 같은 메뉴에서 **Reanalyze**를 사용할 수 있습니다.
 
-PNG를 생성하지 않고 여러 저장 Run의 CSV를 내려받으려면 **Saved results → Select → Download CSV ZIP**을 사용합니다. 내부 ZIP 구성, 완료 분석 재사용, 진행·취소 계약은 [선택 내보내기](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#선택한-결과-다운로드)를 참고하십시오.
+PNG를 생성하지 않고 여러 저장 Run의 CSV를 내려받으려면 **Saved results → Select → Download → CSV ZIP**을 사용합니다. 내부 ZIP 구성, 완료 분석 재사용, 진행·취소 계약은 [선택 내보내기](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#선택한-결과-다운로드)를 참고하십시오.
 
 **Metrics**에서 **Common**(기본값), **GossipSub**, **Kademlia**, **Transport**를 구분해서 표시합니다. Common에는 **Node Count**, 보고 중인 피어 수, 피어 상태와 전체·스트림별 트래픽을 둡니다. Node Count는 각 프로토콜에서 최신 관측 조건을 만족하는 참여 노드 수를 한 차트에서 비교합니다. 프로토콜 활성화 여부와 overlay 보고 조건에 따라 값이 다를 수 있으므로 하나의 합계로 더하지 않습니다. GossipSub에는 전달·전파·점수·제어·mesh 지표를, Kademlia와 Transport에는 각각의 그래프 지표를 표시합니다.
 

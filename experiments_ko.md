@@ -16,6 +16,8 @@
 
 다른 실험이 실행 중이어도 **Run experiment → Run**을 여러 번 제출할 수 있습니다. 접수한 순서대로 Controller 대기열에 들어가며, 한 제출의 반복 회차가 모두 끝난 다음 제출을 실행합니다. 재시도·이어하기·**Add runs**도 같은 대기열을 사용합니다. YAML·seed·상속한 결과 그룹은 접수 시 확정합니다. 브라우저를 닫아도 접수한 작업은 유지됩니다.
 
+저장 시나리오를 한 번에 여러 개 예약하려면 **Saved scenarios → Select**에서 선택하고 시나리오별 **Runs**를 설정한 뒤 **Run selected**를 누릅니다. 선택한 시나리오마다 같은 FIFO에 별도 제출을 등록합니다. 등록 순서·저장 YAML·부분 실패·안전한 재시도는 [선택한 시나리오 실행](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library_ko#선택한-시나리오-실행)을 참고하십시오.
+
 **Experiment progress**에서 대기 중인 배치 앞에 몇 개의 제출이 있는지 표시합니다. 해당 항목의 중지 버튼은 그 제출과 반복 회차만 취소합니다. 실행 중인 배치를 중지하거나 실행이 실패하면 그 배치의 남은 회차만 취소하고, Peer 정리와 최종 telemetry 수집 후 다음 제출로 넘어갑니다. 성공한 단일 Run이 유지한 Peer도 다음 제출 시작 전에 제거합니다. 정리를 확인하지 못하면 다음 제출은 **Waiting for previous Peer cleanup**으로 대기하며, 정리 시도가 실패할 때마다 3초 후 재시도합니다. 그 대기 항목을 취소해도 이후 제출이 정리를 건너뛰지는 않습니다.
 
 예약 대기 시간은 Run 시작 시각·phase timeout·`schedule` 시계에 포함하지 않습니다. Controller 재시작 시 예약한 결과는 `interrupted`로 남으며 **Retry experiment** / **Retry from run**으로 수동 복구합니다. 재시작 후 대기열을 자동 재실행하지 않습니다.
