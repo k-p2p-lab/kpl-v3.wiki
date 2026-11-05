@@ -416,6 +416,34 @@ Local disk synchronization adds I/O work on both Agents and Controller. Use stor
 
 Background job state, completed analysis JSON and compact summaries also live in the Controller volume. Completed work can be reused after restart; unfinished/canceled work is resubmitted. Ordinary run ZIPs do not include these caches; see [analysis and image retention](https://github.com/k-p2p-lab/kpl-v3/wiki/results#analysis-and-image-retention) for preservation boundaries.
 
+#### Archive directory permissions
+
+The supplied image fixes the non-root `kpl` user at **UID 100, GID 101**, including numeric `USER 100:101`. It creates `data/current-run`, `data/runs` and `agent` with that ownership in the image so a new empty Controller volume receives prepared directories. Image rebuilds retain the same identity. An existing volume or NAS mount retains its own ownership and ACLs; verify access for the actual container user, including any deployment override:
+
+```sh
+docker exec CONTROLLER_ID sh -c 'id; ls -ldn /var/lib/kpl/data/runs; ls -ln /var/lib/kpl/data/runs/.kpl-store-id'
+```
+
+`confirm archive reconnect identity: ... .kpl-store-id: permission denied` means the Controller cannot access or create the archive identity. Host login or Agent root access does not establish Controller access. Grant the Controller UID/GID permission to create files and directories, write and rename objects, and remove transferred/deleted entries. Existing archive objects must be readable. Identity read/create/write failures include the effective Controller UID/GID and target path.
+
+For a KPL archive directory used by **UID 100, GID 101**, the following changes only that directory's ownership and grants its owner directory access. Use the actual values from `id` for a custom image or user override, and run Docker with the privileges required on the host:
+
+```sh
+docker exec --user 0:0 CONTROLLER_ID sh -c \
+  'chown 100:101 /var/lib/kpl/data/runs && chmod u+rwx /var/lib/kpl/data/runs'
+```
+
+This is not recursive. If the NAS rejects it with `Operation not permitted`, apply the ownership or ACL on the NAS to the mapped Controller identity. NFS root squashing and server ACLs can restrict container root as well; check the export's identity mapping. Check existing Run directories separately if a later transfer reports a permission error there.
+
+Confirm file creation as the normal Controller user, then choose **Reconnect archive → Confirm reconnect**:
+
+```sh
+docker exec CONTROLLER_ID sh -c \
+  'archive_probe=$(mktemp /var/lib/kpl/data/runs/.kpl-write-check.XXXXXX) && rm -- "$archive_probe"'
+```
+
+When a confirmed reconnect candidate has no identity file, the archive worker now checks temporary-file creation, write/sync, rename and removal before hashing historic objects or accepting a new identity. The probe does not publish an identity or modify result data, and its NAS I/O holds no Controller persistence lock. A permission failure reports the actual UID/GID immediately. Keep the NAS ownership/ACL across remounts and replacements; the application cannot grant itself access denied by the NAS. Preserve identity files. The storage-status tooltip retains the full reconnect failure and current status when the inline text is shortened.
+
 ## Validation Scope
 
 Use `kpl test swarm` for native Go command, generated Bash completion, Agent container bootstrap and optional Make bootstrap regressions. These checks simulate Docker responses, including unhealthy tasks, missing history, ownership conflicts, cleanup retries and restart ordering. `kpl test linux` runs all Go and patched PubSub tests in the Docker test stage. These tests do not deploy a real cluster. See [development checks](https://github.com/k-p2p-lab/kpl-v3/wiki/development#container-and-browser-regression-checks) for scope and dependencies.

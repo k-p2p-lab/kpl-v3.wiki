@@ -418,6 +418,36 @@ Controller 데이터 디렉터리에 쓸 수 없으면 시작이 실패합니다
 
 백그라운드 분석의 상태·완료 JSON·비교 요약도 Controller 볼륨에 보존됩니다. 완료 결과는 재시작 후 재사용하며 미완료·취소 작업은 다시 접수합니다. 일반 실행 ZIP에는 이 분석 캐시가 포함되지 않으므로 보존 경계는 [분석 파일과 이미지](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#분석-파일과-이미지-보존)를 참고하십시오.
 
+<a id="archive-directory-permissions"></a>
+
+#### 아카이브 디렉터리 권한
+
+제공 이미지는 일반 사용자 `kpl`을 **UID 100, GID 101**과 숫자 `USER 100:101`로 고정합니다. 이미지 안의 `data/current-run`, `data/runs`, `agent`도 해당 소유권으로 생성하여 새 빈 Controller volume에 준비된 디렉터리가 복사되도록 합니다. 이미지 재빌드 후에도 같은 사용자를 유지합니다. 기존 volume이나 NAS 마운트는 자체 소유권·ACL을 유지하므로 배포에서 사용자를 재정의한 경우를 포함해 실제 컨테이너 사용자의 접근 권한을 확인하십시오.
+
+```sh
+docker exec CONTROLLER_ID sh -c 'id; ls -ldn /var/lib/kpl/data/runs; ls -ln /var/lib/kpl/data/runs/.kpl-store-id'
+```
+
+`confirm archive reconnect identity: ... .kpl-store-id: permission denied`는 Controller가 아카이브 식별 파일에 접근하거나 생성할 수 없다는 뜻입니다. 호스트 로그인 사용자나 Agent root의 접근 권한이 Controller의 권한을 뜻하지는 않습니다. Controller UID/GID에 파일·디렉터리 생성, 객체 쓰기·이름 변경, 이관·삭제 항목 제거 권한을 허용하십시오. 기존 아카이브 객체의 읽기 권한도 필요합니다. 식별 파일 읽기·생성·쓰기 오류에는 실제 Controller UID/GID와 대상 경로를 표시합니다.
+
+**UID 100, GID 101**이 사용하는 KPL 아카이브 디렉터리에는 다음과 같이 해당 디렉터리의 소유권만 변경하고 소유자의 디렉터리 접근을 허용할 수 있습니다. 사용자 지정 이미지나 사용자 재정의에서는 `id`의 실제 값으로 바꾸고 호스트에서 Docker 접근에 필요한 권한으로 실행하십시오.
+
+```sh
+docker exec --user 0:0 CONTROLLER_ID sh -c \
+  'chown 100:101 /var/lib/kpl/data/runs && chmod u+rwx /var/lib/kpl/data/runs'
+```
+
+하위 항목을 재귀적으로 변경하지 않습니다. NAS가 `Operation not permitted`로 거부하면 NAS 자체에서 매핑된 Controller 사용자에 소유권이나 ACL을 적용하십시오. NFS root squashing이나 서버 ACL은 컨테이너 root도 제한할 수 있으므로 export의 사용자 매핑을 확인하십시오. 이후 기존 Run 디렉터리에서 권한 오류가 발생하면 해당 경로의 권한을 별도로 확인하십시오.
+
+일반 Controller 사용자로 파일 생성을 확인한 뒤 **Reconnect archive → Confirm reconnect**를 선택하십시오.
+
+```sh
+docker exec CONTROLLER_ID sh -c \
+  'archive_probe=$(mktemp /var/lib/kpl/data/runs/.kpl-write-check.XXXXXX) && rm -- "$archive_probe"'
+```
+
+확인한 재연결 대상에 식별 파일이 없으면 보관 작업자가 과거 객체를 해시하거나 새 식별자를 받아들이기 전에 임시 파일 생성·쓰기/동기화·이름 변경·삭제를 검사합니다. 검사는 식별자를 발행하거나 결과 데이터를 수정하지 않으며 NAS I/O 중 Controller 저장 잠금을 잡지 않습니다. 권한 오류에는 실제 UID/GID를 즉시 표시합니다. 재마운트·저장소 교체 때도 NAS 소유권·ACL을 유지하십시오. NAS가 거부한 접근 권한을 애플리케이션 스스로 부여할 수는 없습니다. 식별 파일은 보존하며 저장 상태 문구가 축약되어도 마우스를 올리면 재연결 실패와 현재 상태의 전문을 확인할 수 있습니다.
+
 ## 검증 범위
 
 `kpl test swarm`은 네이티브 Go 명령·생성한 Bash 자동완성·Agent 컨테이너 부트스트랩과 선택적 Make 부트스트랩 회귀를 검사합니다. Docker 응답을 모의하여 비정상 task·이력 부재·소유권 충돌·정리 재시도·재시작 순서를 확인합니다. `kpl test linux`는 Docker test stage에서 전체 Go·패치된 PubSub 검사를 실행합니다. 실제 클러스터를 배포하는 검사는 아닙니다. 범위와 의존성은 [개발 검사](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#컨테이너와-브라우저-회귀-검사)를 참고하십시오.
