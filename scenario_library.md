@@ -42,9 +42,15 @@ Registration is not an all-or-nothing transaction. If a read or submission fails
 
 ## Download selected scenarios
 
-In **Saved scenarios**, choose **Select**, check the desired items, and choose **Download → Scenarios ZIP**. **Select visible** selects the current group/search matches. The ZIP contains one `<saved scenario name>.yaml` per selected record, with its stored YAML unchanged. Unsaved editor changes are excluded. Filenames preserve Unicode, replace unsafe characters, shorten long names, and add numeric suffixes when names collide. Extract the YAML files to import them with **Choose files**; group membership is not part of the YAML export.
+In **Saved scenarios**, choose **Select**, check the desired items, and choose **Actions → Scenarios ZIP**. **Select visible** selects the current group/search matches. The ZIP contains one `<saved scenario name>.yaml` per selected record, with its stored YAML unchanged. Unsaved editor changes are excluded. Filenames preserve Unicode, replace unsafe characters, shorten long names, and add numeric suffixes when names collide. Extract the YAML files to import them with **Choose files**; group membership is not part of the YAML export.
 
 Preparation and download limits are defined in the [bulk download API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#bulk-downloads).
+
+## Delete selected scenarios
+
+Choose **Select**, check saved scenarios or use **Select visible**, then choose **Actions → Delete selected…**. Review the total count and the preview of up to ten names and IDs before confirming. Cancel keeps selection. Successful items leave the list; unresolved items stay selected for retry. An uncertain request stops later requests, and retrying an already absent record confirms completion. The 2,000-item selection limit applies; earlier deletions are not rolled back.
+
+Deleting saved scenarios preserves experiment results and the current editor draft. If the loaded saved record is deleted, the draft becomes unsaved; saving it creates a new record. Group membership is removed through the existing scenario deletion API. Results produced from those scenarios are retained.
 
 ## Shared groups
 

@@ -410,6 +410,8 @@ Controller 데이터 volume은 로컬에 유지하고 필요하면 `/var/lib/kpl
 
 `KPL_RUN_MIN_FREE_BYTES` 기본값은 `1073741824`(1 GiB)이며 `kpl swarm configure`로 보존합니다. NAS 용량이 아닌 Run 시작 전과 실행 중 로컬 여유 공간을 검사합니다. 기준보다 작으면 배치는 Run 사이에서 대기하고, 활성 Run에서 공간 부족·기록 오류를 감지하면 실패 처리와 정리를 수행합니다. `0`은 여유 공간 검사만 끄며 쓰기 오류는 계속 실패로 처리합니다. 설정 변경은 정상 배포 절차로 반영하십시오. NAS 장애 동안 미보관 결과가 로컬에 쌓일 수 있으므로 가장 큰 Run과 예상 대기 분량을 수용하도록 로컬 volume을 준비해야 합니다.
 
+백그라운드 아카이브 처리량은 `kpl swarm configure KPL_ARCHIVE_MIB_PER_SECOND=0` 또는 양의 정수로 설정하고 정상 Controller 재배포로 반영합니다. 기본값·단위·제한 해제·실험 중 대기 규칙은 [아카이브 저장소](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관)가 정의합니다. Controller 시작 때 설정을 읽으므로 현재 전송의 속도를 즉시 변경하지는 않습니다.
+
 Controller 데이터 디렉터리에 쓸 수 없으면 시작이 실패합니다. 실행 메타데이터는 임시 파일에 쓴 뒤 같은 파일시스템에서 rename하여 부분 JSON 읽기를 방지하며 이벤트 batch는 append 후 디스크 동기화를 마쳐야 수신 확인합니다. 접수 예약·Agent 소유 정보·제출 키는 확정 경계에서 동기화하고 Run 종료 시 원본 로그도 동기화합니다. 개별 진행 상태 갱신을 모두 강제 동기화하지는 않으므로 갑작스러운 전원 장애 시 메타데이터가 interrupted로 남을 수 있습니다. 재시작 후 보존 결과에 접근할 수 있지만 실시간 실행과 counter는 복원하지 않습니다.
 
 각 Agent는 노드 로컬 `<stack>_agent-data` volume을 `/var/lib/kpl/agent`에 마운트합니다. `telemetry-spool/`에 수락했지만 Controller 수신 확인 전인 이벤트를 보존하여 서비스 교체·재시작 뒤 재전송합니다. 로컬 영구 저장소에 두고 노드 백업에 포함하며 task 교체 시 유지하십시오. 다른 Swarm 노드로 복제하는 volume은 아닙니다. 기존 마운트 없는 Agent의 메모리 큐는 소급 보존되지 않으므로 업데이트 때 정상 종료를 사용하십시오.
