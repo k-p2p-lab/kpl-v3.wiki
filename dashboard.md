@@ -8,7 +8,7 @@ Open the Controller address from `bin/kpl swarm access` and log in with the conf
 
 ## Built-in Dashboard visualization
 
-Use the tabs beneath **Metrics** to switch between **Network Overview**, **Exp Progress**, **Agent Status**, **Recent Network Events**, and **Saved Results**. One workspace is displayed at a time; the metrics row remains available above every tab. Keyboard users can use **Skip to dashboard** to move past the header.
+Use the tabs beneath **Metrics** to switch between **Network Overview**, **Exp Progress**, **Agent Status**, **Controller & Services**, **Recent Network Events**, and **Saved Results**. One workspace is displayed at a time; the metrics row remains available above every tab. Keyboard users can use **Skip to dashboard** to move past the header.
 
 The header's **Tools** menu contains **Prometheus**, **Grafana**, and **Log out**. Secondary actions are grouped in menus such as **More**. Open a menu with Enter/Space; Up/Down and Home/End move between available actions. Escape closes it and returns focus to its button. Clicking outside also closes it.
 
@@ -35,14 +35,15 @@ When a run finishes, fails or is canceled, its carousel measurements reset to th
 | Tab | Contents |
 | --- | --- |
 | Network Overview | Live topology, layers, camera controls, and Peer details |
-| Exp Progress | Runs, phase/job progress, finish estimates, and stop controls |
+| Exp Progress | Execution queue, phase/job progress, finish estimates, and stop controls |
 | Agent Status | Agent health, capacity settings, and metrics links |
+| Controller & Services | Controller and supporting service status and resource usage |
 | Recent Network Events | Recent Peer activity and delivery events |
 | Saved Results | Search, recovery, downloads, analysis, and deletion |
 
 Click or tap a tab to open its full-width workspace. With a tab focused, use Left/Right arrows to switch tabs or Home/End to select the first/last tab; Tab moves into the selected panel. On small screens, the tab bar scrolls horizontally. Panel Collapse/Expand controls are no longer used.
 
-The URL records the selected tab (`#network`, `#experiments`, `#agents`, `#events`, or `#results`), so reload, direct links, and browser Back/Forward restore that view. Without a tab in the URL, Network Overview opens first. Submitting a run from the scenario editor, or continuing/retrying a saved batch, opens Exp Progress.
+The URL records the selected tab (`#network`, `#experiments`, `#agents`, `#services`, `#events`, or `#results`), so reload, direct links, and browser Back/Forward restore that view. Without a tab in the URL, Network Overview opens first. Submitting a run from the scenario editor, or continuing/retrying a saved batch, opens Exp Progress.
 
 The **Overview** switch starts **Off** on every page load. Turn it **On** to fetch detailed topology and create the graph. While Off, Peer population and experiment metrics stay live without graph computation or rendering. Switching tabs does not enable it. Turning it Off releases graph data and selection; see [topology controls](https://github.com/k-p2p-lab/kpl-v3/wiki/topology#read-the-graph).
 
@@ -52,15 +53,15 @@ The **Overview** switch starts **Off** on every page load. Turn it **On** to fet
 
 The reboot operation waits in the same queue as experiments and analyses. **Reboot requested** records acceptance; **Reboot confirmed** requires an observed new host boot ID. **Outcome unknown** must not be retried automatically. The Controller holds target hosts out of new placement even if their Agent ID changes; inspect their return and explicitly enable them after the operation. An Agent's ordinary disable switch alone does not stop its existing Peers. See [host reboot deployment](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#optional-linux-host-reboot) for the opt-in and Linux host requirements.
 
-**Exp Progress → Execution queue** shows experiment submissions, Run analyses, batch mean analyses and host reboot operations in FIFO order. Each experiment's repetitions occupy one slot. **View** opens analysis or reboot status; **Cancel** cancels the selected task, retaining an active slot until cleanup completes. Later experiment finish estimates remain unknown while a preceding analysis or host reboot has unknown duration. Completed Run history and its existing stop/recovery controls remain below. **Exp Progress → Refresh** performs the same saved-result list refresh as **Saved Results → Refresh**; both share the request and busy state. Refresh preserves filters, open result groups and the last loaded list on failure.
+**Exp Progress → Execution queue** shows experiment submissions, Run analyses, batch mean analyses and host reboot operations in FIFO order in a fixed-height horizontal row. Scroll or swipe sideways, or use **Previous queue tasks / Next queue tasks**. Each experiment's repetitions occupy one card; its details show the current repetition, phase/job progress, Run and group finish estimates, integrity warnings, errors and snapshot download. Long details scroll within the card. **Stop** or **Stop batch** stops the running experiment; **Cancel** cancels a queued task. **View** opens analysis or reboot status. An active slot remains until cleanup completes. Later experiment finish estimates remain unknown while a preceding analysis or host reboot has unknown duration. Completed runs and recovery actions are in **Saved Results**, without a duplicate Run list below the queue. **Exp Progress → Refresh** performs the same saved-result list refresh as **Saved Results → Refresh**; both share the request and busy state. Refresh preserves filters, open result groups and the last loaded list on failure.
 
-**Agent Status** presents the Agent + Peers, Agent only, and Peers only summaries above the Agent table, followed by **Controller & Services**. Tables scroll within their sections; measurement explanations can be expanded beside each section. Partial samples retain measured usage and show counts such as **46/47 containers**. See [resource scope and units](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring#kpl-cpu-and-memory) for CPU normalization, coverage, and memory definitions.
+**Agent Status** presents the Agent + Peers, Agent only, and Peers only summaries above the Agent table. **Controller & Services** is a separate top-level tab for the Controller and supporting services. These sections use the page's normal vertical flow, without internal table sliders: values wrap on wide screens and rows become labelled cards on narrow screens. Measurement explanations can be expanded beside each section. Partial samples retain measured usage and show counts such as **46/47 containers**. See [resource scope and units](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring#kpl-cpu-and-memory) for CPU normalization, coverage, and memory definitions.
 
 - **More → Current CSV** downloads the latest resource values.
 - Open **Measurement & exports** to use **Start measurement → Stop**. Select a completed interval, then use **Actions → Interval CSV** or **Interval summary CSV**. The same menu contains **Delete interval**.
 - In **Resource history**, choose a period and use **Export → History CSV** or **Summary CSV**.
 
-The measurement status remains visible while **Measurement & exports** is collapsed. The shared interval survives page reloads and Controller restarts, ends after at most 24 hours, and uses retained Prometheus samples. Refresh, measurement errors, and CSV feedback remain visible outside the collapsed controls.
+Measurement and export controls remain in **Agent Status**; **Controller & Services** links to them. The measurement status remains visible while **Measurement & exports** is collapsed. The shared interval survives page reloads and Controller restarts, ends after at most 24 hours, and uses retained Prometheus samples. Refresh, measurement errors, and CSV feedback remain visible outside the collapsed controls.
 
 **Saved Results** keeps **Images** and the ZIP download on each run, and **Analyze batch mean** on batch headers. Open that row's **More** menu for available **Add runs**, **Retry**, **Continue remaining**, or deletion actions. Expand a batch to access its individual runs. The same controls remain available on narrow screens without stacking every action above the results.
 
