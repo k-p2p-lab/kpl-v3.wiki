@@ -481,6 +481,37 @@ Controller records, network-manager recovery state, Prometheus time series, and 
 
 Keep the Controller data volume local, with only its `/var/lib/kpl/data/runs` subdirectory mounted on the NAS when desired. Active recording and a small archive metadata index use `/var/lib/kpl/data/current-run`. NAS copies, verification, and deletion run independently of experiment persistence; pending files survive service recreation. Preserve both directories and hidden storage/deletion manifests when backing up. Existing NAS results are indexed asynchronously after restart. See [result storage](https://github.com/k-p2p-lab/kpl-v3/wiki/results#local-recording-and-archive-storage).
 
+Set **`KPL_ARCHIVE_HOST_PATH`** to persist an external archive directory in the CLI's deployment configuration. Its default is empty: the supplied stack continues to use `runs/` inside the local Controller data volume. A configured value adds a direct read/write bind mount from that directory on **`KPL_CONTROL_NODE_ID`** to `/var/lib/kpl/data/runs`, while retaining the existing parent data volume and local `current-run/`. Both `kpl swarm deploy` and `kpl swarm restart` validate and apply the same generated Compose override. The setting is reapplied on later deployments; the private temporary override is removed when the command returns.
+
+The source must be an absolute, normalized Linux directory path other than `/`, without trailing slashes, `.`/`..` components or control characters. Spaces, dollar signs and quotes are literal path characters; use normal shell quoting when passing them to `kpl config set`. Paths are resolved on the control node, including with a remote Docker context. The CLI does not inspect or create the path on the operator's machine, mount a NAS, or verify that an existing host directory is backed by the intended NAS. Prepare the host mount before starting Controller tasks, verify its source and a known archived Run, and grant the Controller UID/GID the [archive permissions](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#archive-directory-permissions) described below. A host mount visible through an alternate Docker data-root path does not establish that the Controller sees it.
+
+**Before changing an existing deployment, preserve and inspect both the current Controller volume's `runs/` and the intended NAS archive.** An earlier missing NAS mount may have left newly archived payloads in the local volume and already removed their `current-run/` logs. The new bind hides that underlying local archive directory; it does not copy, merge or remove it. Perform any migration with writers stopped, compare manifests and immutable objects using their recorded size and SHA-256, and resolve conflicting names without blindly overwriting either copy. Changing the mount alone cannot merge those datasets.
+
+When both archives have stopped writers and their Run directory names do not overlap, the following example copies the default `kpl` stack's local archive without overwriting existing NAS files or deleting local data. The root-only exclusion preserves the NAS identity and skips private staging directories; manifests inside each Run are included. Ensure the NAS has enough free space first. The second command performs a read-only content comparison; continue only if it succeeds with no differences or errors. Archives with overlapping Run names require manifest/object reconciliation before using this procedure.
+
+```sh
+rsync -rlt --info=progress2 --ignore-existing --exclude='/.*' \
+  /var/lib/docker/volumes/kpl_controller-data/_data/runs/ /mnt/nas/kpl/runs/
+rsync -rlcn --out-format='%i %n' --exclude='/.*' \
+  /var/lib/docker/volumes/kpl_controller-data/_data/runs/ /mnt/nas/kpl/runs/
+```
+
+After verifying the archive contents and completing any required migration, apply the setting through planned maintenance:
+
+```sh
+# On the control node, verify the intended archive filesystem first.
+findmnt -T /mnt/nas/kpl/runs -o TARGET,SOURCE,FSTYPE
+# After preserving/migrating existing archives, save the control-node directory.
+kpl config set KPL_ARCHIVE_HOST_PATH=/mnt/nas/kpl/runs
+kpl swarm restart
+# On the node running the Controller, verify the actual container mounts.
+docker inspect CONTROLLER_ID --format '{{range .Mounts}}{{println .Type .Source "->" .Destination}}{{end}}'
+```
+
+Verify the new Controller sees the intended NAS filesystem at `runs` and local storage at `current-run`. If the destination identity differs, use the Dashboard's verified archive reconnection after confirming these paths. Keep the original local archive until the Controller's referenced-object size and SHA-256 verification has completed. The manual copy and bind configuration do not reclaim that local backup's space automatically.
+
+For an initial deployment, set the same key with `kpl config init` or `kpl config set`, then use `kpl swarm deploy`. To return deliberately to the local archive, set `kpl config set KPL_ARCHIVE_HOST_PATH=` and apply it through planned restart. Removing the direct bind exposes the retained local volume's `runs/` again; it does not import NAS data or rewrite archive references. Changing or clearing the path can therefore leave previously archived objects unavailable. Preserve the original data and identity markers, and follow [verified reconnection and recovery](https://github.com/k-p2p-lab/kpl-v3/wiki/results#local-recording-and-archive-storage) when the visible destination changes.
+
 `KPL_RUN_MIN_FREE_BYTES` defaults to `1073741824` (1 GiB) and is persisted by `kpl config set`. It checks local free space before and during a run, not NAS capacity. A batch waits between runs when below this threshold; an active run fails and cleans up if a periodic check detects low space or recording failure. `0` disables free-space checks, but write errors still fail the run. Apply setting changes through normal deployment. NAS unavailability can still consume local space as pending results accumulate, so size the local volume for the largest run and the expected backlog.
 
 Configure background archive throughput with `kpl config set KPL_ARCHIVE_MIB_PER_SECOND=0` (or a positive integer) and apply it with normal Controller redeployment. The default, units, unlimited mode and experiment-pause rules are defined in [archive storage](https://github.com/k-p2p-lab/kpl-v3/wiki/results#local-recording-and-archive-storage). Changes are read at Controller startup; the current transfer does not change speed in place.

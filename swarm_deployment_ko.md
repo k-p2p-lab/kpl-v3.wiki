@@ -485,6 +485,37 @@ Controller 기록, Prometheus 시계열과 Grafana 데이터는 `KPL_CONTROL_NOD
 
 Controller 데이터 volume은 로컬에 유지하고 필요하면 `/var/lib/kpl/data/runs` 하위 디렉터리만 NAS에 마운트하십시오. 실행 중 기록과 작은 보관 인덱스는 `/var/lib/kpl/data/current-run`을 사용합니다. NAS 복사·검증·삭제는 실험 저장과 독립적으로 처리하며 미보관 파일은 서비스 재생성 후에도 유지합니다. 두 디렉터리와 숨김 저장·삭제 manifest를 함께 백업해야 합니다. 기존 NAS 결과는 재시작 후 비동기 인덱스로 발견합니다. [결과 저장소](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관)를 참고하십시오.
 
+외부 아카이브 디렉터리를 CLI 배포 설정에 보존하려면 **`KPL_ARCHIVE_HOST_PATH`**를 지정합니다. 기본값은 빈 문자열이며 제공 stack은 기존처럼 로컬 Controller 데이터 volume 안의 `runs/`를 사용합니다. 값을 지정하면 **`KPL_CONTROL_NODE_ID`** 호스트의 해당 디렉터리를 `/var/lib/kpl/data/runs`에 읽기·쓰기 bind mount로 직접 연결하고 기존 상위 데이터 volume과 로컬 `current-run/`은 유지합니다. `kpl swarm deploy`와 `kpl swarm restart`는 같은 임시 Compose override를 검증하고 적용합니다. 이후 배포에서도 설정을 다시 적용하며, 임시 override는 비공개 권한으로 만들고 명령 반환 시 제거합니다.
+
+원본은 `/` 자체가 아닌 정규화된 Linux 절대 디렉터리 경로여야 하며 마지막 `/`, `.`/`..` 경로 요소와 제어 문자를 허용하지 않습니다. 공백·달러 기호·따옴표는 경로의 실제 문자로 처리하며 `kpl config set`에 전달할 때 일반적인 셸 인용을 사용하십시오. 원격 Docker context로 실행해도 경로는 control 노드에서 해석합니다. CLI는 운영자 컴퓨터에서 해당 경로의 존재를 검사하거나 만들지 않으며 NAS를 마운트하거나 기존 호스트 디렉터리가 의도한 NAS인지 검증하지 않습니다. Controller task를 시작하기 전에 호스트 마운트를 준비하고 원본과 알려진 보관 Run을 확인하며 아래 [아카이브 권한](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#archive-directory-permissions)을 Controller UID/GID에 허용하십시오. 다른 Docker data-root 경로에 마운트가 보인다는 사실만으로 Controller에서도 보인다고 판단하지 마십시오.
+
+**기존 배포의 경로를 바꾸기 전에 현재 Controller volume의 `runs/`와 대상 NAS 아카이브를 모두 보존하고 확인하십시오.** 이전에 NAS 마운트가 빠졌다면 최근 보관 데이터가 로컬 volume에 쓰이고 해당 `current-run/` 로그는 이미 정리됐을 수 있습니다. 새 bind는 이 로컬 아카이브 디렉터리를 가리며 복사·병합·삭제하지 않습니다. 데이터 이관은 writer를 중지한 상태에서 manifest와 불변 객체의 기록된 크기·SHA-256을 비교하고, 이름이 충돌해도 어느 사본이든 무조건 덮어쓰지 않고 해결해야 합니다. 마운트만 바꾸면 두 데이터 집합이 병합되지는 않습니다.
+
+양쪽 아카이브의 writer를 중지했고 Run 디렉터리 이름이 겹치지 않는 경우, 다음 예제로 기본 `kpl` stack의 로컬 아카이브를 복사할 수 있습니다. 기존 NAS 파일을 덮어쓰거나 로컬 데이터를 삭제하지 않습니다. 루트에만 적용하는 제외 규칙은 NAS 식별자를 보존하고 비공개 준비 디렉터리를 건너뛰며, 각 Run 안의 manifest는 포함합니다. 먼저 NAS 여유 공간을 확인하십시오. 두 번째 명령은 읽기 전용 내용 비교이며, 차이나 오류 없이 성공한 경우에만 다음 단계로 진행합니다. Run 이름이 겹치는 아카이브는 이 절차 전에 manifest·객체를 대조하고 병합해야 합니다.
+
+```sh
+rsync -rlt --info=progress2 --ignore-existing --exclude='/.*' \
+  /var/lib/docker/volumes/kpl_controller-data/_data/runs/ /mnt/nas/kpl/runs/
+rsync -rlcn --out-format='%i %n' --exclude='/.*' \
+  /var/lib/docker/volumes/kpl_controller-data/_data/runs/ /mnt/nas/kpl/runs/
+```
+
+아카이브 내용을 확인하고 필요한 이관을 마친 뒤 계획된 유지보수로 적용합니다.
+
+```sh
+# 먼저 control 노드에서 대상 아카이브 파일시스템을 확인합니다.
+findmnt -T /mnt/nas/kpl/runs -o TARGET,SOURCE,FSTYPE
+# 기존 아카이브의 보존·이관을 마친 뒤 control 노드 디렉터리를 저장합니다.
+kpl config set KPL_ARCHIVE_HOST_PATH=/mnt/nas/kpl/runs
+kpl swarm restart
+# Controller가 실행 중인 노드에서 실제 컨테이너 마운트를 확인합니다.
+docker inspect CONTROLLER_ID --format '{{range .Mounts}}{{println .Type .Source "->" .Destination}}{{end}}'
+```
+
+새 Controller에서 `runs`는 의도한 NAS 파일시스템이고 `current-run`은 로컬 저장소인지 확인하십시오. 대상 식별자가 다르면 이 경로들을 확인한 뒤 대시보드의 검증된 아카이브 재연결을 사용합니다. Controller가 참조하는 객체의 크기·SHA-256 검증을 마칠 때까지 기존 로컬 아카이브는 유지하십시오. 수동 복사와 bind 설정이 이 로컬 백업의 디스크 공간을 자동으로 반환하지는 않습니다.
+
+최초 배포에서는 같은 키를 `kpl config init` 또는 `kpl config set`에 지정하고 `kpl swarm deploy`를 사용합니다. 로컬 보관으로 의도적으로 돌아가려면 `kpl config set KPL_ARCHIVE_HOST_PATH=`를 저장하고 계획된 재시작으로 적용합니다. 직접 bind를 제거하면 기존 로컬 volume의 `runs/`가 다시 보이지만 NAS 데이터를 가져오거나 아카이브 참조를 바꾸지는 않습니다. 따라서 경로를 바꾸거나 비우면 이전에 보관한 객체를 사용할 수 없게 될 수 있습니다. 원본 데이터와 식별 파일을 보존하고 보이는 대상이 바뀔 때는 [검증된 재연결·복구](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관) 절차를 따르십시오.
+
 `KPL_RUN_MIN_FREE_BYTES` 기본값은 `1073741824`(1 GiB)이며 `kpl config set`로 보존합니다. NAS 용량이 아닌 Run 시작 전과 실행 중 로컬 여유 공간을 검사합니다. 기준보다 작으면 배치는 Run 사이에서 대기하고, 활성 Run에서 공간 부족·기록 오류를 감지하면 실패 처리와 정리를 수행합니다. `0`은 여유 공간 검사만 끄며 쓰기 오류는 계속 실패로 처리합니다. 설정 변경은 정상 배포 절차로 반영하십시오. NAS 장애 동안 미보관 결과가 로컬에 쌓일 수 있으므로 가장 큰 Run과 예상 대기 분량을 수용하도록 로컬 volume을 준비해야 합니다.
 
 백그라운드 아카이브 처리량은 `kpl config set KPL_ARCHIVE_MIB_PER_SECOND=0` 또는 양의 정수로 설정하고 정상 Controller 재배포로 반영합니다. 기본값·단위·제한 해제·실험 중 대기 규칙은 [아카이브 저장소](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관)가 정의합니다. Controller 시작 때 설정을 읽으므로 현재 전송의 속도를 즉시 변경하지는 않습니다.
