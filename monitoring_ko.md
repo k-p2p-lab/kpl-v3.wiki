@@ -130,11 +130,17 @@ Live `session-window-v1` 지표는 세션 증거를 보존하면서 별도의 le
 
 Agent는 Peer 컨테이너 제거가 확인되면 실패한 프로세스까지 포함해 토폴로지·점수 snapshot을 해제합니다. Controller가 확인한 종료 이력은 최근 64개만 메모리에 남기고 오래된 축약 식별자와 실행 세대 차단 정보는 Agent **로컬** `peer-history/`에 보관합니다. `runs` 아래가 아닙니다. 종료 Peer는 개별 JSON 파일 대신 bbolt DB 파일 하나인 `peer-history/nodes`에 보관하고, `runs/`와 `fences/`에는 실행별 정보만 둡니다. 디스크 키로 조회하며 Controller 재등록 시에도 전체 이력을 Go heap에 다시 올리지 않고 제한된 페이지로 복구합니다. 네트워크 전송 중에는 DB 트랜잭션을 유지하지 않습니다. 미확인 종료 기록과 제거 실패 컨테이너는 버리지 않습니다. 정리를 기다리는 완료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 전달/저장소 복구 전까지 신규 생성에 `503`을 반환하고 기존 Peer는 계속 실행합니다. 중복 ID 및 세대 차단 검사를 유지하려면 Agent 데이터 볼륨을 보존하십시오.
 
+Peer 실패 오류를 `kpl_local_cleanup_pending` 및 여유 용량과 함께 확인하십시오. 실패한 Peer의 제거가 이미 끝났을 수도 있고 정상 중지의 컨테이너 제거가 아직 진행 중일 수도 있습니다. 정리 성공이 원래 프로세스 실패를 지우면 안 됩니다. 이 구분과 용량 반환 규칙은 [종료 동작](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#장애업데이트종료)에 정의합니다.
+
 첫 시작 시 기존 `peer-history/nodes/` JSON을 제한된 batch로 복사·검증하고 경로를 원자적으로 교환하여 DB를 설치합니다. 이 변환에는 rename-exchange를 지원하는 Linux 파일시스템이 필요하며 실패하면 원본을 남기고 시작 오류를 보고합니다. 기존 디렉터리는 `nodes.migrating/`가 되며 유지보수 작업이 DB와 대조하여 일치하는 파일을 회당 최대 128개씩 정리합니다. 재시작 후에도 정리를 이어갑니다. 변환된 `nodes` 경로는 디렉터리를 기대하는 구버전 Agent의 시작을 막아 중복 ID 차단 정보가 조용히 누락되는 것을 방지합니다. 이 형식을 지원하는 Agent를 계속 사용해야 하며 telemetry 전달을 끝내더라도 변환된 이력을 구버전 이미지로 읽을 수는 없습니다.
 
 Agent `/metrics`에서 `kpl_local_history_records{kind="peers"|"run_fences"}`, `kpl_local_history_retired_total{kind="peers"|"run_fences"}`, `kpl_local_history_cleanup_errors_total`을 제공하며 모두 `agent_id` 라벨을 사용합니다. 정상 상태에서 확인된 기록은 Peer 64개·차단 캐시 128개로 정리되고 진행 중인 확인/정리 작업만큼 일시적으로 늘 수 있습니다. `kpl_local_cleanup_pending`, `kpl_local_telemetry_queue_events`, `go_memstats_heap_alloc_bytes`, `process_resident_memory_bytes`를 함께 확인하십시오. Go의 사용 중 heap, 프로세스 RSS, 컨테이너 working set은 다른 값이므로 객체를 해제해도 RSS/working set이 즉시 떨어지지는 않을 수 있습니다. 수치를 숨기기 위한 강제 GC나 임의의 0 표시를 사용하지 않습니다. [합성 churn 회귀 검증](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_performance_ko#agent-메모리-보관-회귀-검증)을 참고하십시오.
 
 Peer 종료 대기는 Peer마다 `docker wait` 프로세스를 유지하는 대신 로컬 Docker Engine API 연결을 사용합니다. 자원 측정과 별도 연결 풀을 사용하고 Peer 생존 시간에 제한을 두지 않으며, 취소하면 기존 컨테이너 제거 절차를 실행합니다. `--docker-socket`은 측정과 종료 대기 양쪽에 사용하므로 Peer를 생성하는 Docker CLI와 같은 daemon을 가리켜야 합니다. 컨테이너 제거와 최종 heartbeat 확인이 끝난 Peer의 설정 파일은 최근 기록을 포함하여 history 유지보수에서 삭제합니다. 다른 파일·수명 이력·제거 실패 기록은 유지합니다. 이전 Agent 프로세스가 남긴 고아 설정 디렉터리를 소급하여 전체 삭제하지는 않습니다.
+
+Docker CLI helper 그룹은 실패·취소 시 회수하며 상속된 출력 pipe 대기도 제한합니다. helper가 반복적으로 남는 현상은 제거 확인을 기다리는 Peer 컨테이너와 구분하여 조사하고, 프로세스 RSS·cgroup 수치를 정리 지표와 함께 비교하십시오. 명령 취소의 범위는 [종료 동작](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#장애업데이트종료)을 참고하십시오.
+
+Agent 시작 오류 `data directory is already in use by another Agent`는 같은 데이터 디렉터리가 이미 잠겨 있음을 뜻합니다. 실행 중 task와 프로세스를 확인한 뒤 중복 인스턴스를 중지하십시오. `agent.lock` 파일의 존재만으로 실행 중인 소유자를 판단할 수 없으며 삭제하면 보호를 우회할 수 있습니다. [Agent 저장소 소유권 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#데이터-저장소와-재시작)을 따르십시오.
 
 수락한 telemetry 본문은 로컬 디스크 spool에 두고 메모리에는 파일 위치/Run 인덱스와 전송할 **최대 5,000개 / 직렬화 기준 1 MiB** 구간만 유지합니다. 개별적으로 유효한 큰 이벤트 하나는 예외적으로 이 구간을 넘을 수 있으나 기존 batch envelope 포함 10 MiB 전송 제한을 따릅니다. 이는 직렬화 데이터 한도이며 Go heap 자체의 상한은 아닙니다. 재시작 복구도 기존 spool 배열을 순차 읽고 이 구간만 적재합니다. 수신 디코딩·저장은 동시 2개로 제한하고, 최대 64개 요청만 본문을 읽지 않은 채 1초까지 기다립니다. 대기열이 가득 차거나 시간이 지나거나 새 batch가 대기량 **50,000개 / 256 MiB**를 넘기면 `503`과 `Retry-After`로 재시도를 요청합니다. 디스크 및 전송 중 이벤트도 대기량에 포함합니다. 가득 찬 동안 새 Peer 배치도 일시 중단하여 churn으로 종료 기록이 계속 늘어나는 것을 막고, 이미 실행 중인 Peer의 최종 증거는 유지하므로 일시적으로 정상 한도를 넘을 수 있습니다. 기존 한도 초과 적체는 삭제하지 않고 전달합니다. 실험 종료 확인은 해당 Run의 디스크 대기량과 전송 중 자료까지 기다리며 재시도 시 이벤트 ID와 순서를 유지합니다.
 

@@ -14,13 +14,17 @@ Use this guide after [Swarm deployment](https://github.com/k-p2p-lab/kpl-v3/wiki
 
 ## Queue the next experiments
 
-You can submit **Run experiment → Run** repeatedly while another experiment runs. Each accepted submission joins the Controller's FIFO queue; all repetitions of one submission run before the next submission. Retry, continuation and **Add runs** also join this queue. The submitted YAML, seeds and inherited result group are captured at admission. Closing the browser does not cancel accepted work.
+You can submit **Run experiment → Run** repeatedly while another task runs. Experiments, individual result analysis, batch mean analysis and reanalysis share one Controller FIFO execution queue. All repetitions of one experiment submission keep their place as one slot; analysis cannot interrupt that sequence. Retry, continuation and **Add runs** also join this queue. The submitted YAML, seeds and inherited result group are captured at admission. Closing the browser does not cancel accepted work.
 
-To queue several saved scenarios in one operation, use **Saved scenarios → Select**, set **Runs** per scenario, and choose **Run selected**. Each selected scenario registers a separate submission in this same FIFO queue. See [Run selected scenarios](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library#run-selected-scenarios) for registration order, saved YAML, partial failures and safe retries.
+To queue several saved scenarios in one operation, check them in **Saved scenarios**, set **Runs** per scenario, and choose **Run selected**. Each selected scenario registers a separate submission in the same FIFO queue. See [Run selected scenarios](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library#run-selected-scenarios) for registration order, saved YAML, partial failures and safe retries.
 
-**Experiment progress** shows how many submissions are ahead of each waiting batch. Its stop control cancels only that submission, including its repetitions. Stopping or failing the active batch cancels its own remaining repetitions, then the Controller advances to the next submission after Peer cleanup and final telemetry collection. A successful single run's retained Peers are also removed before another submission starts. If cleanup cannot be confirmed, the next submission stays queued with **Waiting for previous Peer cleanup** and the Controller retries every three seconds after each failed attempt. Canceling that waiter does not bypass cleanup for later submissions.
+**Exp Progress → Execution queue** lists experiments and analyses in execution order. Its **Cancel** control targets that immutable queue entry. A waiting cancellation removes that entry; cancellation of an active task keeps the slot until its readers, jobs and cleanup finish. A failed or stopped experiment cancels only its own remaining repetitions. Later work starts after Peer cleanup and final telemetry collection. Retained Peers from a completed single run are also removed before analysis, so they cannot continue producing experiment traffic during calculation. Failed cleanup remains a barrier even if the current waiter is canceled; the next task retries it.
+
+Before analysis starts, the Controller also recovers cleanup barriers from retained local manifests and observed live Peers after a restart. Pending cleanup markers survive result deletion and are removed only after fencing, removal and final telemetry confirmation. An unreachable owner keeps analysis waiting. Cleanup of historical Peers that predate these markers cannot be established from an already deleted result and absent live inventory; retained ownership alone is not evidence that a Peer is still running.
 
 Waiting does not advance a run's start time, phase timeout or `schedule` clock. Controller restarts retain the reserved results as `interrupted`; use **Retry experiment** / **Retry from run** to recover them manually. The Controller does not automatically replay the queue after restart.
+
+Use **Saved results → Images**, **Analyze batch mean** or **Reanalyze** to reserve analysis, including for an accepted queued/running Run or batch. The source boundary and eligible batch members are selected when the task actually starts. Existing completed artifacts and downloads remain available while it waits. Analysis time is not guessed: a preceding analysis can leave later experiment finish estimates unavailable until that task finishes. The API defines [analysis admission and queue cancellation](https://github.com/k-p2p-lab/kpl-v3/wiki/api#background-analysis). Recording observations during an experiment continues as part of measurement.
 
 <a id="optional-network-initialization"></a>
 
@@ -62,9 +66,11 @@ Each accepted sequence has a new `executionId`, including continuation that reus
 
 Execution state, Peer cleanup and data collection are separate. `canceled` does not prove cleanup succeeded. Saved results show cleanup errors and incomplete/unverified telemetry. A successfully retained single-run network has `cleanupState: retained` and `dataState: collecting`; its logs may continue to change.
 
+Run-specific cleanup and final status refresh use that Run's recorded Agent owners; an unrelated Agent failure does not fail this cleanup. Legacy ownership fallback and the shared-overlay initialization barrier still require their broader Agent checks. A confirmed failed Peer retains its original failure after container removal and later status reports.
+
 ## Recover saved work
 
-After a restart, a saved run that still says `running` or `queued` is displayed as `interrupted`; its original metadata is preserved in the ZIP. This is a display status, not evidence that its Peers have stopped. Saved results do not automatically restore live experiment state, resume execution, or replay live counters. ZIP metrics are rebuilt from the retained log. An unreadable metadata file is displayed as `unreadable`; inspect the Controller logs and stored files before retrying.
+After a restart, a saved run that still says `running` or `queued` is displayed as `interrupted`; listing alone preserves its original metadata in the ZIP. This is a display status, not evidence that its Peers have stopped. Saved results do not automatically resume execution or replay live counters. Analysis may reload retained manifests solely to finish Peer cleanup and seal evidence. ZIP metrics are rebuilt from the retained log. An unreadable metadata file is displayed as `unreadable`; inspect the Controller logs and stored files before retrying.
 
 If Run 4 of 10 failed after Runs 1–3 completed, choose the behavior deliberately:
 

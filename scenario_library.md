@@ -24,7 +24,7 @@ File selection alone does not save or run scenarios. During an import, **Stop af
 
 On desktop, the library and editor appear side by side. On mobile, switch between **Saved scenarios** and **Editor**; loading an item opens the editor without automatically opening the keyboard. The run controls remain visible below either view. Search by name or ID to filter the library while preserving the current editor contents and most-recent-first order. The summary shows how many items match; clear the search to restore the full list.
 
-**New** resets the editor to the built-in example and clears the selected record. Loading another item, choosing one file, or starting a new one replaces unsaved editor changes without a recovery copy. Multiple-file review preserves the draft and hides the editor heading and run controls to give the file list more space. **Cancel** or **Done** restores them. Outside library selection mode, **Run** executes the YAML currently in the editor and can run it 1–100 times whether it has been saved or not.
+**New** resets the editor to the built-in example and clears the selected record. Loading another item, choosing one file, or starting a new one replaces unsaved editor changes without a recovery copy. Multiple-file review preserves the draft and hides the editor heading and run controls to give the file list more space. **Cancel** or **Done** restores them. With no saved scenarios checked, **Run** executes the YAML currently in the editor and can run it 1–100 times whether it has been saved or not.
 
 Names are trimmed, required, limited to 128 Unicode characters, and cannot contain control characters. YAML is required, limited to 1 MiB, and must pass normal scenario validation before it is stored. Names do not have to be unique; each record receives its own generated ID. The list is ordered by most recent update.
 
@@ -32,7 +32,7 @@ The library name and YAML's top-level `name` are independent: the former labels 
 
 ## Run selected scenarios
 
-In **Saved scenarios**, choose **Select** and check the scenarios to run, or use **Select visible** for the current group/search matches. Set **Runs**, then choose **Run selected** in the footer. Selection mode requires at least one checked scenario. Choose **Done** to return to running the editor YAML.
+In **Saved scenarios**, check the scenarios to run, or check **Select visible** for the current group/search matches. Set **Runs**, then choose **Run selected** in the footer. Checkboxes are always visible. Uncheck every scenario or choose **Clear** to return to running the editor YAML.
 
 **Runs** applies to each selected scenario. For example, three selected scenarios with **Runs = 4** register 12 Runs. Registration follows the library's most-recent-first order at the start of the operation. Each scenario creates its own submission and result batch; its repetitions execute before the next submission. Other users' submissions can join the FIFO between these registrations. The [experiment queue](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments#queue-the-next-experiments) retains its cleanup, cancellation and timing rules.
 
@@ -42,33 +42,33 @@ Registration is not an all-or-nothing transaction. If a read or submission fails
 
 ## Download selected scenarios
 
-In **Saved scenarios**, choose **Select**, check the desired items, and choose **Actions → Scenarios ZIP**. **Select visible** selects the current group/search matches. The ZIP contains one `<saved scenario name>.yaml` per selected record, with its stored YAML unchanged. Unsaved editor changes are excluded. Filenames preserve Unicode, replace unsafe characters, shorten long names, and add numeric suffixes when names collide. Extract the YAML files to import them with **Choose files**; group membership is not part of the YAML export.
+In **Saved scenarios**, check the desired items and choose **Actions → Scenarios ZIP**. **Select visible** selects the current group/search matches. The ZIP contains one `<saved scenario name>.yaml` per selected record, with its stored YAML unchanged. Unsaved editor changes are excluded. Filenames preserve Unicode, replace unsafe characters, shorten long names, and add numeric suffixes when names collide. Extract the YAML files to import them with **Choose files**; group membership is not part of the YAML export.
 
 Preparation and download limits are defined in the [bulk download API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#bulk-downloads).
 
 ## Delete selected scenarios
 
-Choose **Select**, check saved scenarios or use **Select visible**, then choose **Actions → Delete selected…**. Review the total count and the preview of up to ten names and IDs before confirming. Cancel keeps selection. Successful items leave the list; unresolved items stay selected for retry. An uncertain request stops later requests, and retrying an already absent record confirms completion. The 2,000-item selection limit applies; earlier deletions are not rolled back.
+Check saved scenarios or use the **Select visible** checkbox, then choose **Actions → Delete selected…**. Review the total count and the preview of up to ten names and IDs before confirming. Cancel keeps selection. Successful items leave the list; unresolved items stay selected for retry. An uncertain request stops later requests, and retrying an already absent record confirms completion. The 2,000-item selection limit applies; earlier deletions are not rolled back.
 
 Deleting saved scenarios preserves experiment results and the current editor draft. If the loaded saved record is deleted, the draft becomes unsaved; saving it creates a new record. Group membership is removed through the existing scenario deletion API. Results produced from those scenarios are retained.
 
 ## Shared groups
 
-**Saved scenarios** and **Saved results** use the same groups. The **Group** filter is shared between these views in the current page: choosing a group in one view also filters the other. **All groups** shows every group; **Ungrouped** shows items without a group. Search and result status filters further narrow the displayed items.
+**Saved scenarios** and **Saved results** use the same groups. The **Groups** checkbox menu shares its filters between these views in the current page. Check several groups to show their combined items; **Ungrouped** includes items without a group. **All groups** selects every group, shows a mixed state for a subset, and hides every group when unchecked. Search and result status filters further narrow the list. Changing group filters clears item selection.
 
-1. Open **Groups**, enter a name, and choose **Create**. Use a group's **Edit** button to rename it or choose **Delete group** and confirm.
-2. In either list, choose **Select** to show selection checkboxes. Select individual items or use **Select visible**, which respects the current group, search, and result status filters.
-3. Choose the destination and **Move**. Choose **Ungrouped** to remove group membership. **Clear** clears the selection; **Done** leaves selection mode.
+1. Open **Manage**, enter a name, and choose **Create**. Use a group's **Edit** button to rename it or choose **Delete group** and confirm.
+2. Check individual items or the **Select visible** checkbox, which respects group, search and result status filters. The master checkbox shows a mixed state when only some visible items are checked. Unchecking it removes only visible items from selection; search-hidden selections remain counted and display a hidden-item count.
+3. Choose one destination and **Move**. Choose **Ungrouped** to remove group membership. **Clear** removes all item selections and closes the selection toolbar. Selecting in the other list starts a new selection for that list.
 
 Each saved scenario or result set belongs to at most one group. A repeated experiment's entire batch is one result set, including previous attempts, retries and later added runs; a standalone run is one result set. Moving a batch keeps these runs together. **Delete group** removes the group and leaves its saved scenarios and results available under **Ungrouped**. The separate **Delete batch** result action deletes the batch's saved results after confirmation.
 
-New scenario saves, including **Save as new**, use the group selected when saving starts. Multiple-file import captures that group when the review opens and displays it above the list, so a later filter change does not redirect the import. **All groups** and **Ungrouped** create ungrouped scenarios. Saving changes to an existing scenario retains its membership.
+New scenario saves, including **Save as new**, use the group selected when saving starts. Multiple-file import captures that group when the review opens and displays it above the list, so a later filter change does not redirect the import. **All groups**, **Ungrouped**, multiple checked groups, or no checked groups create ungrouped scenarios. Exactly one named group assigns new scenarios to that group. Saving changes to an existing scenario retains its membership.
 
 Running a selected saved scenario automatically places its new results in that scenario's current group on the server. This also applies when the editor contains unsaved changes: **Run** executes the editor YAML and uses the selected saved item only to find its group. Both a single run and all repetitions inherit the group when the new submission is accepted. An ungrouped saved scenario or a new unsaved input produces **Ungrouped** results, regardless of the active filter. After acceptance, the Dashboard refreshes group membership so the results appear in the matching group.
 
-Moving or deleting the source scenario later leaves existing results in their own group. Results moved with **Select → Move** keep that choice across retries, resumes and added runs. Those operations retain the existing result group's membership. Group lookup or persistence errors prevent a new submission from starting; resolve the reported error and submit again.
+Moving or deleting the source scenario later leaves existing results in their own group. Results moved with **Move** keep that choice across retries, resumes and added runs. Those operations retain the existing result group's membership. Group lookup or persistence errors prevent a new submission from starting; resolve the reported error and submit again.
 
-Groups and memberships are shared with other viewers and survive Controller restarts in local `<data-dir>/library-groups.json`. Include this file in Controller backups. Use the list refresh or **Groups → Refresh** to fetch changes from another browser. Concurrent updates report a conflict and reload the current groups before another attempt; an uncertain write requires a refresh. Group names, limits and API contracts are defined by the [shared library groups API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#shared-library-groups).
+Groups and memberships are shared with other viewers and survive Controller restarts in local `<data-dir>/library-groups.json`. Include this file in Controller backups. Use the list refresh or **Manage → Refresh** to fetch changes from another browser. Concurrent updates report a conflict and reload the current groups before another attempt; an uncertain write requires a refresh. Group names, limits and API contracts are defined by the [shared library groups API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#shared-library-groups).
 
 ## Validate editor contents
 

@@ -42,6 +42,10 @@ kpl test race
 
 The race command sets `GORACE=atexit_sleep_ms=0`. Agent tests repeatedly launch their test executable to simulate Docker commands; this setting removes the race runtime exit delay while retaining detection. Native Swarm and Agent bootstrap regressions simulate Docker responses.
 
+Lifecycle regressions cover cancellation, descendants retaining command output pipes, failed Peer cleanup recovery, duplicate Agent data-directory ownership, and replay of accepted telemetry after a process restart. These use simulated Docker responses and local helper processes; passing them does not establish real Swarm or NAS behavior.
+
+On Linux, an initialized `agent.Server` exclusively owns its data directory until shutdown. `Run` closes the Server when it returns. Callers using `agent.New` without `Run` must call `Close` after their operations and producers finish, including in tests; use separate temporary data directories for independent Servers. Do not remove `agent.lock` to allow overlapping instances. The lock and deployment order are defined in [Agent storage ownership](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#data-storage-and-restart).
+
 Validate a scenario without running it:
 
 ```sh

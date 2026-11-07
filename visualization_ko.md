@@ -6,7 +6,7 @@
 
 **Saved results → Images**에서 백그라운드 분석을 시작합니다. 서버가 로그 읽기·그래프 지표·전파 경로·분포 적합·저장 단계를 처리하고, 완료 데이터를 브라우저가 흰 배경의 가로 1,600px PNG로 만듭니다. **Graph images**는 기본으로 접힌 차트 제목 목록이며, 제목을 펼치면 이미지와 **PNG ↓ / CSV ↓** 링크를 표시합니다. **Analysis tools → Download analysis JSON**으로 서버에 저장된 전체 분석을 받으며 같은 메뉴에서 **Reanalyze**를 사용할 수 있습니다.
 
-PNG를 생성하지 않고 여러 저장 Run의 CSV를 내려받으려면 **Saved results → Select → Actions → CSV ZIP**을 사용합니다. 내부 ZIP 구성, 완료 분석 재사용, 진행·취소 계약은 [선택 내보내기](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#선택한-결과-다운로드)를 참고하십시오.
+PNG를 생성하지 않고 여러 저장 Run의 CSV를 내려받으려면 **Saved results → Actions → CSV ZIP**을 사용합니다. 내부 ZIP 구성, 완료 분석 재사용, 진행·취소 계약은 [선택 내보내기](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#선택한-결과-다운로드)를 참고하십시오.
 
 **Metrics**에서 **Common**(기본값), **GossipSub**, **Kademlia**, **Transport**를 구분해서 표시합니다. Common에는 **Node Count**, 보고 중인 피어 수, 피어 상태와 전체·스트림별 트래픽을 둡니다. Node Count는 각 프로토콜에서 최신 관측 조건을 만족하는 참여 노드 수를 한 차트에서 비교합니다. 프로토콜 활성화 여부와 overlay 보고 조건에 따라 값이 다를 수 있으므로 하나의 합계로 더하지 않습니다. GossipSub에는 전달·전파·점수·제어·mesh 지표를, Kademlia와 Transport에는 각각의 그래프 지표를 표시합니다.
 
@@ -16,7 +16,7 @@ Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/�
 
 **Download ZIP**은 검색·종류 필터·펼침 상태와 관계없이 모든 분류의 PNG와 CSV를 ZIP으로 저장합니다. 개별 결과와 배치 결과에 같은 구성을 적용합니다. 배치 요약 표도 Common과 GossipSub를 구분하며, 저장된 `research.node_count` 통계는 기존 GossipSub 모집단을 유지하므로 **GossipSub Node Count**로 명시합니다.
 
-창이나 브라우저를 닫아도 접수한 서버 분석은 계속됩니다. 같은 실행의 중복 요청은 기존 작업을 재사용하며, 최대 32개의 대기·실행 작업을 접수하며 한 번에 하나씩 계산합니다. 읽기 100% 이후에도 그래프 계산과 저장이 남을 수 있습니다. 완료 데이터는 Controller 재시작 후에도 보존됩니다. 진행 중 재시작한 작업은 `interrupted`가 되며 **Retry**로 다시 시작합니다. 네트워크 요청만 실패한 경우 Retry는 기존 작업에 연결합니다. PNG 변환과 비교 수식 계산은 창을 열었을 때 브라우저에서 수행합니다.
+창이나 브라우저를 닫아도 접수한 서버 분석은 계속됩니다. 같은 실행의 중복 요청은 기존 작업을 재사용합니다. 새 분석·원본 확인은 실험과 같은 [실행 큐](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)를 사용합니다. 실험 대기·실행 중에도 Images·배치 평균을 예약할 수 있고 선행 작업·Peer 정리 후 계산합니다. 접수 한도·취소는 [분석 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#백그라운드-분석)를 따릅니다. 읽기 100% 이후에도 그래프 계산과 저장이 남을 수 있습니다. 완료 데이터는 Controller 재시작 후에도 보존됩니다. 진행 중 재시작한 작업은 `interrupted`가 되며 **Retry**로 다시 시작합니다. 네트워크 요청만 실패한 경우 Retry는 기존 작업에 연결합니다. PNG 변환과 비교 수식 계산은 창을 열었을 때 브라우저에서 수행합니다.
 
 **Reanalyze**는 원본 해시가 같아도 새로 계산합니다. 완료된 개별·배치 분석 파일을 불러오거나 해석하지 못한 경우에도 이 버튼으로 보존된 원본의 재계산을 요청할 수 있습니다. 이때 Retry는 기존 분석 파일 요청을 다시 수행합니다. 원본 revision이 같으면 캐시를 즉시 재사용하며 Controller의 아카이브 이동이나 동일한 실험 메타데이터 저장도 이를 보존합니다. 자세한 계약은 [원본 변경](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#원본-변경과-신뢰성-표시)을 참고하십시오. 변경 가능성이 있으면 먼저 백그라운드에서 콘텐츠 해시를 확인하고, 같으면 **Source unchanged; saved analysis reused**와 함께 기존 결과를 재사용합니다. 원본이 바뀌었거나 분석기 버전이 오래되었거나 해시가 없는 이전 분석이면 다시 계산합니다. 원본 로그가 없는 정보는 캐시 갱신으로 복원되지 않습니다. 새 분석·재시도·재분석은 대시보드 로그인 세션을 사용하며 추가 인증 입력은 없습니다. 창을 닫으면 전체 분석 데이터·준비된 이미지·메시지 선택 목록을 해제합니다. 완료된 가져오기 데이터는 **Clear imports** 전까지 유지합니다. 실행 삭제 시 분석 작업과 아티팩트도 삭제됩니다.
 

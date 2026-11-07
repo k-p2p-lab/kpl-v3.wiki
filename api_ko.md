@@ -59,6 +59,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` / `HEAD` | `/api/v1/experiments/{id}/download` | 시나리오·메타데이터·이벤트·선택적 관측 파일·파생 지표를 ZIP으로 다운로드하거나 응답 본문 없이 크기 계산 |
 | `POST` | `/api/v1/experiments` | YAML 1회 실행 또는 JSON `{scenario, repetitions}`로 1~100회 순차 실행 |
 | `POST` | `/api/v1/experiments/{id}/stop` | `X-KPL-Execution`으로 지정한 실행을 취소한 뒤 제한 시간 내 job 종료와 generation-fenced Peer cleanup 수행. 누락·과거 실행 ID는 `409` |
+| `POST` | `/api/v1/work-queue/{id}/cancel` | 실시간 실행 큐의 고유 작업 취소; 실행 중 정리는 슬롯 유지 |
 
 `/api/v1/bootstrap`의 `runId` query parameter는 필수입니다. registry는 해당 run에서 준비 상태이고 유효한 identity와 address 정보가 있는 `boot` 노드만 반환하므로 동시에 실행되는 실험끼리 bootstrap peer를 발견하지 않습니다. `/api/v1/discovery`에는 표시된 query 세 개가 모두 필요하며 요청자 자신을 제외하고 실제 전달·mesh 결과가 아닌 설정상 topic 참가자를 반환합니다. `/api/v1/prometheus/agent-targets`는 기본 Swarm Prometheus 설정이 사용하는 읽기 전용 운영 endpoint이며 offline Agent와 유효한 metrics URL이 없는 Agent는 제외합니다.
 
@@ -197,13 +198,15 @@ JSON
 
 ## 실행 제출, 중지와 관측
 
-신규 제출·재시도·이어하기·추가 실행은 Controller 전체의 접수 순서 대기열을 공유합니다. `202`는 접수 완료이며 즉시 실행을 뜻하지 않습니다. 차례가 오기 전에는 첫 Run도 `state: "queued"`, 0인 `startedAt`을 유지하며 여러 제출을 예약할 수 있습니다. 실시간 experiment의 선택 필드 `queuePosition`은 앞선 제출 수(회차 수 아님)이고 0이면 생략합니다. 같은 제출의 반복은 동일한 위치를 사용하며 결과 manifest에는 저장하지 않습니다. 실패·취소는 해당 제출의 남은 반복만 끝내고, 이전 Peer 정리 확인 후 다음 제출을 시작합니다. 정리가 실패하면 다음 제출의 `phaseName`에 원인을 표시하며 자동 재시도합니다. 그 대기 항목을 중지해도 이후 제출의 정리 조건은 유지됩니다. 단일 Run이 유지한 Peer도 다음 제출 전에 정리합니다. 예약 대기는 phase나 schedule 시간을 소모하지 않습니다. Controller 재시작 후 남은 예약은 `interrupted`로 표시하며 수동 복구합니다. [실험 예약](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)을 참고하십시오.
+신규 제출·재시도·이어하기·추가 실행과 새 개별·배치 분석 계산은 Controller의 단일 FIFO를 공유합니다. `202`는 접수 완료이며 즉시 실행을 뜻하지 않습니다. 차례가 오기 전에는 Run이 `state: "queued"`와 0인 `startedAt`을 유지합니다. 실시간 `queuePosition`은 앞선 작업 수이며 전체 반복 배치를 하나로 셉니다. 0이면 생략하고 결과 manifest에는 저장하지 않습니다. 실패·취소는 해당 제출의 남은 반복에만 적용합니다. 다음 실험·분석 전에는 Peer 정리와 최종 telemetry 장벽을 통과해야 합니다. 대기는 phase·schedule 시간을 소모하지 않습니다. 재시작 후 미완료 예약은 `interrupted`로 표시하며 수동 복구합니다. [실행 대기열](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)을 참고하십시오.
+
+Snapshot의 `workQueue`는 실시간 `{id, kind, name, runId?, batchId?, state, position, createdAt, startedAt?, phase?, progress?}` 배열입니다. `kind`는 `experiment`·`analysis`·`batch-analysis`이며 `position`은 0부터 시작하고 `state`는 `queued`·`running`입니다. 실행 중에는 준비·정리도 포함합니다. Dashboard delta는 빈 배열로 지우는 경우까지 이 필드 전체를 교체합니다. `POST /api/v1/work-queue/{id}/cancel`은 이 고유 작업 ID·로그인 세션·기존 mutation CSRF 헤더를 사용합니다. 취소를 접수하면 `202`, 알 수 없거나 종료된 ID는 `404`, 취소 가능 시점이 지난 실험은 `409`입니다. 최근 같은 ID의 취소 재요청은 안전합니다. 실행 슬롯은 정리와 최종 상태 저장이 끝날 때까지 유지합니다. 취소한 분석 시도는 기존 종료 상태인 `interrupted`를 사용하며 이전 완료 artifact는 계속 사용할 수 있습니다.
 
 `POST /api/v1/experiments`는 첫 run의 experiment 객체와 `202`를 반환합니다. `{scenario, repetitions, scenarioId?}`를 제출하려면 `Content-Type: application/json`을 사용하십시오. `scenario`는 YAML 문자열이며 `repetitions`를 생략하면 기본값은 `1`입니다. 선택적인 `scenarioId`는 그룹을 상속할 저장 시나리오를 식별합니다. 다른 content type은 원시 YAML로 처리합니다. 원시 YAML과 JSON에서 해석한 `scenario` 문자열의 한도는 각각 1 MiB입니다. JSON 요청 본문은 escape를 고려해 `6 * 1 MiB + 64 KiB`까지 허용합니다. 요청 본문 자체가 한도를 넘으면 `413`, 해석한 YAML 문자열이 한도를 넘거나 scenario/repetition이 유효하지 않으면 `400`입니다.
 
 `scenarioId`는 소문자 16진수 32자로 된 저장 시나리오 ID입니다. Controller는 제출한 `scenario` 본문을 실행하므로 편집기의 미저장 변경도 사용할 수 있습니다. 신규 접수 시 `scenario:<scenarioId>`의 현재 소속을 읽고 `batch:<newBatchId>`에 복사합니다. `repetitions`가 `1`이어도 배치 키를 사용합니다. 시나리오에 그룹이 없거나 ID를 생략하거나 원시 YAML로 제출하면 결과는 Ungrouped가 됩니다. 이후 원본 시나리오를 이동·삭제해도 복사한 소속을 바꾸지 않습니다. 재시도·이어하기·추가 실행은 기존 결과 소속을 유지합니다. 잘못된 ID는 `400`, 신규 접수 시 저장 시나리오가 없으면 `404`입니다. 저장 시나리오 읽기 오류와 그룹 조회·저장 실패는 `500`, 소속 개수 한도 초과는 `400`을 반환합니다. 초기 그룹 소속은 실행 접수 확정 전에 저장하므로 이 오류들은 실험 시작 전에 접수를 거부합니다.
 
-`Idempotency-Key`는 호환성을 위해 선택 사항이지만 자동화에서는 고유 키(최대 128바이트)를 지정하고 응답이 불확실하면 같은 시나리오 본문·반복 수·`scenarioId`로 재사용하십시오. UI는 session storage로 자동 처리합니다. 중복 요청은 Controller 재시작 또는 원본 시나리오 삭제 후에도 기존 접수 Run을 반환하며 재실행하지 않습니다. 그룹 상속을 다시 수행하거나 이후 수동으로 이동한 결과 소속을 덮어쓰지 않습니다. 같은 키에 다른 입력(`scenarioId` 변경 포함)은 `409`, 원래 결과가 삭제된 키는 `410`입니다. 키를 생략하면 성공한 요청마다 새 배치를 만듭니다. `run-submissions/`를 백업하십시오.
+`Idempotency-Key`는 호환성을 위해 선택 사항이지만 자동화에서는 고유 키(최대 128바이트)를 지정하고 응답이 불확실하면 같은 시나리오 본문·반복 수·`scenarioId`로 재사용하십시오. UI는 session storage로 자동 처리합니다. 중복 요청은 Controller 재시작 또는 원본 시나리오 삭제 후에도 기존 접수 Run을 반환하며 재실행하지 않습니다. 재시작 뒤 저장된 queued/running 기록에 실제 scheduler가 없으면 재응답은 `interrupted`로 투영하고 원본 manifest는 보존합니다. 접수 메타데이터는 읽기 크기를 제한하고 접수된 Run ID와 일치해야 합니다. 그룹 상속을 다시 수행하거나 이후 수동으로 이동한 결과 소속을 덮어쓰지 않습니다. 같은 키에 다른 입력(`scenarioId` 변경 포함)은 `409`, 원래 결과가 삭제된 키는 `410`입니다. 키를 생략하면 성공한 요청마다 새 배치를 만듭니다. `run-submissions/`를 백업하십시오.
 
 최초 제출·재시도·이어하기·추가 실행마다 새 `executionId`를 부여합니다. 현재 Run 객체의 값을 `X-KPL-Execution: <executionId>`에 넣어 `POST /api/v1/experiments/{id}/stop`을 호출하십시오. 로그인과 `X-KPL-Request: dashboard`도 필요합니다. 실행 ID 누락·불일치와 과거 구성원 중지는 `409`입니다. 같은 실행에 대해 접수된 중지를 반복해도 안전하며 SSE의 `stopRequested`로 새로고침 후에도 취소 진행을 확인합니다.
 
@@ -308,7 +311,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 ## 백그라운드 분석
 
-저장 실행 하나를 분석하려면 `POST /api/v1/analysis-jobs/{id}`로 접수하고 같은 경로의 `GET`으로 상태를 확인합니다. POST와 GET/HEAD 모두 로그인 세션이 필요합니다. 접수된 대기·실행 작업은 `202`, 현재 버전의 완료 결과를 재사용하면 `200`입니다. Controller 전체에서 대기·실행 작업을 최대 32개 접수하고(가득 차면 `503`), 공유 분석 슬롯은 한 번에 하나의 run을 분석합니다. 클라이언트를 닫아도 접수된 작업은 취소되지 않습니다.
+저장 Run 하나의 분석을 예약하려면 `POST /api/v1/analysis-jobs/{id}`로 접수하고 같은 경로의 `GET`으로 상태를 확인합니다. 모두 로그인 세션이 필요합니다. 접수된 대기·실행 작업은 `202`, 현재 완료 결과 재사용은 `200`입니다. Controller 전체의 대기·실행 분석 한도는 32개이며 가득 차면 `503`입니다. 새 계산과 원본 검증은 실험과 같은 FIFO에서 한 작업씩 수행합니다. 원본이 대기·실행 중인 Run도 예약할 수 있으며, 선행 실험 정리 후 worker가 시작할 때 상태·삭제 fence·파일 경계를 다시 확인합니다. 클라이언트를 닫아도 접수한 작업은 유지하며 기존 완료 캐시·artifact 조회는 슬롯을 만들지 않습니다.
 
 접수 단계는 보존된 로컬 메타데이터와 원본 revision만 확인하며 NAS 원본 파일을 열거나 NAS 읽기 슬롯을 기다리지 않습니다. 원본 바이트는 접수 후 백그라운드 worker가 열고 검사하므로 보관 원본이 없거나 읽을 수 없으면 작업 실패로 보고합니다. worker가 저장소를 기다리는 동안에도 실험 제어와 분석 상태 조회는 계속됩니다. 기존 완료 분석은 교체 작업 중이나 교체 실패 후에도 보존합니다.
 
@@ -332,7 +335,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 서버는 원본이 같아도 완료 분석의 계산 버전이 현재 분석기와 다르면 `stale: true`로 표시합니다. 개별·배치 상태와 Saved results 목록 모두에 적용합니다. 클라이언트는 분석기 버전 기준을 따로 관리하지 않고 이 표시로 갱신을 요청합니다. 기존 완료 분석은 교체 전까지 다운로드할 수 있습니다.
 
-기존 대기·실행 작업은 `?refresh=1`이어도 재사용합니다. 완료 작업의 `sourceRevision`은 가벼운 변경 감지용이며 목록·상태 조회에서 NAS 로그 본문을 읽지 않습니다. Controller의 아카이브 이동은 원본 내용이 같으면 로컬 로그 분리 중에도 revision을 보존합니다. 자세한 계약은 [원본 변경](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#원본-변경과-신뢰성-표시)을 참고하십시오. revision 변경 시 개별 GET은 `completed`, `stale: true`를 반환합니다. 일반 POST는 제한된 작업 슬롯에서 논리적 원본 바이트의 표본으로 만든 SHA-256인 `sourceHash`를 확인합니다. 해시와 `analysisVersion`이 같으면 기존 완료 작업 ID·분석 파일·스냅샷 시각을 복원하고 revision을 갱신하며 `reused: true`를 표시합니다. 따라서 확인 작업을 폴링하다 완료되면 원래 분석의 ID로 돌아올 수 있습니다. 해시가 다르거나 분석기 버전이 오래되었거나 콘텐츠 해시가 없는 이전 분석이면 다시 계산합니다. **Images**가 이 검사를 자동 수행하며 GET만으로 작업을 시작하지 않습니다. **Reanalyze**는 `?refresh=1`로 완료 분석의 해시 재사용을 건너뜁니다. 새 분석으로 과거에 없던 기록을 복원할 수는 없습니다.
+기존 대기·실행 작업은 `?refresh=1`이어도 재사용합니다. 완료 작업의 `sourceRevision`은 가벼운 변경 감지용이며 목록·상태 조회에서 NAS 로그 본문을 읽지 않습니다. Controller의 아카이브 이동은 원본 내용이 같으면 로컬 로그 분리 중에도 revision을 보존합니다. 자세한 계약은 [원본 변경](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#원본-변경과-신뢰성-표시)을 참고하십시오. revision 변경 시 개별 GET은 `completed`, `stale: true`를 반환합니다. 일반 POST는 제한된 작업 슬롯에서 논리적 원본 바이트의 표본으로 만든 SHA-256인 `sourceHash`를 확인합니다. 해시와 `analysisVersion`이 같으면 기존 완료 작업 ID·분석 파일·스냅샷 시각을 복원하고 revision을 갱신하며 `reused: true`를 표시합니다. 따라서 확인 작업을 폴링하다 완료되면 원래 분석의 ID로 돌아올 수 있습니다. 해시가 다르거나 분석기 버전이 오래되었거나 콘텐츠 해시가 없는 이전 분석이면 다시 계산합니다. **Images**가 이 검사를 자동 수행하며 job 상태 GET만으로 작업을 시작하지 않습니다. **Reanalyze**는 `?refresh=1`로 완료 분석의 해시 재사용을 건너뜁니다. 새 분석으로 과거에 없던 기록을 복원할 수는 없습니다.
 
 표본 해시 형식은 `sampled-sha256-v1:<hex>`입니다. 논리적 원본(`scenario.yaml`, `experiment.json`, `events.jsonl`, `observations.jsonl`)마다 이름·전체 바이트 길이·표본 위치·표본 바이트를 반영합니다. 64 KiB 이하는 전체를 읽고, 더 큰 파일은 앞·뒤를 포함한 512바이트 구간 128개를 읽습니다. 내부 위치는 알고리즘 버전·이름·길이로 재현 가능한 의사 난수로 정하므로 다른 스냅샷이나 아카이브 조각 배치에서도 같은 위치를 비교합니다. 원본별 최대 64 KiB를 임의 접근으로 읽으며 검증의 바이트 진행률은 이 읽기 양을 나타냅니다. **같은 크기의 변경이 표본 밖에 있으면 해시가 같아 변경을 놓칠 수 있습니다.** 전체 파일 무결성 검증이 아닌 근사적인 캐시 확인입니다. 분석 계산 자체는 필요한 입력 전체를 읽고 `?refresh=1`은 그 계산을 강제합니다. 기존 전체 해시 기반 분석은 원본 revision이 같으면 캐시를 유지하며, revision이 바뀌면 표본 기준을 만들기 위해 한 번 계산합니다. 보관 복사의 무결성 검증과 보안·빌드 해시는 전체 내용을 계속 사용합니다.
 
@@ -346,11 +349,11 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 `research.receiverGroups`는 수신 피어 그룹(`group`; 빈 문자열은 정보 누락·충돌), 수신 대상 수, 메시지 수, 요약 통계, 경량 `overview`, 전파·중복·홉·eager/lazy 곡선과 기본 `latencyCDF`/`latencyHistogram`을 제공합니다. 지연 분포는 기본 지표 정의를, 나머지 그룹 곡선은 연구 지표 정의를 유지합니다. 그룹 자료는 배치 경량화 후에도 보존됩니다. 새 TraceEvent에는 선택 필드 `group`이 포함되며, 과거 분석은 화면용 다운샘플링 전에 전체 저장 그래프에서 그룹을 복원합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko#수신-그룹별-집계)을 참고하십시오.
 
-`GET /api/v1/experiments/{id}/analysis`는 2분 요청 제한의 동기 호환 경로입니다. 보존되는 백그라운드 작업을 만들지 않고 응답을 계산합니다. 긴 분석과 나중 다운로드에는 job API를 사용하십시오. 연구 정의는 [지표 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko#저장-결과-연구-지표), 보존 파일은 [모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#분석-파일과-이미지-보존), 브라우저 조작은 [시각화](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko)에서 관리합니다.
+`GET /api/v1/experiments/{id}/analysis`는 HTTP 대기 제한 2분의 동기 호환 경로입니다. 같은 중복 제거 백그라운드 작업을 접수·재사용하고 완료 JSON을 `200`으로 반환합니다. 요청 취소나 `504`는 HTTP 대기만 끝내며, 접수한 작업은 완료·명시적인 공통 큐 취소·Controller 종료까지 대기하거나 실행됩니다. 긴 대기·상태 조회·나중 다운로드에는 job API를 사용하십시오. 연구 정의는 [지표 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko#저장-결과-연구-지표), 보존 파일은 [결과 관리](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#분석-파일과-이미지-보존), 브라우저 조작은 [시각화](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko)에서 관리합니다.
 
 ## 반복 실험 통합 분석
 
-`POST /api/v1/batch-analysis-jobs/{batchId}`는 실행 제출에 기록된 동일 배치의 완료 run을 분석합니다. 모든 배치 구성원의 실행·정리 완료와 최소 2개의 완료 run이 필요하며, 실행 중이면 `409`, 유효 완료 run 부족·메타데이터 불일치는 `422`, 배치가 없으면 `404`입니다. 인증·중복 접수·재시도·재시작 처리는 개별 분석과 같고, 개별·배치 작업이 합쳐서 최대 32개의 대기·실행 작업을 공유합니다. 최대 100회 반복을 하나의 배치 작업으로 순차 처리합니다.
+`POST /api/v1/batch-analysis-jobs/{batchId}`는 추가 Run을 포함한 배치 평균을 예약합니다. 대기·실행 배치도 `202`로 접수할 수 있으며, worker는 선행 작업과 정리가 끝난 뒤 최신 완료·제외 구성원을 선택합니다. 실제 계산 시 완료 Run이 2개 미만이면 작업이 `failed`가 됩니다. 없는 배치는 `404`, 잘못되거나 불일치하는 메타데이터와 이미 종료된 배치의 성공 Run 부족은 `422`입니다. 인증·중복 제거·재시작·32개 한도는 개별 분석과 같습니다. 배치 분석 하나가 FIFO 슬롯 하나를 유지하고 선택 Run을 내부에서 순차 계산하며 자식 작업을 큐에 다시 넣지 않습니다.
 
 상태의 배치 식별자는 `batchId`이며 `runId`는 비어 있습니다. 선택한 `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, 구성원 서명 `membership`도 제공합니다. 공통 작업 슬롯에서 run을 하나씩 캡처해 원본 해시를 먼저 확인하며, 바이트 필드는 현재 단계와 run을 나타냅니다. 계산 진행률은 run별 동일 가중치입니다. `snapshotAt`은 가장 최근에 분석한 run의 경계이며 `runs[].asOf`는 개별 경계입니다. 구성원·상태·원본 revision 변경 시 이전 완료 캐시를 `idle`, `stale: true`로 표시합니다. 일반 POST는 완료 run의 표본 해시, 구성원 식별자·결과, 과거 시도 집계를 반영한 배치 `sourceHash`를 비교합니다. 같으면 원래 배치 분석 파일과 ID를 재사용하고 다르면 다시 계산합니다. 제외된 이벤트 로그와 메모는 통계 입력이 아닙니다. 로컬 revision은 제공되는 파일 식별자·변경 시각도 반영하므로 크기·mtime을 유지한 재작성도 해시 확인을 요청합니다. 아카이브 revision은 NAS 본문 대신 manifest 메타데이터를 사용합니다. NAS 객체는 불변으로 취급하며 저장 워크플로를 통해 변경해야 합니다. `?refresh=1`은 강제로 다시 계산합니다. 해시 확인·계산·저장 중 구성원이나 원본 revision이 바뀌면 작업을 실패 처리하므로 현재 원본으로 재시도하십시오.
 
@@ -419,7 +422,7 @@ telemetry 요청은 이벤트 5000개와 JSON 본문 10 MiB로 제한됩니다. 
 
 Controller는 디코딩부터 영구 저장까지 telemetry 요청을 최대 두 개 수락합니다. 추가 요청은 최대 64개까지 본문을 읽지 않은 채 최대 1초 대기하며, 취소되면 대기를 해제합니다. 포화 시 `503`, `Retry-After: 1`을 반환하고 수신 확인을 하지 않으므로 Agent는 해당 batch를 보관하고 재시도합니다. 저장을 시작한 요청은 클라이언트 시간 초과 후 완료될 수 있지만 이벤트 식별자로 재시도의 이중 집계를 막습니다. 이 제한은 동시에 디코딩한 본문의 수를 제한하며 전체 Go heap 상한은 아닙니다.
 
-Agent는 수신 확인 전에 `<agent-data-dir>/telemetry-spool/`에 telemetry batch를 영구 저장합니다. 확인된 앞부분의 cursor를 저장하여 재시작 시 나머지를 재전송하고 Controller도 로컬 이벤트 batch를 디스크에 동기화한 뒤 수신 확인합니다. Agent 교체 시 데이터 volume을 유지해야 합니다. 최소 한 번 전달 방식이므로 재전송 때 이벤트 ID를 유지하며, Peer에서 수락하지 못한 이벤트나 잃어버린 volume의 자료는 복원하지 못합니다.
+Agent는 수신 확인 전에 `<agent-data-dir>/telemetry-spool/`에 telemetry batch를 영구 저장합니다. 확인된 앞부분의 cursor를 저장하여 재시작 시 나머지를 재전송하고 Controller도 로컬 이벤트 batch를 디스크에 동기화한 뒤 수신 확인합니다. Agent에서 Controller로 보내는 이벤트는 시도마다 최대 30초를 사용하며 호출자의 제한 시간이 더 짧으면 그 제한을 따릅니다. 일반 heartbeat·제어 요청 제한은 유지합니다. Agent 교체 시 데이터 volume을 유지해야 합니다. 최소 한 번 전달 방식이므로 재전송 때 이벤트 ID를 유지하며, Peer에서 수락하지 못한 이벤트나 잃어버린 volume의 자료는 복원하지 못합니다.
 
 Spool 복구는 파일 위치/Run 인덱스와 최대 5,000개 / 직렬화 기준 1 MiB 전송 구간만 메모리에 두며, 개별적으로 유효한 큰 이벤트 하나는 구간 크기를 넘을 수 있습니다. telemetry 디코딩·저장은 동시 2개로 제한하고, 추가 64개 요청까지만 본문을 읽지 않고 최대 1초 대기합니다. 디코더 포화 또는 새 batch가 대기량 50,000개 / 256 MiB를 넘기면 `503`과 `Retry-After`를 반환하고 이미 수락한 디스크·전송 중 자료는 보존합니다. 대기량이 가득 찬 동안 새 Peer 배치도 일시 중단합니다. 기존 실행 Peer의 최종 증거는 일시적으로 한도를 넘을 수 있고 과거의 더 큰 적체도 삭제하지 않고 전달합니다. Run drain은 아직 디스크에 남은 해당 Run 이벤트까지 확인합니다.
 
@@ -429,6 +432,8 @@ Spool 복구는 파일 위치/Run 인덱스와 최대 5,000개 / 직렬화 기�
 
 Agent 정상 종료 또는 `DELETE /api/v1/nodes`의 telemetry drain은 마지막 Peer 이벤트를 포함해 대기 큐와 이미 전송 중인 batch 모두 Controller의 수신 확인을 받을 때까지 기다립니다. 실패한 batch는 순서를 유지해 재시도하며, 제한 시간 내 수신 확인을 완료하지 못하면 drain 실패를 보고합니다.
 
+Controller→Agent·Agent→Peer·telemetry 변경 endpoint는 설정한 canonical HTTP base URL에서 직접 응답해야 합니다. 발신자는 `302`·`303`·`307`·`308`을 따라가지 않고 원래 응답을 오류로 유지하므로, 이동 대상의 로그인 HTML이 성공하더라도 수신 확인으로 처리하지 않습니다. 미확인 telemetry는 큐에 남습니다. 일반 clock·discovery GET은 기존 처리를 유지합니다. 실패 Peer에 `metadata.cleanupComplete="true"`가 확인되면 늦은 상태 보고가 실패 원인과 정리 완료 증거를 지우지 못합니다.
+
 JSON 본문에는 값 하나만 있어야 합니다. 본문 한도 내의 후행 공백은 허용하며, 두 번째 JSON 값·유효하지 않은 후행 데이터·디코더 본문 한도 초과는 `400`을 반환합니다. Controller/Agent의 일반 JSON handler는 10 MiB, Peer `/publish`는 1 MiB, `/mesh-freeze`는 4 KiB 한도를 사용합니다. 시나리오 요청 envelope에는 위에서 설명한 별도 한도가 적용됩니다. Peer 내부에서 생성된 이벤트가 JSON으로 인코딩되지 않거나 단일 batch 한도를 넘으면 로그와 `telemetry_drop`에 유실 수를 남기고, 소스 sequence의 빈 번호를 유지한 채 후속 이벤트를 전송합니다. 네트워크 실패 시에는 대기 중인 batch를 보존해 재시도합니다.
 
 Peer `/publish`의 10초 발행 제한시간에는 다른 로컬 발행 뒤에서 기다리는 시간도 포함됩니다. 요청 취소나 제한시간 만료 시 현재 발행의 종료를 기다리지 않고 대기에서 빠져나오며, gate/readiness 대기 중에는 `504`를 반환합니다. 대기 중 취소된 요청은 발행하거나 성공 `publish` 이벤트를 남기지 않습니다. 발행 시각은 기존처럼 gate와 readiness 대기 이후에 기록합니다.
@@ -437,8 +442,10 @@ Agent는 Controller가 cleanup에 사용하는 다음 endpoint도 제공합니�
 
 | Method | Agent path | 설명 |
 |---|---|---|
-| `POST` | `/api/v1/runs/{runId}/drain` | 해당 Run의 대기·전송 중 telemetry가 Controller에 수신 확인될 때까지 최대 30초 대기. 성공 `204`, 실패 `503`. 다른 Run의 전송은 기다리지 않음. |
+| `POST` | `/api/v1/runs/{runId}/drain` | 해당 Run의 대기·전송 중 telemetry가 Controller에 수신 확인될 때까지 대기하며 기본 제한은 30초입니다. 선택 필드 `timeout`은 `2m` 이하의 양수 Go duration이며 잘못된 값은 `400`입니다. 성공 `204`, 실패 `503`입니다. 다른 Run의 전체 전달 완료를 요구하지 않으며 전송 순서는 유지합니다. |
 | `DELETE` | `/api/v1/runs/{runId}/nodes?generation=N` | unsigned `generation`이 필수이며, run fence를 N까지 원자적으로 높이고 이후 generation N 이하의 create를 거부하며 해당 generation의 기존 노드를 종료한 뒤 `202 Accepted`를 반환합니다. |
+
+수신 확인을 받지 못한 이벤트가 남은 채 drain 제한 시간이 끝나면 Agent는 `503`, `Retry-After: 1`과 `{"error":"run logs not fully delivered (175 remaining): context deadline exceeded","code":"run_telemetry_pending","remainingEvents":175}`를 반환합니다. 수치는 파일·바이트가 아니라 전송 중인 자료를 포함한 해당 Run의 이벤트 개수이며 전달 완료를 뜻하지 않습니다. Controller는 요청별 최대값과 남은 수집 시간 중 짧은 값을 요청하고 [최종 수집 제한](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko) 안에서 확인된 대기 응답을 재시도합니다. 동시에 요청하는 Agent는 최대 4개입니다. 이전 Agent의 `run logs not fully delivered (N remaining): ...` 응답도 재시도하며 그 외 실패는 오류로 유지합니다. 저장소 오류는 별도 오류로 유지하고 수락한 이벤트는 전달이 확인될 때까지 보존합니다.
 
 내부 endpoint는 운영자 API와 별개로 변경될 수 있습니다. 요청과 snapshot의 필드 정의는 [`internal/model/model.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/model.go), 대역폭 타입은 [`internal/model/bandwidth.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/bandwidth.go), handler는 [`internal/controller/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/controller/api.go)와 [`internal/agent/api.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/agent/api.go)에 있습니다.
 

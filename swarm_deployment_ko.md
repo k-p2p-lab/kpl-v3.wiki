@@ -191,7 +191,7 @@ Manager는 `docker network ls --quiet --no-trunc`의 전체 network ID를 `docke
 
 자동 초기화 시 `network inspect`에는 실험 gateway와 함께 Docker 내부 `lb-<network-name>` sandbox가 표시될 수 있습니다. Manager는 해당 Peer overlay에 맞는 키와 `<network-name>-endpoint` 이름, Docker 형식의 endpoint ID가 모두 일치하는 경우에만 내부 항목으로 구분합니다. 이를 일반 컨테이너로 조회하거나 삭제하지 않고 Docker가 수명주기를 관리하게 합니다. 나머지 endpoint는 계속 gateway 소유권 검사를 거칩니다. 다른 컨테이너가 남아 있거나 조회할 수 없으면 초기화를 거부하며 endpoint 키·이름을 표시하고 조회 오류가 있으면 함께 보존합니다. 서비스 참조와 원격 attachment에 대한 거부도 유지합니다. [Docker LB sandbox 명명 구현](https://github.com/moby/moby/blob/v28.5.1/libnetwork/network.go#L1981)을 참고하십시오.
 
-자동 교체는 Docker의 삭제 반영 지연을 고려해 이전 Peer network 이름이 사라질 때까지 기다린 뒤 새 네트워크를 만듭니다. 일시적인 `network with name ... already exists` 거절은 제한 시간 안에서 상태를 확인하고 재시도합니다. 다른 실행의 교체 네트워크가 나타나면 그대로 보존하고 충돌로 보고합니다. 시간 제한과 생성 응답이 불확실한 경우의 복구는 [네트워크 준비 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#실험-네트워크-준비)를 참고하십시오.
+자동 교체는 Docker의 삭제 반영 지연을 고려해 이전 Peer network 이름이 사라질 때까지 기다린 뒤 새 네트워크를 만듭니다. 설정한 이름에 대한 일시적인 `network with name ... already exists` 거절은 제한 시간 안에서 상태를 확인하고 재시도합니다. 생성에 성공하면 확인 응답으로 받은 새 전체 ID만 보일 때까지 기다리며, 이미 알고 있는 이전 ID가 잠시 다시 보이는 현상은 수렴을 기다립니다. 다른 교체 네트워크는 보존하고 충돌로 보고하며, 초기화를 계속하려고 삭제하지 않습니다. 시간 제한과 생성 응답이 불확실한 경우의 복구는 [네트워크 준비 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#실험-네트워크-준비)를 참고하십시오.
 
 **유휴 상태에서 업그레이드:** 실행·예약 실험을 완료하거나 취소하고 Peer 정리를 확인한 다음 이미지를 재빌드·게시하고 갱신한 stack을 배포합니다. Controller/Agent 네트워크 연결과 새 Manager 서비스를 함께 갱신해야 합니다. Control 노드는 manager여야 하며 보존된 데이터 volume을 이전하지 않고 ID를 바꾸지 마십시오. 소스·설정 파일만 수정해도 현재 배포가 바뀌지는 않습니다. **Preparing network** 실패 시 `kpl swarm logs network-manager`를 확인하십시오. 작은 호스트 간 실험과 대규모 반복 실행은 별도 운영 검증이 필요합니다.
 
@@ -304,6 +304,8 @@ reset 명령은 불러온 `KPL_STACK_NAME`과 `KPL_PEER_NETWORK`를 사용합니
 
 명령은 조건을 재확인하고, 캡처한 network ID를 삭제한 뒤 다시 생성하여 설정과 새 ID를 검증합니다. 서비스 중지, 컨테이너 연결 해제, Docker 재시작, 설정·배치 label 변경, volume 삭제와 자동 배포는 하지 않습니다. 데이터 보존은 [저장소 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#데이터-저장소와-재시작)을 따릅니다. 강제 실행 옵션은 없으며 각 Docker 호출은 `KPL_DOCKER_TIMEOUT`으로 제한합니다.
 
+삭제 명령에 성공한 뒤에는 이전 전체 ID의 소멸, 생성 재시도와 새 전체 ID의 가시성 확인에 하나의 `KPL_DOCKER_TIMEOUT`을 공유합니다. 상태를 반복 조회해도 이 제한은 다시 시작하지 않습니다. Docker가 명시적으로 `network with name <configured-name> already exists`를 반환할 때만 생성을 재시도합니다. timeout이나 다른 생성 오류는 결과가 불확실할 수 있으므로 자동으로 다시 실행하지 않습니다. 설정한 이름에 확인 응답으로 받은 새 ID 하나만 보일 때 완료로 인정하며, 이전 ID가 잠시 다시 보이면 수렴을 기다립니다. 제3의 ID가 보이면 해당 교체 네트워크를 수락하거나 삭제하지 않고 reset을 중단합니다. 사전 검사, 삭제 명령 자체와 최종 설정 조회에는 각각 별도의 호출 제한을 유지합니다.
+
 삭제 전에 정확한 재생성 명령을 출력합니다. 삭제·생성·검증 중 실패하면 성공으로 처리하지 않고 미확인 또는 미완료 상태를 안내합니다. timeout이 난 요청도 이미 적용됐을 수 있으므로 재시도 전에 network를 조회하십시오. network가 없을 때만 출력된 재생성 명령을 사용하며, 재시도하려고 기존 replacement를 삭제하지 마십시오. 재배포 후 작은 실험으로 호스트 간 통신을 확인한 다음 대규모 반복 실행으로 돌아가십시오. overlay 재생성은 복구 작업이며 Docker 동기화 문제의 재발 방지를 보장하지 않습니다. 이 수동 reset 명령만 사용할 때는 KPL 이미지 재빌드가 필요하지 않습니다. 자동 초기화에는 갱신한 이미지와 stack이 필요합니다.
 
 ## 대시보드 로그인
@@ -320,6 +322,8 @@ kpl swarm credentials
 전환 시 폐기된 토큰 항목을 제거하고 다른 설정을 보존하며, `KPL_PASSWORD`가 없을 때만 새 비밀번호를 생성합니다. 이전 토큰을 비밀번호로 재사용하지 않습니다. 직접 지정하려면 `configure KPL_USER=... KPL_PASSWORD=...`를 사용하십시오. 배포 시 환경변수 우선순위는 유지됩니다. 실험과 잔존 Peer를 정리한 뒤 새 이미지를 publish하고 Controller·Agent를 함께 deploy하십시오. 내부 서비스 키는 로그인 설정에서 자동 생성하므로 브라우저에 입력할 필요가 없습니다.
 
 대시보드 데이터, SSE, 검증·분석·다운로드에는 모두 로그인이 필요합니다. 모니터링용 health/시각, Prometheus metrics·target discovery만 공개로 유지합니다. 내부 등록·telemetry와 Peer discovery에는 서비스 키를 사용하며 Peer 설정 JSON 권한은 `0600`입니다. Grafana는 별도 계정입니다. HTTP는 암호화되지 않으므로 신뢰 관리망 또는 HTTPS proxy를 사용하십시오. 세션 쿠키를 사용하는 curl 예제는 [API 인증](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#인증)을 참고하십시오.
+
+내부 Controller·Agent·Peer의 base URL은 실제 서비스 endpoint에 직접 연결되도록 설정하십시오. 로그인이나 URL 정규화 redirect는 변경 요청이나 telemetry 전달의 수신 확인으로 인정하지 않습니다. [내부 API 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#내부-cluster-endpoint)을 참고하십시오.
 
 ## 이전 v3 stack에서 전환
 
@@ -377,11 +381,15 @@ Controller는 단일 인스턴스이며 공유 DB/leader election을 구현하�
 
 Controller crash만으로 Agent의 Peer가 종료되지는 않습니다. 정상 Controller 종료는 활성 run을 취소한 뒤 등록된 Agent에 남은 Peer 제거를 요청하며, `stop-all`을 생략한 완료된 단일 run의 Peer도 포함합니다. 계획된 업데이트 전에는 활성 run을 완료하거나 취소하고 이 정리가 끝날 때까지 기다리십시오. Agent에 연결할 수 없거나 정리가 실패하면 종료 오류를 보고하므로 해당 호스트의 잔존 컨테이너를 확인해야 합니다.
 
+Peer 프로세스의 결과와 컨테이너 정리는 별도로 취급합니다. 원래의 시작 실패나 비정상 종료는 이후 제거에 성공해도 오류와 함께 `failed`로 유지합니다. 정상 중지에서 컨테이너 제거만 실패했다면 제거 확인 후 `stopped`로 복구할 수 있습니다. 제거에 실패하면 사용 중 용량과 미완료 정리를 유지하며, 제거가 확인되어야 용량을 반환합니다. 따라서 정리 성공만으로 Peer 프로세스나 실험의 성공을 확정할 수는 없습니다.
+
 전체 철거와 비정상 서비스 복구에는 `kpl swarm remove`를 사용하십시오. Controller·Agent 정리를 기다리지 않고 서비스 정의를 삭제합니다. 실제 컨테이너 종료는 Docker가 설정된 종료 유예에 따라 처리합니다. 명령 성공은 Manager에 stack 서비스가 남지 않았다는 뜻이며, offline 호스트의 모든 컨테이너가 종료되었다는 뜻은 아닙니다. Agent 비정상 종료 후 standalone Peer가 남을 수 있으므로 해당 호스트를 점검하거나 같은 소유 범위로 재시작하여 회수하십시오. 계획된 종료라면 철거 전에 실험을 완료·취소하고 결과를 다운로드하십시오.
 
-SIGTERM을 받으면 Controller는 새 실험 수락을 중단하고 HTTP 연결, 실험 job, Peer 정리와 최종 상태 저장을 기다립니다. 기본 `jobShutdownTimeout: 3m`은 job 종료와 Peer 정리에 각각 적용되므로 stack은 Controller 종료 유예를 `10m`로 설정합니다. Agent에는 최대 175초의 Peer 정리, HTTP handler 종료와 제한된 telemetry drain을 포함하는 `4m`를 제공합니다. 시나리오의 `jobShutdownTimeout`을 늘리면 Controller 유예도 함께 늘리고 외부 서비스 관리자가 이 시간을 단축하지 않도록 하십시오.
+SIGTERM을 받으면 Controller는 새 실험 수락을 중단하고 HTTP 연결, 실험 job, Peer 정리, 최종 telemetry 수집과 최종 상태 저장을 기다립니다. 기본 `jobShutdownTimeout: 3m`은 job 종료·Peer 정리·최종 수집에 각각 적용되므로 stack은 Controller 종료 유예를 `15m`로 설정합니다. Agent에는 최대 175초의 Peer 정리, HTTP handler 종료와 제한된 telemetry drain을 포함하는 `4m`를 제공합니다. 시나리오의 `jobShutdownTimeout`을 늘리면 Controller 유예도 함께 늘리고 외부 서비스 관리자가 이 시간을 단축하지 않도록 하십시오.
 
-Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, 완료된 실험이 남긴 Peer와 Agent 전송 큐까지 정리한 뒤 HTTP를 닫습니다. 이 최종 Agent 정리·전송에는 최대 190초를 추가로 허용합니다. 전체 `remove`는 이 과정을 기다리지 않습니다. `KPL_CONTROLLER_STOP_TIMEOUT`은 `restart`에서 Controller 종료 확인을 수행하는 각 회차에 적용하며 기본값은 660초입니다. `KPL_AGENT_STOP_TIMEOUT`의 기본값은 240초이며, `restart`의 다른 서비스별 종료 확인 회차와 `remove-node`의 정리 확인에 Docker 조회를 포함하여 적용합니다. 이 클라이언트 제한 시간은 Docker에 설정한 종료 유예를 늘리지 않습니다. `KPL_DOCKER_TIMEOUT`은 개별 데몬 명령과 서비스 제거 확인 대기에 적용합니다.
+Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, 완료된 실험이 남긴 Peer와 Agent 전송 큐까지 정리한 뒤 HTTP를 닫습니다. 이 최종 Agent 정리·전송에는 최대 190초를 추가로 허용합니다. 전체 `remove`는 이 과정을 기다리지 않습니다. `KPL_CONTROLLER_STOP_TIMEOUT`은 `restart`에서 Controller 종료 확인을 수행하는 각 회차에 적용하며 기본값은 960초입니다. `KPL_AGENT_STOP_TIMEOUT`의 기본값은 240초이며, `restart`의 다른 서비스별 종료 확인 회차와 `remove-node`의 정리 확인에 Docker 조회를 포함하여 적용합니다. 이 클라이언트 제한 시간은 Docker에 설정한 종료 유예를 늘리지 않습니다. 기존 저장 설정의 값은 유지하므로 이전 기본값 660초가 저장되어 있으면 유지보수 전에 `kpl swarm configure KPL_CONTROLLER_STOP_TIMEOUT=960`을 실행하십시오. 시나리오 정리 제한을 더 늘리면 Docker 유예와 CLI 확인 제한도 함께 늘려야 합니다. `KPL_DOCKER_TIMEOUT`은 개별 데몬 명령과 서비스 제거 확인 대기에 적용합니다.
+
+비대화형 CLI 명령은 별도의 프로세스 그룹에서 실행합니다. 취소하면 그룹을 종료하고 제한된 유예 후 강제 종료하며, 상속된 출력 pipe의 완료 대기에도 제한을 둡니다. 자손이 출력 pipe를 보유한 상태에서 명령의 선두 프로세스가 0이 아닌 코드로 종료하는 경우를 포함하여, 선두 프로세스 종료 후 오류가 나도 그룹을 정리합니다. Agent와 network-manager의 Docker helper도 출력 pipe 대기를 제한하고 실패·취소 시 helper 그룹을 회수합니다. 대화형 명령은 전경 터미널 동작을 유지합니다. 이 보호는 로컬 helper 프로세스를 종료하며 Docker daemon의 변경을 되돌리거나 Peer 컨테이너 제거를 확인하지는 않습니다. 데몬 상태가 불확실하면 재시도 전에 조회하십시오.
 
 ### 재빌드와 재시작
 
@@ -415,6 +423,8 @@ Controller 데이터 volume은 로컬에 유지하고 필요하면 `/var/lib/kpl
 Controller 데이터 디렉터리에 쓸 수 없으면 시작이 실패합니다. 실행 메타데이터는 임시 파일에 쓴 뒤 같은 파일시스템에서 rename하여 부분 JSON 읽기를 방지하며 이벤트 batch는 append 후 디스크 동기화를 마쳐야 수신 확인합니다. 접수 예약·Agent 소유 정보·제출 키는 확정 경계에서 동기화하고 Run 종료 시 원본 로그도 동기화합니다. 개별 진행 상태 갱신을 모두 강제 동기화하지는 않으므로 갑작스러운 전원 장애 시 메타데이터가 interrupted로 남을 수 있습니다. 재시작 후 보존 결과에 접근할 수 있지만 실시간 실행과 counter는 복원하지 않습니다.
 
 각 Agent는 노드 로컬 `<stack>_agent-data` volume을 `/var/lib/kpl/agent`에 마운트합니다. `telemetry-spool/`에 수락했지만 Controller 수신 확인 전인 이벤트를 보존하여 서비스 교체·재시작 뒤 재전송합니다. 로컬 영구 저장소에 두고 노드 백업에 포함하며 task 교체 시 유지하십시오. 다른 Swarm 노드로 복제하는 volume은 아닙니다. 기존 마운트 없는 Agent의 메모리 큐는 소급 보존되지 않으므로 업데이트 때 정상 종료를 사용하십시오.
+
+Linux에서 Agent는 이력이나 spool을 복구하기 전에 `<agent-data-dir>/agent.lock`의 배타적 advisory lock을 획득합니다. 경로 별칭이나 symbolic link를 포함하여 같은 디렉터리를 사용하는 두 번째 Agent는 시작에 실패하며, 서로 다른 데이터 디렉터리는 독립적으로 사용할 수 있습니다. Stack의 업데이트·롤백 순서는 `stop-first`로 유지하십시오. 초기화 실패, `Run` 종료 완료, `Close` 또는 프로세스 종료 시 소유권을 해제합니다. 잠금 파일은 삭제하지 않고 PID나 token도 기록하지 않으므로 파일이 있다는 사실만으로 다른 Agent가 실행 중이라고 판단할 수는 없습니다. 파일의 inode를 교체하면 두 writer가 진입할 수 있으므로 소유권 검사를 우회하려고 삭제하지 마십시오. Agent를 생성하고 실행하지 않는 호출자는 [개발 수명 관리](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko)를 참고하십시오.
 
 로컬 디스크 동기화는 Agent와 Controller 양쪽에 I/O 비용을 추가합니다. telemetry 속도에 맞는 저장소를 사용하고 쓰기 지연을 확인하십시오. 실험에 영향이 전혀 없음을 보장하지 않으며 NAS는 계속 `runs/`에만 사용합니다. Agent 수락 전 Peer 강제 종료, volume 유실, 동기화를 지키지 않는 저장소에서의 유실은 복구하지 못합니다. 결과의 무결성 상태와 분석 근거를 함께 확인하십시오.
 

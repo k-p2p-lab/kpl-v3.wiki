@@ -46,7 +46,7 @@ URL의 `#network`, `#experiments`, `#agents`, `#events`, `#results`가 선택한
 
 **Agent Status → Refresh**는 Offline을 포함한 등록 Agent를 다시 조회하여 Agent·Peer 상태를 갱신합니다. 버튼에 진행 상태를 표시하고, 갱신 수와 조회에 실패한 Agent를 알려주면서 기존 목록을 유지합니다. 실행 중인 Peer를 재시작하지 않고 현재 상태를 확인합니다. **More → Discover Agents**는 누락된 Swarm Agent도 찾아 재등록을 시도합니다.
 
-**Exp Progress → Refresh**는 **Saved Results → Refresh**와 같은 저장 결과 목록 갱신을 수행한 뒤 두 결과 화면을 갱신합니다. 두 버튼은 요청과 처리 중 상태를 공유합니다. 필터와 펼친 결과 그룹을 유지하며, 요청이 실패해도 마지막으로 불러온 목록을 보존합니다.
+**Exp Progress → Execution queue**는 실험 제출·개별 분석·배치 평균 분석을 FIFO 순서로 표시합니다. 한 실험의 전체 반복이 슬롯 하나를 사용합니다. **View**는 분석을 열고 **Cancel**은 해당 작업을 취소하며 실행 슬롯은 정리가 끝날 때까지 유지합니다. 앞선 분석의 시간이 불명확하면 뒤 실험의 종료 시각도 unknown으로 유지합니다. 기존 Run 이력과 중지·복구 기능은 아래에 유지합니다. **Exp Progress → Refresh**는 **Saved Results → Refresh**와 같은 저장 결과 갱신을 수행하며 요청과 처리 중 상태를 공유합니다. 필터·펼친 그룹을 유지하고 실패 시 마지막 목록을 보존합니다.
 
 **Agent Status**는 Agent + Peers, Agent only, Peers only 요약을 Agent 표 위에 표시하고 그 아래에 **Controller & Services**를 둡니다. 표는 각 영역 안에서 스크롤하며 측정 설명은 해당 영역에서 펼쳐 볼 수 있습니다. 일부 측정 실패 시에도 측정된 값은 유지하고 **46/47 containers**처럼 범위를 함께 표시합니다. CPU 환산·측정 범위·메모리 정의는 [리소스 측정 범위와 단위](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#kpl-cpu와-메모리)를 참고하십시오.
 

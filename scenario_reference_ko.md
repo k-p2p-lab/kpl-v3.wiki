@@ -16,7 +16,7 @@
 | `name` | 필수, 공백만으로 구성 불가 | Run 이름이며 저장 라이브러리 항목 이름과 독립적입니다. |
 | `seed` | `0` | 0이 아닌 seed는 애플리케이션 sampling을 제어하고 0은 시각 기반 seed를 선택합니다. |
 | `onExit` | `cancel` | 자연 완료 시 background job에 적용하는 `cancel` 또는 `drain` 정책입니다. |
-| `jobShutdownTimeout` | `3m`, 양수 | Job 종료 제한과 별도로 Peer cleanup 제한에 적용하며 전체 run timeout은 아닙니다. |
+| `jobShutdownTimeout` | `3m`, 양수 | Job 종료·Peer 정리·최종 telemetry 수집에 각각 별도로 적용하며 전체 run timeout은 아닙니다. |
 | `profiles` | 빈 map | 재사용할 노드별 configuration overlay입니다. |
 | `phases` | 최소 하나 | 순서대로 실행하는 action이며 추적되는 background 작업을 시작할 수 있습니다. |
 
@@ -390,6 +390,8 @@ Peer 명령은 최대 16개를 동시에 실행하며 각 Peer의 동시 연결 
 phase 목록이 자연스럽게 끝났을 때 background job을 처리하는 방식은 최상위 `onExit`으로 결정합니다. 기본값 `cancel`은 남은 job을 취소한 다음 종료될 때까지 기다립니다. `onExit: drain`은 job이 자연스럽게 완료될 때까지 기다립니다. 단일 실행의 자연스러운 성공에는 이 job 정책만 적용하며, 명시적인 `stop-all` phase가 없으면 Peer 컨테이너는 계속 실행됩니다. Dashboard/API에서 `repetitions > 1`로 제출한 배치는 마지막 iteration을 포함한 매 iteration 종료 때 Peer를 자동으로 fence하고 정리하여 다음 실행과 겹치지 않게 합니다. 이는 YAML phase의 `repeat`와 별개의 기능입니다.
 
 `jobShutdownTimeout`의 기본값은 `3m`입니다. 사용자 또는 API 요청이 scenario를 취소하거나 phase 또는 background job이 실패하면 Controller는 남은 job을 취소하고 이 제한 안에서 종료를 기다린 뒤, 모든 Agent에 현재 generation까지 generation fence를 설정하고 Peer를 정리하도록 요청합니다. 명시적인 `stop-all`도 같은 제한 시간 내 job 종료를 적용하고 job 추적 상태를 초기화한 뒤 현재 run generation을 fence로 설정합니다. Agent는 일치하는 컨테이너를 종료하기 전에 단조 증가하는 fence를 기록합니다. 따라서 generation N의 늦은 create는 fence보다 먼저 완료되어 cleanup에 포함되거나, generation이 fence 이하이므로 거부됩니다. `stop-all`이 성공하면 scenario는 generation N+1로 진행하므로 이후 phase에서 같은 run ID로 새 노드를 만들고 job ID도 다시 사용할 수 있습니다.
+
+Peer 정리와 상태 갱신은 하나의 제한 시간을 사용하며, Peer 제거가 성공하면 같은 길이의 새 제한 시간 안에서 최종 telemetry를 수집합니다. Job 종료·Peer 정리·최종 수집에 각각 독립된 제한이 적용됩니다. 재시도·이어하기도 이전 시도의 정리와 로그 수집 제한을 분리하며 상위 호출자의 제한 시간이 있으면 함께 적용합니다. Peer를 유지한 성공 단일 Run은 계속 기록하고 명시적인 `stop-all`이 있는 성공 단일 Run은 최종 telemetry를 수집합니다. 재시도·전달 확인 규칙은 [Agent drain API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko)를 따릅니다.
 
 `wait-ready`는 실패, 종료 중, 종료된 노드를 포함하여 현재 run generation에서 조건에 맞는 전체 cohort를 검사하며 이전 generation의 노드는 무시합니다. cohort에 실패한 노드가 하나라도 있으면 barrier는 성공하지 않으며, 준비 상태로 보고된 노드도 해당 Agent가 online일 때만 ready 수에 포함됩니다. 이 cohort 역시 지금까지 관측된 노드로만 구성되므로 `await: false` join 다음의 `wait-ready`에는 `jobs: [job-id]` 또는 `minCount` 중 하나가 필요합니다. `jobs`는 지정 producer job이 완료된 뒤 readiness를 검사합니다. `minCount`는 producer를 계속 실행하면서 일부만 생성된 그룹이 준비율을 너무 일찍 만족하지 못하게 합니다.
 
