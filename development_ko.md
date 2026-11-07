@@ -8,7 +8,7 @@
 
 ## Linux 빌드와 검증
 
-단일 Go 진입점은 `cmd/kpl-master`이며 `bin/kpl`로 빌드합니다. 같은 실행 파일이 개발·Swarm 운영 명령과 컨테이너 역할인 `controller`, `agent`, `swarm-agent`, `peer`, `resource-monitor`, `network-manager`, `network-gateway`를 처리합니다. 역할별 옵션은 `kpl run ROLE --help`로 확인하십시오. 컨테이너 역할은 소스 checkout 없이 실행합니다.
+단일 Go 진입점은 `cmd/kpl-master`이며 `bin/kpl`로 빌드합니다. 같은 실행 파일이 개발·Swarm 운영 명령과 컨테이너 역할인 `controller`, `agent`, `swarm-agent`, `peer`, `resource-monitor`, `network-manager`, `network-gateway`를 처리합니다. 역할별 옵션은 `kpl run ROLE --help`로 확인하십시오. 컨테이너 역할은 플래그만 받으며 예상하지 않은 위치 인자는 시작 전에 거부합니다. 숫자·불리언 환경 기본값이 잘못되어도 도움말은 사용할 수 있으며 명시적 플래그로 해당 기본값을 덮어쓸 수 있습니다. 컨테이너 역할은 소스 checkout 없이 실행합니다.
 
 Go 1.25 이상으로 런타임 소스 저장소 루트에서 운영 프로그램을 빌드한 뒤 `bin` 디렉터리를 `PATH`에 추가하십시오.
 
@@ -24,6 +24,8 @@ kpl dev check
 CLI는 작업별 명령 그룹을 제공합니다. `dev`는 소스 빌드·검사, `config`는 저장 설정, `image`는 컨테이너 이미지, `swarm`은 클러스터 운영, `scenario`는 입력 검증·출력, `run`은 컨테이너 역할 실행을 담당합니다. 그룹별 도움말은 `kpl help GROUP` 또는 `kpl GROUP --help`로 확인하십시오. 이전 최상위 개발 명령, 평면 Swarm 설정·이미지·노드 명령, Make 형식 별칭과 직접 컨테이너 역할 진입점은 제거했습니다. [명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)의 그룹 트리가 CLI 기준입니다. Make 자체는 실행 파일만 빌드합니다.
 
 CLI는 설정·Swarm 운영과 시나리오 검증을 Go로 처리합니다. 빌드·검사·이미지 게시에는 소스 checkout과 해당 Go·Node.js·Docker 도구가 필요합니다. Dockerfile, stack YAML과 monitoring 설정은 배포 자산이며 Agent의 task 검색과 시작은 같은 프로세스의 `kpl run swarm-agent`가 처리합니다.
+
+운영 명령이 하위 프로세스의 메타데이터 출력을 수집할 때에는 8 MiB로 제한합니다. 한도를 넘으면 생성 프로세스를 취소하고 부분 메타데이터로 배포를 판단하지 않습니다. 스트리밍하는 빌드·테스트 출력과 `swarm logs`에는 이 수집 한도를 적용하지 않습니다.
 
 `kpl version`은 해당 실행 파일의 릴리스 버전·소스 revision·소스 변경 여부·Go 버전·실행 파일 SHA256을 출력하며 `--json`은 같은 필드를 `cli` 아래에 반환합니다. 빌드 시각을 기록한 경우 `buildTime`도 포함합니다. `kpl config version [--json]`은 Docker 조회 없이 유효 설정의 이미지와 명시적으로 고정한 digest도 출력합니다. 실행 파일·설정 이미지·실행 중 Controller의 구분은 [배포 식별 정보](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)를 참고하십시오.
 
@@ -56,6 +58,8 @@ Linux에서 초기화된 `agent.Server`는 종료할 때까지 데이터 디렉�
 ```sh
 kpl scenario validate --scenario examples/smoke.yaml
 ```
+
+CLI 검증은 Dashboard 검증과 같은 [시나리오 제출 크기 한도](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#시나리오-라이브러리)를 적용합니다. 파일 읽기·파싱·성공 출력 전에 취소를 확인합니다. `scenario show`는 일반 파일의 원문을 스트리밍하며 검증용 크기 한도는 적용하지 않습니다. 파일·출력 취소는 I/O 호출 사이에서 협력적으로 확인하며 이미 막힌 파일시스템 syscall 자체를 중단하지는 않습니다.
 
 `--scenario`를 생략하면 선택한 checkout의 `examples/smoke.yaml`을 검사합니다. 명시한 경로는 호출 위치 기준이며 Go나 소스 checkout 없이 `kpl` 내부에서 파싱합니다. Swarm·설정 경로는 [명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)을 참고하십시오.
 

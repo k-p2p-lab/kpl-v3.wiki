@@ -80,6 +80,10 @@ kpl swarm restart --workers
 
 `--repo`는 런타임 소스 checkout과 배포 자산을 선택합니다. 기본 설정 파일은 해당 checkout의 `.env.swarm`입니다. 명시한 `--env-file`과 시나리오 경로는 `--repo`가 다른 곳을 가리켜도 호출 당시 작업 디렉터리를 기준으로 해석합니다. 전역 옵션은 `--` 구분자 앞에서 명령 전후에 지정할 수 있습니다. `logs --context`는 Controller access/auth 파일을 읽을 Docker daemon만 선택하며 서비스 탐색은 호출자의 manager context에서 수행합니다.
 
+`--env-file`을 명시하면 `config init`, `set`, `show`, `credentials`, `version`은 소스 checkout 없이 동작합니다. 파일을 명시한 `scenario show FILE`과 `scenario validate FILE`도 저장소 자산 없이 실행합니다. `--repo` 또는 `KPL_REPO`를 명시하면 해당 경로는 계속 검증합니다. 빌드·게시·배포에는 checkout과 배포 자산이 필요합니다.
+
+`-`로 시작하는 인자를 리터럴로 전달하려면 전체 명령 경로 뒤에 `--`를 두십시오. 예를 들어 `--help`라는 파일은 `kpl scenario validate -- --help`로 검증합니다. `swarm -- node remove`처럼 명령 경로 중간에 구분자를 넣으면 Docker 조회 전에 거부합니다. 전역 접두 위치의 구분자는 전역 옵션 추출만 중단하며, 뒤따르는 명령은 자체 옵션을 계속 해석합니다.
+
 Go CLI가 설정 파싱·이미지 게시·배포 검사·서비스 수명 관리를 처리합니다. Dockerfile, stack YAML과 monitoring 파일은 배포 자산입니다. 이미지의 모든 KPL 역할은 같은 실행 파일을 사용하며 `kpl run swarm-agent`가 task 주소와 고정 이미지 ID를 확인한 뒤 같은 프로세스에서 Agent를 시작합니다.
 
 배포 이미지는 `kpl run ROLE`을 구현하고 `io.kpl.cli.layout=grouped-v1` label을 가져야 합니다. deploy/restart는 pull 후 서비스 종료나 배치 변경 전에 이 label을 검사합니다. 이전 표식이거나 없으면 기존 서비스를 유지하며 거부하고, 제거한 역할 진입점으로 우회하지 않습니다. 전환하려면 `make`로 현재 운영 프로그램을 빌드하고 `kpl image publish`로 현재 소스의 이미지를 게시한 뒤 배포·재시작하십시오. 개편 이전에 게시한 digest는 해시가 유효해도 새 stack과 호환되지 않습니다.
@@ -95,7 +99,7 @@ Go CLI가 설정 파싱·이미지 게시·배포 검사·서비스 수명 관�
 | `COMPONENT=auth TAIL=200 CONTEXT=control-node` | `kpl swarm logs auth --tail 200 --context control-node` |
 | `SCENARIO=FILE` | `kpl scenario show FILE` 또는 `kpl scenario validate --scenario FILE` |
 
-인자 없는 deploy/restart는 기존 Agent label을 재사용하며 최초 배치에는 `--workers` 또는 `--all`이 필요합니다. 이전 Make 동작은 `kpl swarm check`, `kpl swarm network reset`로 실행합니다. 설정은 리터럴 `KEY=VALUE` 인자이며 공백이 있는 값은 따옴표로 감싸십시오.
+인자 없는 deploy/restart는 기존 Agent label을 재사용하며 최초 배치에는 `--workers` 또는 `--all`이 필요합니다. 배포는 선택한 노드와 기존 Linux·Ready·Active 배치의 합계가 `KPL_MIN_AGENTS`를 충족하는지 이미지 pull과 network·label 변경 전에 검사합니다. pull 후에도 서비스 소유권을 다시 확인한 뒤 배포를 변경합니다. 이전 Make 동작은 `kpl swarm check`, `kpl swarm network reset`로 실행합니다. 설정은 리터럴 `KEY=VALUE` 인자이며 공백이 있는 값은 따옴표로 감싸십시오.
 
 운영 실행 파일의 정보는 `kpl version [--json]`, 실행 파일과 유효 `KPL_IMAGE`는 `kpl config version [--json]`으로 확인하십시오. 두 명령은 Docker에 접속하지 않습니다. JSON은 `cli: {version, revision, modified, goVersion, binaryHash, buildTime?}`를 반환하며, 설정 조회에는 선택적 `configuredImage`·`imageDigest`도 포함합니다. 배포 시 확정한 digest를 설정에 다시 쓰지 않으므로 태그 설정의 `imageDigest`는 배포 후에도 생략합니다. `kpl config show`는 비밀 값을 가린 설정 출력에 빌드 정보 주석을 추가합니다. 이는 운영 실행 파일과 현재 설정을 설명하며 이미 실행 중인 서비스와 일치한다고 보장하지 않습니다.
 
@@ -338,9 +342,11 @@ kpl swarm node remove --all-excluding-self
 
 서버를 추가하면 이후 join부터 새 용량을 사용하며 이미 실행 중인 Peer는 이동하지 않습니다. **`node remove`는 해당 서버 Agent가 관리하는 Peer를 종료하므로 진행 중 실험에 영향을 줍니다.** 다른 stack의 label은 변경하지 않습니다.
 
-전체 `remove`는 해당 stack이 알려진 KPL 서비스만 포함하는지 확인한 뒤, 해당 서비스 ID를 `docker service rm`으로 직접 삭제합니다. 이어 `docker stack rm`으로 stack 소유 config와 network를 제거하고 남은 stack 서비스가 없는지 확인합니다. 실패·Rejected task, 이력 부재, offline worker는 이 경로를 막지 않습니다. 배치 label은 서비스 삭제 후 가능한 범위에서 정리합니다. label 조회·변경 실패는 안내하며, 다시 `remove`하면 서비스가 이미 없어도 남은 stack 리소스와 label을 재정리합니다. Manager API 오류나 서비스가 계속 남는 경우에는 실패를 반환합니다. 실험·Prometheus·Grafana의 **데이터 volume과 외부 Peer network는 보존**합니다.
+전체 `remove`는 해당 stack이 알려진 KPL 서비스만 포함하는지 확인한 뒤, 해당 서비스 ID를 `docker service rm`으로 직접 삭제합니다. 처음 확인한 불변 서비스 ID가 실제로 사라졌는지 확인한 뒤 `docker stack rm`으로 stack 소유 config와 network를 제거하고 남은 stack 서비스가 없는지 확인합니다. 새 서비스나 대체 서비스 ID가 나타나면 확인하지 않은 대상을 삭제하지 않고 정리를 중단합니다. 실패·Rejected task, 이력 부재, offline worker는 이 경로를 막지 않습니다. 배치 label은 서비스 삭제 후 가능한 범위에서 정리합니다. label 조회·변경 실패는 안내하며, 다시 `remove`하면 서비스가 이미 없어도 남은 stack 리소스와 label을 재정리합니다. Manager API 오류나 서비스가 계속 남는 경우에는 실패를 반환합니다. 실험·Prometheus·Grafana의 **데이터 volume과 외부 Peer network는 보존**합니다.
 
 network-manager 서비스가 있으면 지정된 control 노드의 `remove`는 먼저 Manager/Agent의 새 task 배치를 막고 task 이력을 유지한 채 정상 종료를 기다립니다. 이후 서비스를 삭제하며 종료를 확인한 경우에만 소유한 standalone gateway도 제거합니다. [Swarm은 삭제한 서비스의 task 이력을 정리할 수 있으므로](https://github.com/moby/swarmkit/blob/master/manager/orchestrator/taskreaper/task_reaper.go) 종료 확인은 서비스 삭제 전에 수행합니다. 실패·누락된 이력, 사용할 수 없는 노드, 다른 Docker daemon 또는 로컬 Peer 잔존 시에는 gateway를 유지하고 정리 미확인을 알립니다. 서비스 삭제는 계속 진행하며 연결된 control network도 남을 수 있습니다. `remove`를 반복해도 사라진 task 이력은 복원되지 않습니다. 남은 리소스를 점검하거나 재배포한 뒤 모든 Agent가 Peer 정리를 확인해야 다음 초기화가 복구를 진행할 수 있습니다.
+
+제거 대상은 Linux·Ready 상태이며 availability가 Active·Pause·Drain일 수 있습니다. 정상 task 종료 검증은 동일하게 유지하며 새 배치에는 계속 Active 상태를 요구합니다.
 
 `node remove`는 기존처럼 Agent 서비스에서 선택 노드를 제외하고 clean container exit를 기다린 뒤 배치 label과 임시 제외 조건을 정리합니다. label부터 제거하면 정상 종료도 Swarm이 `Rejected`로 기록할 수 있기 때문입니다. offline 노드, 보존된 과거 이력을 포함한 실패 task, 이력 부재로 Peer 정리를 확인할 수 없으면 이 명령은 중단합니다. 이미 수행한 배치 변경은 자동 복구하지 않으므로 오류에 나온 task와 노드를 점검한 뒤 재시도하십시오. 다시 Agent를 실행하려는 경우 `node add`가 남은 제외 조건도 해제합니다.
 
@@ -363,6 +369,8 @@ reset 명령은 불러온 `KPL_STACK_NAME`과 `KPL_PEER_NETWORK`를 사용합니
 명령은 조건을 재확인하고, 캡처한 network ID를 삭제한 뒤 다시 생성하여 설정과 새 ID를 검증합니다. 서비스 중지, 컨테이너 연결 해제, Docker 재시작, 설정·배치 label 변경, volume 삭제와 자동 배포는 하지 않습니다. 데이터 보존은 [저장소 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#데이터-저장소와-재시작)을 따릅니다. 강제 실행 옵션은 없으며 각 Docker 호출은 `KPL_DOCKER_TIMEOUT`으로 제한합니다.
 
 삭제 명령에 성공한 뒤에는 이전 전체 ID의 소멸, 생성 재시도와 새 전체 ID의 가시성 확인에 하나의 `KPL_DOCKER_TIMEOUT`을 공유합니다. 상태를 반복 조회해도 이 제한은 다시 시작하지 않습니다. Docker가 명시적으로 `network with name <configured-name> already exists`를 반환할 때만 생성을 재시도합니다. timeout이나 다른 생성 오류는 결과가 불확실할 수 있으므로 자동으로 다시 실행하지 않습니다. 설정한 이름에 확인 응답으로 받은 새 ID 하나만 보일 때 완료로 인정하며, 이전 ID가 잠시 다시 보이면 수렴을 기다립니다. 제3의 ID가 보이면 해당 교체 네트워크를 수락하거나 삭제하지 않고 reset을 중단합니다. 사전 검사, 삭제 명령 자체와 최종 설정 조회에는 각각 별도의 호출 제한을 유지합니다.
+
+재생성 중에는 해당 network의 이름 충돌을 Docker daemon이 명시적으로 거부한 단일 진단 줄만 재시도 근거로 사용합니다. 권한·통신·기한 초과는 실패로 유지합니다. 생성 진단 수집은 8 KiB로 제한하며 한도를 넘으면 안전한 재시도로 추정하지 않고 실패합니다.
 
 삭제 전에 정확한 재생성 명령을 출력합니다. 삭제·생성·검증 중 실패하면 성공으로 처리하지 않고 미확인 또는 미완료 상태를 안내합니다. timeout이 난 요청도 이미 적용됐을 수 있으므로 재시도 전에 network를 조회하십시오. network가 없을 때만 출력된 재생성 명령을 사용하며, 재시도하려고 기존 replacement를 삭제하지 마십시오. 재배포 후 작은 실험으로 호스트 간 통신을 확인한 다음 대규모 반복 실행으로 돌아가십시오. overlay 재생성은 복구 작업이며 Docker 동기화 문제의 재발 방지를 보장하지 않습니다. 이 수동 reset 명령만 사용할 때는 KPL 이미지 재빌드가 필요하지 않습니다. 자동 초기화에는 갱신한 이미지와 stack이 필요합니다.
 

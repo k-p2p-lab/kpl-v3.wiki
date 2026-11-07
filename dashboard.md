@@ -64,6 +64,8 @@ The measurement status remains visible while **Measurement & exports** is collap
 
 **Saved Results** keeps **Images** and the ZIP download on each run, and **Analyze batch mean** on batch headers. Open that row's **More** menu for available **Add runs**, **Retry**, **Continue remaining**, or deletion actions. Expand a batch to access its individual runs. The same controls remain available on narrow screens without stacking every action above the results.
 
+For selected results or groups, **Actions → Start analysis** queues per-Run analysis and **Retry failed runs** queues retries after a scope preview. Confirmed admissions, skipped/failed items and uncertain outcomes are shown separately; stopping submission does not cancel work already accepted. See [selected result queue actions](https://github.com/k-p2p-lab/kpl-v3/wiki/results#queue-actions-for-selected-results).
+
 Experiments, background analysis, and live updates continue across tab changes. If Overview is On, leaving Network Overview stops layout animation; returning displays the latest topology while preserving filters, selection when the Peer still exists, and the Pause motion preference. The metrics row and its live values are shared across all tabs; switching tabs also preserves an expanded metric card.
 
 ## Login and live updates

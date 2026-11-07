@@ -270,6 +270,12 @@ curl -X POST http://control-node:8080/api/v1/experiments \
 
 The scenario library endpoints store reusable editor inputs independently of experiment results. The list omits YAML, while individual GET, POST, and PUT responses include it. See the [scenario library guide](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library) for the UI workflow and storage location, and [scenario library API](#scenario-library) for payloads and validation limits.
 
+### Retry source-attempt precondition
+
+`POST /api/v1/result-batches/{batchId}/retry` accepts an optional JSON body `{"expectedRunIds":["run-id-1","run-id-2"]}`. The list must contain exactly the current unfinished Run IDs shown in the retry preview, excluding completed and previous/superseded attempts. It contains 1–100 distinct valid IDs; the request body is limited to 16 KiB. Unknown fields, trailing JSON, explicit null/empty lists and malformed IDs return `400`.
+
+The Dashboard includes this precondition for individual and bulk retries. Under the same admission locks, the Controller compares the current unfinished ID set before reserving new attempts. A changed set returns `409` with `{error, code: "batch-attempt-changed"}`. Accepted retries immediately replace unfinished attempt IDs, so replaying the same body cannot create another retry even if the first retry has already failed or the Controller restarted. A client that lost the first response must inspect the queue/results rather than interpreting this conflict as proof that no earlier request was accepted. Empty legacy bodies and `{}` retain unguarded behavior; clients needing replay protection must send the precondition.
+
 ### Append to a completed group
 
 `POST /api/v1/result-batches/{batchId}/append` requires the login session, `X-KPL-Request: dashboard`, and JSON `{"additionalRuns":10,"expectedRepetitions":10}`. Both fields are positive integers; the resulting total may not exceed 100. A successful response is `202` with the first queued run (`iteration: 11`, `repetitions: 20` in this example). The original batch ID and completed results are retained. Admission uses the Controller lifetime, so closing the request/browser does not cancel execution.
@@ -341,6 +347,10 @@ The results list includes `groupNote: {preview, updatedAt}` on at most one membe
 ## Background analysis
 
 Use `POST /api/v1/analysis-jobs/{id}` to reserve analysis of one saved Run, then poll `GET` on that path. Both require a login session. An admitted queued/running job returns `202`; reuse of a current completed artifact returns `200`. At most 32 queued/running analysis jobs are admitted across the Controller (`503` when full). New computation and source verification execute in the same FIFO as experiments, one task at a time. Queued/running source Runs may be reserved: source status, deletion fences and file boundaries are rechecked when the worker starts after prior experiment cleanup. Closing a client does not cancel admitted work. Completed cache/artifact reads do not reserve a slot.
+
+New analysis admission accepts an optional body `{"expectedAnalysis":{"id":"job-id","state":"failed"}}`. Use the last GET job identity/state; no prior job is `{"id":"","state":"idle"}`. Under the admission locks, this condition is checked before creating a new job, after harmless reuse of an existing live job or valid completed cache. A changed attempt/state returns `409` with `{error, code: "analysis-attempt-changed"}`. Binding both fields prevents a replay from restarting an observed running job that has since failed, as well as repeating a newly failed attempt. Dashboard admission, bulk actions and analysis exports send this condition; uncertain outcomes require a read-only status refresh before another explicit submission.
+
+The body is limited to 16 KiB. Unknown fields, malformed ID/state pairs, explicit null and trailing JSON return `400`. Empty bodies and `{}` preserve legacy unguarded behavior. Batch analysis uses the same body. Its stale-completed GET projection can be `state: "idle"` with the previous job ID: that exact pair matches only the same completed underlying batch attempt, not a failed or different attempt. Individual Run analysis does not reinterpret an idle/nonempty pair.
 
 Admission checks retained local metadata and source revisions without opening NAS source files or waiting for a NAS read slot. The background worker opens and validates source bytes after admission; missing or unreadable archived sources are reported as job failures. Experiment control and analysis status remain available while the worker waits for storage. Existing completed artifacts are retained during replacement work and after a failed replacement.
 

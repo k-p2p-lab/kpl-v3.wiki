@@ -8,7 +8,7 @@ The canonical Go module path is `github.com/k-p2p-lab/kpl-v3`, and [`go.mod`](ht
 
 ## Build and Validate on Linux
 
-The single Go entrypoint is `cmd/kpl-master`, built as `bin/kpl`. The same executable handles development, Swarm operations and the `controller`, `agent`, `swarm-agent`, `peer`, `resource-monitor`, `network-manager` and `network-gateway` container roles. Use `kpl run ROLE --help` for role-specific flags. Container roles run without a source checkout.
+The single Go entrypoint is `cmd/kpl-master`, built as `bin/kpl`. The same executable handles development, Swarm operations and the `controller`, `agent`, `swarm-agent`, `peer`, `resource-monitor`, `network-manager` and `network-gateway` container roles. Use `kpl run ROLE --help` for role-specific flags. Container roles accept flags only and reject unexpected positional arguments before startup. Help remains available when a numeric or boolean environment default is invalid; an explicit flag can override that default. Container roles run without a source checkout.
 
 Use Go 1.25 or later to bootstrap the executable from the source repository root. `make` and `make build` only build `bin/kpl`; all subsequent commands use this binary:
 
@@ -24,6 +24,8 @@ kpl dev check
 The CLI groups commands by task: `dev` builds and checks source, `config` manages saved settings, `image` manages container images, `swarm` operates the cluster, `scenario` validates or prints input, and `run` starts a container role. Use `kpl help GROUP` or `kpl GROUP --help` for each group. The earlier top-level development commands, flat Swarm configuration/image/node commands, Make-style aliases and direct container-role entrypoints have been removed. The grouped tree in [command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) is the CLI reference. Make itself still only builds the executable.
 
 The CLI implements configuration, Swarm orchestration and scenario validation in Go. Build, test and publish commands use the source checkout and external Go, Node.js or Docker tools as appropriate. Deployment uses Dockerfile, stack YAML and monitoring configurations. Agent task discovery and startup are handled by `kpl run swarm-agent` in the same process.
+
+Operator commands that capture subprocess metadata limit it to 8 MiB. Oversized output cancels the producer and fails without using partial metadata for deployment decisions. Streamed build/test output and `swarm logs` are not subject to this capture limit.
 
 `kpl version` reports this executable's release version, source revision, modified-source flag, Go version and executable SHA256; `--json` returns the same fields under `cli`. An optional `buildTime` is included when stamped. `kpl config version [--json]` additionally reads the effective configured image and its digest when explicitly pinned, without querying Docker. See [deployment identity](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) for the distinction between executable, configured image and running Controller identity.
 
@@ -56,6 +58,8 @@ Validate a scenario without running it:
 ```sh
 kpl scenario validate --scenario examples/smoke.yaml
 ```
+
+CLI validation follows the same [scenario submission size limit](https://github.com/k-p2p-lab/kpl-v3/wiki/api#scenario-library) as Dashboard validation. It checks cancellation before reading, parsing and reporting success. `scenario show` streams raw regular files without imposing that validation-size limit. File/output cancellation is cooperative between I/O calls; it does not preempt an already blocked filesystem syscall.
 
 Omitting `--scenario` selects `examples/smoke.yaml` from the chosen checkout. An explicit scenario path is relative to the caller and is parsed inside `kpl`, without Go or a source checkout. Swarm and configuration paths are described in the [command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points).
 
