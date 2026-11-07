@@ -40,6 +40,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` / `PUT` / `DELETE` | `/api/v1/scenarios/{id}` | 저장 시나리오 하나를 불러오기, 갱신 또는 삭제 |
 | `GET` / `POST` | `/api/v1/library-groups` | 시나리오·결과가 공유하는 그룹 조회 또는 그룹 생성 |
 | `PUT` | `/api/v1/library-groups/members` | 선택한 시나리오·결과 묶음을 한 그룹 또는 Ungrouped로 이동 |
+| `PUT` | `/api/v1/library-groups/order` | 이름 있는 모든 그룹의 공통 표시 순서 지정 |
 | `PATCH` / `DELETE` | `/api/v1/library-groups/{id}` | 시나리오·결과를 보존하면서 그룹 이름 변경 또는 그룹 삭제 |
 | `GET` | `/api/v1/result-storage` | 로컬 여유 공간·시작 기준과 캐시된 NAS 보관 상태. 요청 중에는 NAS를 조회하지 않습니다. 저장 상태 변경 시에만 로컬 결과 목록을 갱신할 수 있는 `resultsRevision` 문자열을 포함합니다. 숫자로 변환하지 않고 토큰으로 비교하십시오. |
 | `POST` | `/api/v1/result-storage/reconnect` | 현재 마운트한 대상을 확인한 뒤 명시적 아카이브 재연결 예약. 검증은 아카이브 worker에서 수행 |
@@ -209,17 +210,20 @@ JSON
 
 시나리오와 저장 결과는 정리용 그룹 목록을 공유합니다. 항목은 최대 한 그룹에 속하며, 소속 기록이 없으면 **Ungrouped**입니다. 라이브러리 정리용 그룹은 반복 실행 배치, 배치 메모, 시나리오의 Peer 그룹 및 분석 범위와 독립적입니다.
 
-모든 endpoint는 성공 시 전체 snapshot `{revision, groups, memberships}`를 반환합니다. `groups`는 `{id, name}` 배열이며, `memberships`는 항목 키를 그룹 ID에 연결합니다. 그룹 ID는 소문자 16진수 32자입니다. 최초 빈 snapshot은 `{"revision":"0","groups":[],"memberships":{}}`입니다. 이후 revision은 해석하지 않는 문자열 토큰으로 취급하고 모든 변경 요청에 최신 값을 전달하십시오.
+모든 endpoint는 성공 시 전체 snapshot `{revision, groups, memberships}`를 반환합니다. `groups`는 저장된 표시 순서의 `{id, name}` 배열이며, `memberships`는 항목 키를 그룹 ID에 연결합니다. 그룹 ID는 소문자 16진수 32자입니다. 최초 빈 snapshot은 `{"revision":"0","groups":[],"memberships":{}}`입니다. 이후 revision은 해석하지 않는 문자열 토큰으로 취급하고 모든 변경 요청에 최신 값을 전달하십시오.
 
 | Method | Path | JSON 본문 | 성공 응답 |
 |---|---|---|---|
 | `GET` | `/api/v1/library-groups` | 없음 | 현재 snapshot과 `200` |
 | `POST` | `/api/v1/library-groups` | `{name, revision}` | 새 그룹이 포함된 snapshot과 `201` |
 | `PUT` | `/api/v1/library-groups/members` | `{groupId, keys, revision}` | 선택 항목 전체 이동 후 `200` |
+| `PUT` | `/api/v1/library-groups/order` | `{ids, revision}` | 순서를 바꾼 snapshot과 `200` |
 | `PATCH` | `/api/v1/library-groups/{id}` | `{name, revision}` | 그룹 이름 변경 후 `200` |
 | `DELETE` | `/api/v1/library-groups/{id}` | `{revision}` | 그룹과 해당 소속 기록 제거 후 `200` |
 
 항목 키는 저장 시나리오의 `scenario:<id>`, 반복 실행 배치 전체의 `batch:<batchId>`, 배치 없는 결과의 `run:<id>`입니다. 배치는 이후 추가·재시도한 Run을 포함하여 소속 기록 하나를 공유합니다. 소속을 해제하려면 `groupId: ""`로 이동하십시오. 항목 이동과 그룹 삭제는 하나의 메타데이터 갱신으로 적용합니다. 그룹을 삭제해도 시나리오 YAML, Run, 배치 식별자, 메모, 아카이브와 분석은 보존되며 해당 항목은 Ungrouped가 됩니다.
+
+순서 변경의 `ids`는 현재 모든 그룹 ID를 원하는 순서로 정확히 한 번씩 포함한 배열이어야 합니다. 누락·알 수 없는 ID·중복 ID는 메타데이터를 바꾸지 않고 `400`을 반환하며, 오래된 revision은 `409`를 반환합니다. 기존 순서와 같은 요청은 revision을 유지합니다. 순서 변경은 이름과 소속을 보존합니다. 새 그룹은 끝에 추가하고 그룹 삭제는 나머지 그룹의 상대 순서를 유지합니다. 시나리오와 결과의 필터·이동 대상 목록은 같은 순서를 공유합니다. **All groups**와 **Ungrouped**는 고정된 UI 선택지이며 순서 변경 대상 그룹에 포함하지 않습니다.
 
 모든 endpoint에 로그인 세션이 필요하며 변경 요청에는 `X-KPL-Request: dashboard`도 필요합니다. 응답은 `Cache-Control: no-store`를 사용합니다. 오래된 revision 또는 중복 이름은 `409`를 반환하므로 snapshot을 다시 조회하고 변경 내용을 확인한 뒤 명시적으로 재시도하십시오. 없는 그룹 또는 그룹에 넣으려는 항목을 찾을 수 없으면 `404`입니다. 잘못된 필드·키·이름과 그룹·소속 개수 한도 초과는 `400`이며, 알 수 없는 JSON 필드와 후행 값은 거부합니다. 요청 본문 2 MiB 초과는 `413`, 저장소 오류는 `500`입니다. 검증 실패 시 일부 항목만 이동하지 않으며, 네트워크 응답이 불확실하면 재시도 전에 다시 조회하십시오.
 

@@ -40,6 +40,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `GET` / `PUT` / `DELETE` | `/api/v1/scenarios/{id}` | Load, update, or delete one saved scenario |
 | `GET` / `POST` | `/api/v1/library-groups` | Read the shared scenario/result groups or create a group |
 | `PUT` | `/api/v1/library-groups/members` | Move selected scenarios and result sets to one group or Ungrouped |
+| `PUT` | `/api/v1/library-groups/order` | Set the shared display order of all named groups |
 | `PATCH` / `DELETE` | `/api/v1/library-groups/{id}` | Rename or delete a group while preserving its scenarios and results |
 | `GET` | `/api/v1/result-storage` | Local free space, admission threshold and cached archive worker health; never probes the NAS in the request. Includes an opaque `resultsRevision` string for refreshing the local result list only after storage changes; treat it as a token, not a number. |
 | `POST` | `/api/v1/result-storage/reconnect` | Queue explicit archive reconnection after confirming the currently mounted destination; verification runs in the archive worker |
@@ -209,17 +210,20 @@ JSON
 
 Scenarios and saved results share one set of organizational groups. Each item belongs to at most one group; items without a membership are **Ungrouped**. These groups organize the library independently of experiment repetition batches, batch notes, scenario peer groups and analysis scopes.
 
-Every successful endpoint returns the complete snapshot `{revision, groups, memberships}`. `groups` is an array of `{id, name}` records; `memberships` maps item keys to group IDs. Group IDs contain 32 lowercase hexadecimal characters. The initial empty snapshot is `{"revision":"0","groups":[],"memberships":{}}`. Treat later revisions as opaque strings and send the latest revision with every mutation.
+Every successful endpoint returns the complete snapshot `{revision, groups, memberships}`. `groups` is an array of `{id, name}` records in the saved display order; `memberships` maps item keys to group IDs. Group IDs contain 32 lowercase hexadecimal characters. The initial empty snapshot is `{"revision":"0","groups":[],"memberships":{}}`. Treat later revisions as opaque strings and send the latest revision with every mutation.
 
 | Method | Path | JSON body | Success |
 |---|---|---|---|
 | `GET` | `/api/v1/library-groups` | — | `200` with the current snapshot |
 | `POST` | `/api/v1/library-groups` | `{name, revision}` | `201` with the new group in the snapshot |
 | `PUT` | `/api/v1/library-groups/members` | `{groupId, keys, revision}` | `200` after moving all selected items |
+| `PUT` | `/api/v1/library-groups/order` | `{ids, revision}` | `200` with the reordered snapshot |
 | `PATCH` | `/api/v1/library-groups/{id}` | `{name, revision}` | `200` after renaming the group |
 | `DELETE` | `/api/v1/library-groups/{id}` | `{revision}` | `200` after removing the group and its memberships |
 
 Item keys are `scenario:<id>` for a saved scenario, `batch:<batchId>` for an entire repetition batch, and `run:<id>` for a result without a batch. A batch uses one membership for all its runs, including later appended or retried runs. To remove memberships, move the keys with `groupId: ""`. Moving items and deleting a group apply as a single metadata update. Deleting a group preserves all scenario YAML, runs, batch identities, notes, archives and analyses; its members become Ungrouped.
+
+For reordering, `ids` must be an array containing every current group ID exactly once in the desired order. Missing, unknown or duplicate IDs return `400` without changing metadata; a stale revision returns `409`. A request with the existing order leaves the revision unchanged. Reordering preserves names and memberships. Creating a group appends it, and deleting one preserves the relative order of the remaining groups. The order is shared by scenario and result filters and destination lists. **All groups** and **Ungrouped** are fixed UI options rather than reorderable group records.
 
 All endpoints require a login session; mutations also require `X-KPL-Request: dashboard`. Responses use `Cache-Control: no-store`. A stale revision or a duplicate name returns `409`; reload the snapshot, review the change and explicitly retry. Unknown groups or unavailable items being assigned to a group return `404`. Invalid fields, malformed keys, invalid names and group/membership limit violations return `400`; unknown JSON fields and trailing values are rejected. Requests over 2 MiB return `413`. Storage failures return `500`. A failed validation does not partially move items; an uncertain network response should be resolved by reloading before retrying.
 
