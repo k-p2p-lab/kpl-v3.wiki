@@ -12,7 +12,7 @@
 
 상단 **Tools** 메뉴에는 **Prometheus**, **Grafana**, **Log out**이 있습니다. 보조 기능은 **More** 같은 메뉴에 모았습니다. Enter/Space로 메뉴를 열고 Up/Down과 Home/End로 사용 가능한 항목을 이동합니다. Escape는 메뉴를 닫고 버튼으로 초점을 돌려보냅니다. 메뉴 바깥을 클릭해도 닫힙니다.
 
-작업 화면 제목 옆 **Version**을 열면 실행 중 Controller의 릴리스 버전·소스 revision·빌드 시각·Go 버전·실행 파일 SHA-256·배포 이미지·전체 이미지 digest를 확인할 수 있습니다. 패널은 버튼 옆에 떠서 표시되며 Metrics와 아래 작업 화면을 밀지 않습니다. **Version**·닫기 버튼·바깥 클릭·**Escape**로 닫습니다. 긴 식별자는 PC와 모바일 패널 내부에서 줄바꿈하고, 내용이 길면 패널 안에서 스크롤합니다. 확인하지 못한 값은 **Unknown**이며 태그나 실행 파일 해시를 이미지 digest로 표시하지 않습니다. 이미지는 인증된 [버전 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#런타임-버전)가 보고하는 시작 시 배포 참조이며 실시간 Docker 검사는 아닙니다. 갱신에 실패하면 마지막 값을 유지하면서 실패 상태를 함께 표시하여 최신 관측과 구분합니다. 운영자의 로컬 실행 파일과 설정은 `kpl version`, `kpl config version`으로 별도 확인할 수 있습니다.
+작업 화면 제목 옆 **Version**을 열면 실행 중 Controller의 릴리스 버전·소스 revision·빌드 시각·Go 버전·실행 파일 SHA-256·배포 이미지·전체 이미지 digest를 확인할 수 있습니다. 패널은 버튼 옆에 떠서 표시되며 Metrics와 아래 작업 화면을 밀지 않습니다. 텍스트를 클릭하거나 드래그하여 선택·복사하는 동안 패널은 열린 상태를 유지합니다. **Version**·닫기 버튼·바깥 클릭·**Escape**로 닫습니다. 긴 식별자는 PC와 모바일 패널 내부에서 줄바꿈하고, 내용이 길면 패널 안에서 스크롤합니다. 확인하지 못한 값은 **Unknown**이며 태그나 실행 파일 해시를 이미지 digest로 표시하지 않습니다. 이미지는 인증된 [버전 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#런타임-버전)가 보고하는 시작 시 배포 참조이며 실시간 Docker 검사는 아닙니다. 갱신에 실패하면 마지막 값을 유지하면서 실패 상태를 함께 표시하여 최신 관측과 구분합니다. 운영자의 로컬 실행 파일과 설정은 `kpl version`, `kpl config version`으로 별도 확인할 수 있습니다.
 
 **Metrics**는 클러스터·전달·대역폭·관측 지표 카드 11개를 가로 한 행에 표시합니다. 가로로 스크롤하거나 **Previous metrics / Next metrics** 화살표 버튼으로 이동하십시오. 카드에 마우스를 올리면 해당 카드 하나만 가로로 넓어지면서 상세 수치와 설명을 보여 줍니다. 긴 상세 내용은 펼친 카드 안에서 세로로 스크롤합니다. 폭이 좁은 모바일 화면에서는 상세 내용을 지표 수치 아래로 펼쳐 텍스트를 읽기 쉽게 표시합니다.
 
@@ -48,7 +48,7 @@ URL의 `#network`, `#experiments`, `#agents`, `#events`, `#results`가 선택한
 
 **Agent Status → Refresh**는 Offline을 포함한 등록 Agent를 다시 조회하여 Agent·Peer 상태를 갱신합니다. 버튼에 진행 상태를 표시하고, 갱신 수와 조회에 실패한 Agent를 알려주면서 기존 목록을 유지합니다. 실행 중인 Peer를 재시작하지 않고 현재 상태를 확인합니다. **More → Discover Agents**는 누락된 Swarm Agent도 찾아 재등록을 시도합니다.
 
-**Agent Status**는 Agent 번호 옆에 호스트 체크박스도 제공합니다. **Select hosts**는 사용 가능하고 지원하는 online Linux 호스트를 선택하며, 같은 Swarm 노드의 여러 Agent는 선택 상태를 공유하고 호스트 하나로 셉니다. 지원하지 않거나 식별자를 확인하지 못한 호스트, offline 또는 재부팅 대기 호스트는 선택할 수 없습니다. **Clear**는 선택을 해제합니다. **Reboot selected…**를 누르고 **Reboot Linux hosts**에서 호스트 이름·노드 ID를 확인한 뒤 **Queue reboot**를 누릅니다. 기본 초점은 Cancel이며 대화상자를 여는 것만으로 재부팅 요청을 보내지 않습니다. **Reboot status**는 접수한 작업을 다시 엽니다.
+**Agent Status**는 Agent 번호 옆에 호스트 체크박스도 제공합니다. **Select hosts**는 Agent·boot 식별자가 확인된 online 호스트를 선택하며, 같은 Swarm 노드의 여러 Agent는 선택 상태를 공유하고 호스트 하나로 셉니다. 재부팅 opt-in이 꺼진 호스트도 검토를 위해 선택할 수 있으며 화면과 대화상자에 차단 사유·활성화 안내를 표시합니다. **Queue reboot**는 선택한 모든 호스트가 기존 실행 조건을 만족할 때까지 비활성화합니다. 지원 불가가 확인됐거나 식별자를 확인하지 못한 호스트, offline 또는 재부팅 대기 호스트는 새로 선택할 수 없습니다. 선택 뒤 사용할 수 없게 된 호스트도 체크를 해제할 수 있으며 **Clear**는 선택을 지웁니다. **Reboot selected…**를 누르고 **Reboot Linux hosts**에서 호스트 이름·노드 ID·준비 상태를 확인한 뒤 활성화된 **Queue reboot**를 누릅니다. 기본 초점은 Cancel이며 대화상자를 여는 것만으로 재부팅 요청을 보내지 않습니다. **Reboot status**는 접수한 작업을 다시 엽니다.
 
 재부팅은 실험·분석과 같은 큐에서 차례를 기다립니다. **Reboot requested**는 접수 상태이며 **Reboot confirmed**는 새로운 호스트 boot ID를 관측한 상태입니다. **Outcome unknown**은 자동 재시도하지 마십시오. Controller는 Agent ID가 바뀌어도 대상 호스트를 새 배치에서 제외하므로 복귀 상태를 확인하고 작업 후 명시적으로 활성화하십시오. 기존 Agent 비활성화 스위치만으로 실행 중 Peer가 종료되지는 않습니다. Opt-in과 Linux 호스트 준비 조건은 [호스트 재부팅 배포](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#선택적-linux-호스트-재부팅)를 참고하십시오.
 
