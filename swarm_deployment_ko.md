@@ -6,13 +6,13 @@
 
 하나 이상의 Linux 서버에서 활성 Swarm manager에서 `cmd/kpl-master`에서 빌드한 `kpl` 운영 CLI로 `stack.swarm.yaml`을 배포·관리합니다. Swarm은 **선택한 서버마다 Agent 하나**를 유지하고, Controller가 실험의 Peer를 Agent에 배분합니다. Peer는 해당 서버의 독립 Docker 컨테이너입니다. Swarm 서비스처럼 Peer를 다른 서버로 자동 재배치하지 않습니다.
 
-네이티브 Go 운영 프로그램은 런타임 checkout의 [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml), Dockerfile, 예제와 모니터링 자산을 사용합니다. 기존 Make·셸 진입점은 호환용으로 유지하며 네이티브 CLI가 이를 호출하지는 않습니다. 실제 서비스·네트워크 대응은 [v3 아키텍처](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko)를, 개념 아키텍처는 [공통 개념](https://github.com/k-p2p-lab/kpl-v3/wiki/concepts_ko)를 참고하십시오.
+네이티브 Go 운영 프로그램은 런타임 checkout의 [`stack.swarm.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/stack.swarm.yaml), Dockerfile, 예제와 모니터링 자산을 사용합니다. Make는 `bin/kpl` 빌드만 담당하며 이전 운영 셸 진입점은 제거했습니다. 실제 서비스·네트워크 대응은 [v3 아키텍처](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko)를, 개념 아키텍처는 [공통 개념](https://github.com/k-p2p-lab/kpl-v3/wiki/concepts_ko)를 참고하십시오.
 
 스택은 Linux 노드마다 global `resource-monitor` 서비스를 함께 배포합니다. Agent 활성화와 독립적으로 Controller·Prometheus·Grafana·수집기 컨테이너 자원을 수집합니다. 웹 Controller에는 Docker 소켓을 마운트하지 않으며 수집기가 로컬 소켓을 읽고 monitoring 네트워크로 보고합니다. 이미지와 스택을 **함께** 갱신해야 서비스 라벨과 새 Grafana 설정까지 적용됩니다. 수집기 로그는 `kpl swarm logs resource-monitor --tail 100`으로 확인합니다. [관리 서비스 자원 측정](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#controller-및-관리-서비스)을 참고하십시오.
 
 ## 배포 전 준비
 
-Linux 서버들이 이미 같은 Swarm에 가입되어 있고, rootful Docker와 userns-remap 미사용 구성을 갖춘 상태에서 시작합니다. manager에 `kpl-v3` 소스 저장소, Docker CLI와 `kpl` 운영 바이너리를 준비하십시오. 운영 프로그램은 [개발 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#linux-빌드와-검증)에 따라 빌드합니다. 네이티브 CLI는 제한시간·파싱·파일시스템 검사를 Go로 처리하며, 이전 셸 진입점에는 기존 셸 유틸리티가 계속 필요합니다. 저장소 디렉터리에서 현재 Docker context가 가리키는 **active Swarm manager**를 대상으로 실행합니다. worker마다 저장소를 복사하거나 Agent를 수동으로 시작할 필요는 없습니다.
+Linux 서버들이 이미 같은 Swarm에 가입되어 있고, rootful Docker와 userns-remap 미사용 구성을 갖춘 상태에서 시작합니다. manager에 `kpl-v3` 소스 저장소, Docker CLI와 `kpl` 운영 바이너리를 준비하십시오. 운영 프로그램은 [개발 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#linux-빌드와-검증)에 따라 빌드합니다. 네이티브 CLI는 제한시간·파싱·파일시스템 검사를 Go로 처리합니다. 저장소 디렉터리에서 현재 Docker context가 가리키는 **active Swarm manager**를 대상으로 실행합니다. worker마다 저장소를 복사하거나 Agent를 수동으로 시작할 필요는 없습니다.
 
 Swarm 가입은 이미지 registry 생성을 의미하지 않습니다. manager와 모든 대상 노드에서 접근할 수 있는 registry가 필요하며, 필요한 인증과 HTTPS 신뢰 설정은 미리 준비해야 합니다. helper는 registry를 설치하거나 Docker daemon의 전역 TLS/insecure-registry 설정을 변경하지 않습니다. 예를 들어 기존 registry가 있다면 아래 이미지 대신 `172.20.4.171:5000/kpl-v3:v3`를 사용할 수 있습니다. HTTP registry라면 관련 Docker daemon이 이를 사용하도록 사전에 설정되어 있어야 합니다.
 
@@ -24,11 +24,28 @@ Swarm 가입은 이미지 registry 생성을 의미하지 않습니다. manager�
 
 Agent는 활성 Swarm 노드와 명시적으로 설정한 Docker 이미지 및 Peer 네트워크를 요구합니다. Peer 네트워크는 Swarm scope의 attachable overlay여야 합니다. 각 Agent는 자기 노드의 `/var/run/docker.sock`으로 standalone Peer 컨테이너를 생성합니다. Rootless Docker와 userns-remap은 지원하는 배포 기준에 포함되지 않습니다.
 
-Agent와 `network-manager`는 `0:0`으로 실행하며 Docker socket에 접근합니다. `resource-monitor`도 로컬 socket을 읽습니다. Socket 접근은 해당 노드에 대한 넓은 제어 권한이며 network manager는 Swarm manager에서 실행합니다. Controller에는 socket을 제공하지 않습니다. Peer도 비공개 설정을 읽기 위해 `0:0`으로 실행하지만 Docker socket, 호스트 디렉터리 mount와 published host port를 받지 않습니다. 모든 기본 capability를 제거하고 `no-new-privileges`를 활성화하며 네트워크 조건이 있는 Peer에만 `NET_ADMIN`을 추가합니다. Privileged 모드를 부여하거나 socket을 누구나 쓸 수 있도록 바꾸지 마십시오. SELinux 또는 AppArmor 호스트에서는 전역 enforcement를 끄거나 시스템 디렉터리를 relabel하지 말고 호스트 정책에 따라 Agent socket 접근을 허용하십시오.
+Agent와 `network-manager`는 `0:0`으로 실행하며 Docker socket에 접근합니다. `resource-monitor`도 로컬 socket을 읽습니다. Socket 접근은 해당 노드에 대한 넓은 제어 권한이며 network manager는 Swarm manager에서 실행합니다. Controller에는 socket을 제공하지 않습니다. Peer도 비공개 설정을 읽기 위해 `0:0`으로 실행하지만 Docker socket, 호스트 디렉터리 mount와 published host port를 받지 않습니다. 모든 기본 capability를 제거하고 `no-new-privileges`를 활성화하며 네트워크 조건이 있는 Peer에만 `NET_ADMIN`을 추가합니다. Peer나 상시 실행 Agent에 privileged 모드를 부여하거나 socket을 누구나 쓸 수 있도록 바꾸지 마십시오. 아래 선택적 호스트 재부팅은 별도의 임시 privileged helper를 사용합니다. SELinux 또는 AppArmor 호스트에서는 전역 enforcement를 끄거나 시스템 디렉터리를 relabel하지 말고 호스트 정책에 따라 Agent socket 접근을 허용하십시오.
 
 네트워크 조건에는 Linux `sch_prio`, `sch_netem`, `cls_u32`와 TBF를 사용할 때의 `sch_tbf`가 필요합니다. 커널에 내장될 수도 있으므로 `lsmod`만으로 지원 여부를 판단할 수 없습니다. Peer는 호스트 커널에 모듈을 적재할 수 없으므로 선택한 모든 노드의 커널을 준비하십시오. `tc` 명령이 실패하면 Peer 시작도 명시적인 오류로 실패합니다.
 
 Peer는 overlay IPv4 주소의 TCP 20000으로 통신하며 Peer 제어 HTTP는 TCP 18000을 사용합니다. 기본 `scope: p2p`는 Peer network namespace의 송신 TCP 20000 트래픽을 제어하고 `scope: all`은 제어·telemetry 트래픽에도 영향을 줍니다. IPv6 전용 Peer 실험은 지원 기준 밖입니다. 허용하는 최대 jitter는 `2.147483647s`이며 시나리오 seed가 커널 패킷 조건과 스케줄링까지 결정적으로 만들지는 않습니다. 지연을 비교할 때는 모든 호스트의 시계를 chrony/NTP로 동기화하십시오.
+
+### 선택적 Linux 호스트 재부팅
+
+호스트 재부팅은 기본적으로 꺼져 있습니다. 지원하는 Agent 호스트에서 사용하려면 같은 저장 설정으로 갱신된 Controller·Agent 이미지를 다시 빌드하고 배포하십시오.
+
+```sh
+kpl swarm configure KPL_AGENT_HOST_REBOOT_ENABLED=true
+kpl swarm restart
+```
+
+설정은 리터럴 `true`와 `false`를 받습니다. Stack은 이 값과 고정된 `KPL_CONTROL_NODE_ID`를 각 Agent에 전달하며 `kpl agent`도 `--host-reboot-enabled`, `--control-node-id`를 제공합니다. 옵션을 켜면 Agent가 Controller 호스트의 재부팅을 거부할 수 있도록 정확한 control 노드 ID가 필요합니다. 일반 Peer 실행에는 호스트 재부팅 지원이 필요하지 않습니다.
+
+초기 지원 범위는 rootful Docker·userns-remap 미사용·systemd를 갖춘 Linux worker입니다. 모든 manager와 지정한 control 노드는 제외합니다. Agent는 실제 Docker Swarm 노드 ID와 호스트 boot ID를 확인합니다. 현재 Agent의 불변 로컬 이미지로 고정된 helper를 실행하고 `nsenter`로 호스트 namespace에 들어가 정상 systemd 재부팅을 요청합니다. 브라우저에서 명령·이미지·호스트 경로를 받지 않으며 강제 재부팅 fallback은 없습니다. 갱신된 런타임 이미지에는 helper 도구가 포함되므로 이전 stack의 환경값만 켜서는 사용할 수 없습니다.
+
+**Agent Status**의 호스트 체크박스를 선택하고 **Reboot selected…**에서 **Queue reboot**를 확인합니다. Controller는 선행 실험·분석 뒤의 공통 실행 큐에 작업을 넣습니다. 요청 전에는 유지된 Peer 정리를 완료하고 대상 Agent를 새 배치에서 제외합니다. Agent도 로컬 생성 admission을 닫고 Peer 제거 또는 대기 telemetry를 확인할 수 없으면 재부팅을 거부합니다. 같은 Docker daemon에서 다른 Agent나 stack이 소유한 Peer가 있으면 작업이 거부될 수 있습니다. Agent 비활성화만으로 해당 Peer가 종료되지는 않습니다.
+
+**Reboot requested**는 호스트가 요청을 접수했다는 뜻이며 재부팅 완료를 뜻하지 않습니다. 완료를 확인하려면 boot ID 변경과 준비된 Agent를 증명하는 새로운 nonce 기반 호스트 서명이 필요하며 일반 heartbeat 주장만으로 판단하지 않습니다. 연결이 끊기면 결과가 **Unknown**일 수 있으므로 새 작업을 자동 전송하지 마십시오. 작업 ID와 예상 boot ID는 다시 연결된 호스트를 재시도로 또 재부팅하지 않도록 보호합니다. Agent ID가 바뀌어도 대상 호스트는 작업 후 제외 상태를 유지합니다. 복귀를 확인하고 기존 Agent 활성화 조작으로 호스트 제외 상태를 해제한 뒤 다음 실험을 시작하십시오. 별도의 Agent별 비활성 설정은 유지합니다. 큐 작업 취소는 아직 전송하지 않은 요청과 Controller의 대기만 중단하며 호스트가 이미 접수한 재부팅을 취소하지는 않습니다. 요청 식별자와 상태 계약은 [호스트 재부팅 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#agent-호스트-재부팅)를 참고하십시오.
 
 ### 단일 노드 Swarm
 
@@ -59,7 +76,7 @@ Go CLI가 설정 파싱·이미지 게시·배포 검사·서비스 수명 관�
 | `COMPONENT=auth TAIL=200 CONTEXT=control-node` | `kpl swarm logs auth --tail 200 --context control-node` |
 | `SCENARIO=FILE` | `kpl swarm scenario FILE` 또는 `kpl validate --scenario FILE` |
 
-인자 없는 deploy/restart는 기존 Agent label을 재사용하며 최초 배치에는 `--workers` 또는 `--all`이 필요합니다. 이전 `check-swarm`, `swarm-reset-network` Make 별칭도 기존 target을 유지합니다. 네이티브 형식은 `kpl swarm check`, `kpl swarm reset-peer-network`입니다. 설정은 리터럴 `KEY=VALUE` 인자이며 공백이 있는 값은 따옴표로 감싸십시오.
+인자 없는 deploy/restart는 기존 Agent label을 재사용하며 최초 배치에는 `--workers` 또는 `--all`이 필요합니다. 이전 Make 동작은 `kpl swarm check`, `kpl swarm reset-peer-network`로 실행합니다. 설정은 리터럴 `KEY=VALUE` 인자이며 공백이 있는 값은 따옴표로 감싸십시오.
 
 ## Bash 자동완성
 
@@ -121,7 +138,7 @@ kpl swarm credentials
 
 `deploy`는 이미지를 확정하고 선택한 노드에 label을 추가하며, 필요하면 attachable Peer overlay를 생성한 뒤 배포 검사와 stack 배포를 접수합니다. 모든 서비스와 Agent가 준비되기 전에 반환합니다. `check`는 불러온 설정으로 구성·네트워크·배치 사전 검사를 다시 수행하며, 실제 서버 간 통신이나 모든 worker의 커널 규칙 설치를 검증하지 않습니다. `status`는 Docker 서비스·task·노드 상태이며 Controller 등록 상태는 아닙니다.
 
-`access`가 출력한 Controller URL을 여십시오. Controller, Prometheus, Grafana 포트는 명령을 실행하는 manager와 다를 수 있는 지정된 **control 노드**에 게시됩니다. 같은 명령은 선택된 각 Agent 노드의 host-mode metrics URL도 표시합니다. 브라우저에서 Agent 링크를 열려면 운영자 기기의 신뢰 관리망에서 각 Agent 노드로 직접 접근할 수 있어야 합니다. control 노드에 접근할 수 있는 기기에서 대시보드의 **Online Agents가 2 이상**이 될 때까지 기다리십시오. **Agent status**에서는 `online` 행만 확인합니다. **Peers**는 점유량 / 용량이며, 용량에서 점유량을 뺀 여유 슬롯의 합계가 **6 이상**이어야 합니다. 요약의 **Available slots**에는 offline Agent도 포함될 수 있으므로 이 조건은 표로 확인하십시오. Swarm task가 실행 중이라는 사실만으로 등록까지 확인되지는 않습니다. 시작에 문제가 있으면 `kpl swarm logs agent` 또는 `kpl swarm logs controller`를 확인하십시오.
+`access`가 출력한 Controller URL을 여십시오. Controller, Prometheus, Grafana 포트는 명령을 실행하는 manager와 다를 수 있는 지정된 **control 노드**에 게시됩니다. 같은 명령은 선택된 각 Agent 노드의 host-mode metrics URL도 표시합니다. 브라우저에서 Agent 링크를 열려면 운영자 기기의 신뢰 관리망에서 각 Agent 노드로 직접 접근할 수 있어야 합니다. control 노드에 접근할 수 있는 기기에서 대시보드의 **Online Agents가 2 이상**이 될 때까지 기다리십시오. **Agent status**에서는 `online` 행만 확인합니다. **Peers**는 점유량 / 용량이며, 용량에서 점유량을 뺀 여유 슬롯의 합계가 **6 이상**이어야 합니다. **Available slots**에는 online이면서 활성화된 Agent만 포함하므로 표에서 대상 호스트와 개별 여유 슬롯도 확인하십시오. Swarm task가 실행 중이라는 사실만으로 등록까지 확인되지는 않습니다. 시작에 문제가 있으면 `kpl swarm logs agent` 또는 `kpl swarm logs controller`를 확인하십시오.
 
 `credentials`는 대시보드의 `KPL_USER`·`KPL_PASSWORD`와 별도 Grafana 계정을 평문으로 표시합니다. Controller에서는 **Log in**으로 로그인하십시오. Grafana의 기존 사용자명은 유지하며 시작할 때 원래 관리자 비밀번호를 설정값으로 동기화합니다.
 
@@ -422,7 +439,7 @@ Controller 데이터 volume은 로컬에 유지하고 필요하면 `/var/lib/kpl
 
 Controller 데이터 디렉터리에 쓸 수 없으면 시작이 실패합니다. 실행 메타데이터는 임시 파일에 쓴 뒤 같은 파일시스템에서 rename하여 부분 JSON 읽기를 방지하며 이벤트 batch는 append 후 디스크 동기화를 마쳐야 수신 확인합니다. 접수 예약·Agent 소유 정보·제출 키는 확정 경계에서 동기화하고 Run 종료 시 원본 로그도 동기화합니다. 개별 진행 상태 갱신을 모두 강제 동기화하지는 않으므로 갑작스러운 전원 장애 시 메타데이터가 interrupted로 남을 수 있습니다. 재시작 후 보존 결과에 접근할 수 있지만 실시간 실행과 counter는 복원하지 않습니다.
 
-각 Agent는 노드 로컬 `<stack>_agent-data` volume을 `/var/lib/kpl/agent`에 마운트합니다. `telemetry-spool/`에 수락했지만 Controller 수신 확인 전인 이벤트를 보존하여 서비스 교체·재시작 뒤 재전송합니다. 로컬 영구 저장소에 두고 노드 백업에 포함하며 task 교체 시 유지하십시오. 다른 Swarm 노드로 복제하는 volume은 아닙니다. 기존 마운트 없는 Agent의 메모리 큐는 소급 보존되지 않으므로 업데이트 때 정상 종료를 사용하십시오.
+각 Agent는 노드 로컬 `<stack>_agent-data` volume을 `/var/lib/kpl/agent`에 마운트합니다. `telemetry-spool/`에 수락했지만 Controller 수신 확인 전인 이벤트를 보존하여 서비스 교체·재시작 뒤 재전송합니다. 로컬 영구 저장소에 두고 노드 백업에 포함하며 task 교체 시 유지하십시오. 다른 Swarm 노드로 복제하는 volume은 아닙니다. 호스트 재부팅을 켜면 같은 디렉터리에 영구 명령 접수 기록인 `host-reboot.json`과 작업별 거부 이력인 `host-reboot-rejections/`도 보관합니다. Agent 재시작 때 유지하며 불확실한 재부팅을 다시 요청하기 위해 이 파일을 지우지 마십시오. 현재 boot의 접수 기록이 있으면 Peer·telemetry admission을 닫아 둡니다. 기존 기록이 있는데 호스트 boot ID를 읽을 수 없으면 새 boot라고 추정하지 않고 Agent 시작에 실패합니다. 고정된 helper 컨테이너는 boot별 차단 근거로 남기며 자동 제거·재시작·재실행하지 않습니다. 기존 마운트 없는 Agent의 메모리 큐는 소급 보존되지 않으므로 업데이트 때 정상 종료를 사용하십시오.
 
 Linux에서 Agent는 이력이나 spool을 복구하기 전에 `<agent-data-dir>/agent.lock`의 배타적 advisory lock을 획득합니다. 경로 별칭이나 symbolic link를 포함하여 같은 디렉터리를 사용하는 두 번째 Agent는 시작에 실패하며, 서로 다른 데이터 디렉터리는 독립적으로 사용할 수 있습니다. Stack의 업데이트·롤백 순서는 `stop-first`로 유지하십시오. 초기화 실패, `Run` 종료 완료, `Close` 또는 프로세스 종료 시 소유권을 해제합니다. 잠금 파일은 삭제하지 않고 PID나 token도 기록하지 않으므로 파일이 있다는 사실만으로 다른 Agent가 실행 중이라고 판단할 수는 없습니다. 파일의 inode를 교체하면 두 writer가 진입할 수 있으므로 소유권 검사를 우회하려고 삭제하지 마십시오. Agent를 생성하고 실행하지 않는 호출자는 [개발 수명 관리](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko)를 참고하십시오.
 

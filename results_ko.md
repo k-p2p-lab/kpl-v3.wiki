@@ -189,6 +189,9 @@ Swarm에서 `KPL_STACK_NAME=kpl`이면 control 노드의 `kpl_controller-data` v
 | `run-submissions/` | 최초 제출의 중복 실행을 막는 접수 기록 |
 | `batch-analyses/` | 저장된 반복 평균 |
 | `agent-capacities.json` | Agent ID별 용량 예외 |
+| `host-availability.json` | Agent 교체·호스트 재부팅 후에도 유지하는 Swarm 호스트 배치 제외 상태 |
+| `host-reboot-fences.json` | 취소·Controller 재시작 후 이전 boot 재사용을 막는 재부팅 전송 가능성 기록 |
+| `host-reboots/` | 저장한 호스트 재부팅 요청·고정 대상·관측 결과 |
 | `.deleted-results/` | 늦은 telemetry가 삭제 결과를 재생성하지 못하게 하는 표식 |
 | `logs/` | 회전하는 접근·인증 이력 |
 

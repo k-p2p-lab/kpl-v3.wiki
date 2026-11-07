@@ -189,6 +189,9 @@ Preserve the entire Controller data directory, including hidden entries:
 | `run-submissions/` | Initial submission receipts used to prevent duplicate execution |
 | `batch-analyses/` | Saved repetition means |
 | `agent-capacities.json` | Per-Agent capacity overrides keyed by Agent ID |
+| `host-availability.json` | Swarm host placement holds retained across Agent replacement and host reboot |
+| `host-reboot-fences.json` | Possible reboot dispatch identities that prevent old-boot reuse after cancellation or Controller restart |
+| `host-reboots/` | Saved host reboot requests, immutable targets and observed outcomes |
 | `.deleted-results/` | Deletion markers that prevent late telemetry recreating removed runs |
 | `logs/` | Rotating access and authentication history |
 

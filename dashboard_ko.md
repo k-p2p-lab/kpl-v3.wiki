@@ -46,7 +46,11 @@ URL의 `#network`, `#experiments`, `#agents`, `#events`, `#results`가 선택한
 
 **Agent Status → Refresh**는 Offline을 포함한 등록 Agent를 다시 조회하여 Agent·Peer 상태를 갱신합니다. 버튼에 진행 상태를 표시하고, 갱신 수와 조회에 실패한 Agent를 알려주면서 기존 목록을 유지합니다. 실행 중인 Peer를 재시작하지 않고 현재 상태를 확인합니다. **More → Discover Agents**는 누락된 Swarm Agent도 찾아 재등록을 시도합니다.
 
-**Exp Progress → Execution queue**는 실험 제출·개별 분석·배치 평균 분석을 FIFO 순서로 표시합니다. 한 실험의 전체 반복이 슬롯 하나를 사용합니다. **View**는 분석을 열고 **Cancel**은 해당 작업을 취소하며 실행 슬롯은 정리가 끝날 때까지 유지합니다. 앞선 분석의 시간이 불명확하면 뒤 실험의 종료 시각도 unknown으로 유지합니다. 기존 Run 이력과 중지·복구 기능은 아래에 유지합니다. **Exp Progress → Refresh**는 **Saved Results → Refresh**와 같은 저장 결과 갱신을 수행하며 요청과 처리 중 상태를 공유합니다. 필터·펼친 그룹을 유지하고 실패 시 마지막 목록을 보존합니다.
+**Agent Status**는 Agent 번호 옆에 호스트 체크박스도 제공합니다. **Select hosts**는 사용 가능하고 지원하는 online Linux 호스트를 선택하며, 같은 Swarm 노드의 여러 Agent는 선택 상태를 공유하고 호스트 하나로 셉니다. 지원하지 않거나 식별자를 확인하지 못한 호스트, offline 또는 재부팅 대기 호스트는 선택할 수 없습니다. **Clear**는 선택을 해제합니다. **Reboot selected…**를 누르고 **Reboot Linux hosts**에서 호스트 이름·노드 ID를 확인한 뒤 **Queue reboot**를 누릅니다. 기본 초점은 Cancel이며 대화상자를 여는 것만으로 재부팅 요청을 보내지 않습니다. **Reboot status**는 접수한 작업을 다시 엽니다.
+
+재부팅은 실험·분석과 같은 큐에서 차례를 기다립니다. **Reboot requested**는 접수 상태이며 **Reboot confirmed**는 새로운 호스트 boot ID를 관측한 상태입니다. **Outcome unknown**은 자동 재시도하지 마십시오. Controller는 Agent ID가 바뀌어도 대상 호스트를 새 배치에서 제외하므로 복귀 상태를 확인하고 작업 후 명시적으로 활성화하십시오. 기존 Agent 비활성화 스위치만으로 실행 중 Peer가 종료되지는 않습니다. Opt-in과 Linux 호스트 준비 조건은 [호스트 재부팅 배포](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#선택적-linux-호스트-재부팅)를 참고하십시오.
+
+**Exp Progress → Execution queue**는 실험 제출·개별 분석·배치 평균 분석·호스트 재부팅을 FIFO 순서로 표시합니다. 한 실험의 전체 반복이 슬롯 하나를 사용합니다. **View**는 분석이나 재부팅 상태를 열고 **Cancel**은 해당 작업을 취소하며 실행 슬롯은 정리가 끝날 때까지 유지합니다. 앞선 분석이나 호스트 재부팅의 시간이 불명확하면 뒤 실험의 종료 시각도 unknown으로 유지합니다. 기존 Run 이력과 중지·복구 기능은 아래에 유지합니다. **Exp Progress → Refresh**는 **Saved Results → Refresh**와 같은 저장 결과 갱신을 수행하며 요청과 처리 중 상태를 공유합니다. 필터·펼친 그룹을 유지하고 실패 시 마지막 목록을 보존합니다.
 
 **Agent Status**는 Agent + Peers, Agent only, Peers only 요약을 Agent 표 위에 표시하고 그 아래에 **Controller & Services**를 둡니다. 표는 각 영역 안에서 스크롤하며 측정 설명은 해당 영역에서 펼쳐 볼 수 있습니다. 일부 측정 실패 시에도 측정된 값은 유지하고 **46/47 containers**처럼 범위를 함께 표시합니다. CPU 환산·측정 범위·메모리 정의는 [리소스 측정 범위와 단위](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#kpl-cpu와-메모리)를 참고하십시오.
 
