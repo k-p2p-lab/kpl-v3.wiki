@@ -18,7 +18,7 @@ Swarm 가입은 이미지 registry 생성을 의미하지 않습니다. manager�
 
 서버 간 TCP 2377(manager), TCP/UDP 7946, UDP 4789 통신이 필요합니다. control 노드의 Prometheus가 선택된 모든 Agent 노드 주소의 TCP `KPL_AGENT_METRICS_PORT`(기본 `9091`)에도 접근할 수 있어야 합니다. 운영자가 Agent metrics 링크를 직접 열 경우 운영자 브라우저가 속한 신뢰 관리망에서도 이 포트를 허용하십시오. VXLAN과 metrics 접근은 신뢰하는 네트워크 안으로 제한하고 VPN·클라우드망에서는 underlay MTU와 VXLAN overhead를 확인하십시오. smoke 실험에는 네트워크 조건 적용을 위한 커널 지원도 필요합니다. [Docker overlay 요구사항](https://docs.docker.com/engine/network/drivers/overlay/)
 
-분산 smoke 검증에는 Agent를 실행할 노드가 최소 두 대 필요합니다. manager 한 대와 worker 두 대이면 `--workers`로 manager를 실험에서 제외합니다. manager 한 대와 worker 한 대이면 대신 `--all`을 사용해 두 노드에 Agent를 배치하십시오. 이 경우 manager도 실험과 CPU·메모리를 공유합니다. 전체 과정에서 같은 사용자와 Docker context를 사용하십시오. Docker 접근에 sudo가 필요하다면 `init`, `login`, `publish`, 배포 명령을 포함해 일관되게 `sudo kpl swarm ...`로 실행합니다.
+분산 smoke 검증에는 Agent를 실행할 노드가 최소 두 대 필요합니다. manager 한 대와 worker 두 대이면 `--workers`로 manager를 실험에서 제외합니다. manager 한 대와 worker 한 대이면 대신 `--all`을 사용해 두 노드에 Agent를 배치하십시오. 이 경우 manager도 실험과 CPU·메모리를 공유합니다. 전체 과정에서 같은 사용자와 Docker context를 사용하십시오. Docker 접근에 sudo가 필요하다면 설정·registry 로그인·이미지 게시·배포에 일관되게 `sudo kpl ...`을 사용하십시오.
 
 ### Linux 호스트와 Peer 격리 요구사항
 
@@ -35,11 +35,12 @@ Peer는 overlay IPv4 주소의 TCP 20000으로 통신하며 Peer 제어 HTTP는 
 호스트 재부팅은 기본적으로 꺼져 있습니다. 지원하는 Agent 호스트에서 사용하려면 같은 저장 설정으로 갱신된 Controller·Agent 이미지를 다시 빌드하고 배포하십시오.
 
 ```sh
-kpl swarm configure KPL_AGENT_HOST_REBOOT_ENABLED=true
+kpl config set KPL_AGENT_HOST_REBOOT_ENABLED=true
+kpl image publish
 kpl swarm restart
 ```
 
-설정은 리터럴 `true`와 `false`를 받습니다. Stack은 이 값과 고정된 `KPL_CONTROL_NODE_ID`를 각 Agent에 전달하며 `kpl agent`도 `--host-reboot-enabled`, `--control-node-id`를 제공합니다. 옵션을 켜면 Agent가 Controller 호스트의 재부팅을 거부할 수 있도록 정확한 control 노드 ID가 필요합니다. 일반 Peer 실행에는 호스트 재부팅 지원이 필요하지 않습니다.
+설정은 리터럴 `true`와 `false`를 받습니다. Stack은 이 값과 고정된 `KPL_CONTROL_NODE_ID`를 각 Agent에 전달하며 `kpl run agent`도 `--host-reboot-enabled`, `--control-node-id`를 제공합니다. 옵션을 켜면 Agent가 Controller 호스트의 재부팅을 거부할 수 있도록 정확한 control 노드 ID가 필요합니다. 일반 Peer 실행에는 호스트 재부팅 지원이 필요하지 않습니다.
 
 초기 지원 범위는 rootful Docker·userns-remap 미사용·systemd를 갖춘 Linux worker입니다. 모든 manager와 지정한 control 노드는 제외합니다. Agent는 실제 Docker Swarm 노드 ID와 호스트 boot ID를 확인합니다. 현재 Agent의 불변 로컬 이미지로 고정된 helper를 실행하고 `nsenter`로 호스트 namespace에 들어가 정상 systemd 재부팅을 요청합니다. 브라우저에서 명령·이미지·호스트 경로를 받지 않으며 강제 재부팅 fallback은 없습니다. 갱신된 런타임 이미지에는 helper 도구가 포함되므로 이전 stack의 환경값만 켜서는 사용할 수 없습니다.
 
@@ -53,30 +54,52 @@ Linux 노드 하나에서도 같은 stack과 attachable overlay로 개발 또는
 
 ## 공통 명령 진입점
 
-운영 바이너리의 형식은 `kpl [--repo DIR] [--env-file PATH] COMMAND`입니다. 개발 명령은 `kpl help`, 운영 명령은 `kpl swarm help`로 확인하십시오. 두 도움말은 자격 증명을 읽거나 Docker에 접속하지 않습니다. 같은 `kpl-v3` checkout에서 운영 프로그램을 빌드하는 방법은 [개발 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#linux-빌드와-검증)를 참고하십시오.
+운영 바이너리의 형식은 `kpl [--repo DIR] [--env-file PATH] GROUP COMMAND`입니다. 전체 그룹은 `kpl help`, 그룹별 도움말은 `kpl help GROUP` 또는 `kpl GROUP --help`로 확인하십시오. 도움말은 자격 증명을 읽거나 Docker에 접속하지 않습니다. 같은 `kpl-v3` checkout에서 운영 프로그램을 빌드하는 방법은 [개발 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#linux-빌드와-검증)를 참고하십시오.
+
+```text
+dev       build | check | vet | test [go|swarm|ui|race|linux]
+config    init | set | show | credentials | version [--json]
+image     login | publish [--platforms CSV] | inspect [REF]
+swarm     deploy | restart | status | check | access | logs | remove
+          node list | node add | node remove | network reset
+scenario  validate [--scenario FILE] | show [FILE]
+run       controller | agent | swarm-agent | peer | resource-monitor
+          network-manager | network-gateway
+version   [--json]
+completion bash
+```
+
+그룹 명령 트리만 지원합니다. 이전 최상위 개발 명령, 평면 Swarm 설정·이미지·노드 명령, 직접 컨테이너 역할 진입점과 Make 형식 CLI 별칭은 제거했으므로 스크립트를 아래 형식으로 갱신하십시오.
 
 ```sh
 kpl swarm status
 kpl --repo /path/to/kpl-v3 --env-file /path/to/lab.env swarm logs auth --tail 200 --context control-node
-kpl swarm restart --platforms linux/amd64,linux/arm64 --workers
+kpl image publish --platforms linux/amd64,linux/arm64
+kpl swarm restart --workers
 ```
 
 `--repo`는 런타임 소스 checkout과 배포 자산을 선택합니다. 기본 설정 파일은 해당 checkout의 `.env.swarm`입니다. 명시한 `--env-file`과 시나리오 경로는 `--repo`가 다른 곳을 가리켜도 호출 당시 작업 디렉터리를 기준으로 해석합니다. 전역 옵션은 `--` 구분자 앞에서 명령 전후에 지정할 수 있습니다. `logs --context`는 Controller access/auth 파일을 읽을 Docker daemon만 선택하며 서비스 탐색은 호출자의 manager context에서 수행합니다.
 
-Go CLI가 설정 파싱·이미지 게시·배포 검사·서비스 수명 관리를 처리합니다. Dockerfile, stack YAML과 monitoring 파일은 배포 자산입니다. 이미지의 모든 KPL 역할은 같은 실행 파일을 사용하며 `kpl swarm-agent`가 task 주소와 고정 이미지 ID를 확인한 뒤 같은 프로세스에서 Agent를 시작합니다.
+Go CLI가 설정 파싱·이미지 게시·배포 검사·서비스 수명 관리를 처리합니다. Dockerfile, stack YAML과 monitoring 파일은 배포 자산입니다. 이미지의 모든 KPL 역할은 같은 실행 파일을 사용하며 `kpl run swarm-agent`가 task 주소와 고정 이미지 ID를 확인한 뒤 같은 프로세스에서 Agent를 시작합니다.
+
+배포 이미지는 `kpl run ROLE`을 구현하고 `io.kpl.cli.layout=grouped-v1` label을 가져야 합니다. deploy/restart는 pull 후 서비스 종료나 배치 변경 전에 이 label을 검사합니다. 이전 표식이거나 없으면 기존 서비스를 유지하며 거부하고, 제거한 역할 진입점으로 우회하지 않습니다. 전환하려면 `make`로 현재 운영 프로그램을 빌드하고 `kpl image publish`로 현재 소스의 이미지를 게시한 뒤 배포·재시작하십시오. 개편 이전에 게시한 digest는 해시가 유효해도 새 stack과 호환되지 않습니다.
 
 `make`와 `make build`는 `bin/kpl`을 준비하는 역할만 합니다. 모든 개발·운영 명령은 `kpl`로 실행하며 이전 관리 셸 진입점은 제거했습니다.
 
 | 기존 Make 입력 | 네이티브 CLI 형식 |
 | --- | --- |
 | `ENV_FILE=PATH` | `kpl --env-file PATH swarm ...` |
-| `SETTINGS='KEY=VALUE ...'` | `kpl swarm init KEY=VALUE...` 또는 `kpl swarm configure KEY=VALUE...` |
-| `NODES='worker-a worker-b'` / `NODES=--workers` | deploy/restart/add-node/remove-node 뒤에 명시적 노드 인자 또는 선택 옵션 하나 |
-| `PLATFORMS=linux/amd64,linux/arm64` | publish/restart의 `--platforms linux/amd64,linux/arm64` |
+| `SETTINGS='KEY=VALUE ...'` | `kpl config init KEY=VALUE...` 또는 `kpl config set KEY=VALUE...` |
+| `NODES='worker-a worker-b'` / `NODES=--workers` | deploy/restart/node add/node remove 뒤에 명시적 노드 인자 또는 선택 옵션 하나 |
+| `PLATFORMS=linux/amd64,linux/arm64` | `kpl image publish --platforms linux/amd64,linux/arm64` |
 | `COMPONENT=auth TAIL=200 CONTEXT=control-node` | `kpl swarm logs auth --tail 200 --context control-node` |
-| `SCENARIO=FILE` | `kpl swarm scenario FILE` 또는 `kpl validate --scenario FILE` |
+| `SCENARIO=FILE` | `kpl scenario show FILE` 또는 `kpl scenario validate --scenario FILE` |
 
-인자 없는 deploy/restart는 기존 Agent label을 재사용하며 최초 배치에는 `--workers` 또는 `--all`이 필요합니다. 이전 Make 동작은 `kpl swarm check`, `kpl swarm reset-peer-network`로 실행합니다. 설정은 리터럴 `KEY=VALUE` 인자이며 공백이 있는 값은 따옴표로 감싸십시오.
+인자 없는 deploy/restart는 기존 Agent label을 재사용하며 최초 배치에는 `--workers` 또는 `--all`이 필요합니다. 이전 Make 동작은 `kpl swarm check`, `kpl swarm network reset`로 실행합니다. 설정은 리터럴 `KEY=VALUE` 인자이며 공백이 있는 값은 따옴표로 감싸십시오.
+
+운영 실행 파일의 정보는 `kpl version [--json]`, 실행 파일과 유효 `KPL_IMAGE`는 `kpl config version [--json]`으로 확인하십시오. 두 명령은 Docker에 접속하지 않습니다. JSON은 `cli: {version, revision, modified, goVersion, binaryHash, buildTime?}`를 반환하며, 설정 조회에는 선택적 `configuredImage`·`imageDigest`도 포함합니다. 배포 시 확정한 digest를 설정에 다시 쓰지 않으므로 태그 설정의 `imageDigest`는 배포 후에도 생략합니다. `kpl config show`는 비밀 값을 가린 설정 출력에 빌드 정보 주석을 추가합니다. 이는 운영 실행 파일과 현재 설정을 설명하며 이미 실행 중인 서비스와 일치한다고 보장하지 않습니다.
+
+`kpl image inspect [REF]`는 이미지를 pull하거나 변경하지 않고 선택한 Docker daemon의 로컬 Image ID와 기록된 registry digest를 조회합니다. `REF`를 생략하면 설정된 `KPL_IMAGE`를 사용합니다. Image ID는 로컬 콘텐츠 식별자이므로 클러스터 배포용 registry manifest/index digest를 대신할 수 없습니다. 대시보드의 **Version**은 실행 중 Controller의 별도 [버전 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#런타임-버전) 정보를 표시합니다.
 
 ## Bash 자동완성
 
@@ -93,8 +116,8 @@ kpl sw<Tab>
 kpl swarm logs auth --<Tab>
 kpl swarm logs auth --context <Tab>
 kpl swarm deploy --<Tab>
-kpl swarm add-node worker-<Tab>
-kpl swarm configure KPL_IMAGE_<Tab>
+kpl swarm node add worker-<Tab>
+kpl config set KPL_IMAGE_<Tab>
 kpl --env-file .env.<Tab>
 ```
 
@@ -107,20 +130,22 @@ kpl --env-file .env.<Tab>
 ### 1. 설정과 이미지 게시
 
 ```sh
-kpl swarm nodes
-kpl swarm init KPL_IMAGE=registry.example.com/kpl-v3:v3 KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2
-kpl swarm config
+kpl swarm node list
+kpl config init KPL_IMAGE=registry.example.com/kpl-v3:latest KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2
+kpl config show
 # registry가 인증을 요구할 때만 실행합니다.
-kpl swarm login
-kpl swarm publish
+kpl image login
+kpl image publish
 ```
 
-이미지 참조를 실제 registry와 repository로 바꾸십시오. `init`은 전달한 설정을 검증하고 현재 manager를 기본 control 노드로 선택하며, 기존 파일을 덮어쓰지 않고 비공개 `.env.swarm`을 만듭니다. 대시보드와 Grafana 자격 증명을 각각 생성합니다. 이미 설정이 있으면 `configure KEY=VALUE...`로 변경합니다. `config`는 비밀 값을 가린 유효 설정을 표시합니다.
+이미지 참조를 실제 registry와 repository로 바꾸십시오. `config init`은 전달한 설정을 검증하고 현재 manager를 기본 control 노드로 선택하며, 기존 파일을 덮어쓰지 않고 비공개 `.env.swarm`을 만듭니다. 대시보드와 Grafana 자격 증명을 각각 생성합니다. 이미 설정이 있으면 `kpl config set KEY=VALUE...`로 변경합니다. `config show`는 비밀 값을 가린 유효 설정을 표시합니다.
+
+초기화에서 `KPL_IMAGE`를 생략하면 시작 참조는 `registry.example.com/kpl-v3:latest`이며 사용 전에 예제 repository를 실제 registry로 바꾸십시오. 기존에 `:v3` 같은 태그를 명시했다면 선택한 채널을 유지합니다. `--image`를 생략한 deploy와 restart는 항상 설정된 태그의 현재 버전을 pull하며 채널을 임의로 바꾸거나 오래된 로컬 태그를 신뢰하지 않습니다.
 
 `login`은 `KPL_IMAGE`에서 registry를 추론해 helper와 같은 계정으로 대화형 로그인을 실행합니다. `publish`는 `kpl-v3` 소스 저장소를 빌드하고 설정한 이미지 태그로 push합니다. 해당 이미지가 이미 게시되어 있다면 `publish`는 생략합니다. 기본 빌드는 native 플랫폼을 대상으로 하며, 아키텍처가 혼합되어 있다면 해당 빌드가 가능한 기존 Buildx builder에서 manager를 포함한 모든 대상 아키텍처를 게시하십시오.
 
 ```sh
-kpl swarm publish --platforms linux/amd64,linux/arm64
+kpl image publish --platforms linux/amd64,linux/arm64
 ```
 
 helper는 builder나 CPU 에뮬레이션을 설치하지 않습니다. native 실행에는 노드의 아키텍처에 맞는 이미지가 필요합니다. [Docker multi-platform 빌드](https://docs.docker.com/build/building/multi-platform/)
@@ -133,7 +158,7 @@ kpl swarm deploy --workers
 kpl swarm check
 kpl swarm status
 kpl swarm access
-kpl swarm credentials
+kpl config credentials
 ```
 
 `deploy`는 이미지를 확정하고 선택한 노드에 label을 추가하며, 필요하면 attachable Peer overlay를 생성한 뒤 배포 검사와 stack 배포를 접수합니다. 모든 서비스와 Agent가 준비되기 전에 반환합니다. `check`는 불러온 설정으로 구성·네트워크·배치 사전 검사를 다시 수행하며, 실제 서버 간 통신이나 모든 worker의 커널 규칙 설치를 검증하지 않습니다. `status`는 Docker 서비스·task·노드 상태이며 Controller 등록 상태는 아닙니다.
@@ -146,7 +171,7 @@ kpl swarm credentials
 
 ```sh
 # examples/swarm-smoke.yaml을 출력합니다. FILE을 지정하면 해당 시나리오를 출력합니다.
-kpl swarm scenario
+kpl scenario show
 ```
 
 대시보드에서 **Run experiment**를 누르고 **YAML scenario** 전체를 출력된 YAML로 교체한 다음 **Run**을 누르십시오. 웹 폼의 기본 시나리오는 다른 smoke 실험이며 Swarm 예제를 자동으로 불러오지 않습니다.
@@ -178,19 +203,19 @@ worker가 계속 들어오고 수명에 따라 나가는 더 긴 실험은 [chur
 일반적인 설정 변경은 helper를 사용합니다.
 
 ```sh
-kpl swarm configure KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2 KPL_AGENT_METRICS_PORT=9091
+kpl config set KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2 KPL_AGENT_METRICS_PORT=9091
 # 선택 사항: Peer overlay를 생성하기 전에 사용하지 않는 subnet을 지정합니다.
-kpl swarm configure KPL_PEER_SUBNET=10.11.0.0/24
-kpl swarm config
+kpl config set KPL_PEER_SUBNET=10.11.0.0/24
+kpl config show
 ```
 
-`configure`는 변경 사항을 검증하고 설정 파일을 원자적으로 교체하며, 명시적으로 변경하지 않은 기존 자격 증명은 보존합니다. 기존 파일 설정에 요청한 변경만 저장하고 무관한 환경변수의 덮어쓰기 값은 저장하지 않습니다. 변경한 설정은 다음 `deploy`에서 서비스에 적용되며 실행 중인 Peer를 재설정하지 않습니다. 파일 권한은 `0600`입니다. `init`은 자격 증명을 명시적으로 지정하지 않으면 각각 32바이트 난수의 64자리 hex로 생성합니다. `config`는 비밀 값을 가리고 `credentials`만 의도적으로 표시합니다.
+`config set`은 변경 사항을 검증하고 설정 파일을 원자적으로 교체하며, 명시적으로 변경하지 않은 기존 자격 증명은 보존합니다. 기존 파일 설정에 요청한 변경만 저장하고 무관한 환경변수의 덮어쓰기 값은 저장하지 않습니다. 변경한 설정은 다음 `deploy`에서 서비스에 적용되며 실행 중인 Peer를 재설정하지 않습니다. 파일 권한은 `0600`입니다. `config init`은 자격 증명을 명시적으로 지정하지 않으면 각각 32바이트 난수의 64자리 hex로 생성합니다. `config show`는 비밀 값을 가리고 `config credentials`만 의도적으로 표시합니다.
 
 기본 stack 이름은 `kpl`, helper의 기본 Peer network는 `kpl-peers`입니다. `KPL_PEER_SUBNET`은 선택 사항이며 생략하면 overlay 생성 시 Docker가 subnet을 할당합니다. 지정한다면 서버·LAN·VPN·다른 Docker 네트워크와 겹치지 않아야 합니다. 기존 네트워크의 subnet이 다르면 배포가 실패하며, 설정을 바꾼다고 기존 네트워크 크기가 바뀌지는 않습니다. `/16` 같은 더 큰 subnet도 입력할 수 있지만 대규모 실험 지원을 보장하지는 않습니다. 아래 용량 한계를 참고하고 별도 배포에는 서로 다른 stack·Peer network 이름을 사용하십시오.
 
-`KPL_CONTROL_NODE_ID`는 **데이터 volume을 보관하는 Linux·Ready·Active Swarm manager의 정확한 Node ID**로 고정하여 Controller·network-manager·Prometheus·Grafana가 빈 로컬 volume을 가진 다른 서버로 이동하지 않게 하십시오. `nodes`로 선택할 노드를 조회합니다. helper의 기본 최소 Agent 수는 1이며 위 절차에서는 `KPL_MIN_AGENTS=2`를 명시했습니다. 사전 검사의 최소 수 조건은 UI에서 실제 등록과 여유 슬롯을 확인하는 절차를 대체하지 않습니다.
+`KPL_CONTROL_NODE_ID`는 **데이터 volume을 보관하는 Linux·Ready·Active Swarm manager의 정확한 Node ID**로 고정하여 Controller·network-manager·Prometheus·Grafana가 빈 로컬 volume을 가진 다른 서버로 이동하지 않게 하십시오. `kpl swarm node list`로 선택할 노드를 조회합니다. helper의 기본 최소 Agent 수는 1이며 위 절차에서는 `KPL_MIN_AGENTS=2`를 명시했습니다. 사전 검사의 최소 수 조건은 UI에서 실제 등록과 여유 슬롯을 확인하는 절차를 대체하지 않습니다.
 
-helper는 `.env.swarm`의 허용된 `KEY=VALUE` 항목을 **문자 그대로** 읽으며 파일을 source하거나 셸 표현식을 실행하지 않습니다. 바깥쪽 한 쌍의 따옴표는 제거하지만 변수·명령 치환·escape를 확장하지 않습니다. export된 환경변수가 파일보다 우선하므로 파일 변경이 적용되지 않은 것 같으면 `config`를 확인하십시오. `sudo`는 환경변수를 제거할 수 있으므로 같은 계정을 사용하고 일상 설정은 helper 파일에 보관합니다. 다른 파일은 `kpl swarm --env-file /path/to/lab.env config`로 선택합니다.
+helper는 `.env.swarm`의 허용된 `KEY=VALUE` 항목을 **문자 그대로** 읽으며 파일을 source하거나 셸 표현식을 실행하지 않습니다. 바깥쪽 한 쌍의 따옴표는 제거하지만 변수·명령 치환·escape를 확장하지 않습니다. export된 환경변수가 파일보다 우선하므로 파일 변경이 적용되지 않은 것 같으면 `config show`를 확인하십시오. `sudo`는 환경변수를 제거할 수 있으므로 같은 계정을 사용하고 일상 설정은 helper 파일에 보관합니다. 다른 파일은 `kpl --env-file /path/to/lab.env config show`로 선택합니다.
 
 `publish`에서 사용자 지정 설정 파일을 사용하려면 저장소 밖이나 [`.dockerignore`](https://github.com/k-p2p-lab/kpl-v3/blob/master/.dockerignore)가 제외하는 루트의 `.env.*` 경로에 두십시오. helper는 빌드 전에 지정 경로와 symlink의 최종 대상을 검사하고, 제외 여부를 확인할 수 없는 저장소 내부 경로와 `Dockerfile.dockerignore` override를 거부합니다. 이를 통해 helper의 자격 증명 파일이 이미지 build context에 전달되지 않도록 합니다.
 
@@ -212,7 +237,7 @@ Manager는 `docker network ls --quiet --no-trunc`의 전체 network ID를 `docke
 
 **유휴 상태에서 업그레이드:** 실행·예약 실험을 완료하거나 취소하고 Peer 정리를 확인한 다음 이미지를 재빌드·게시하고 갱신한 stack을 배포합니다. Controller/Agent 네트워크 연결과 새 Manager 서비스를 함께 갱신해야 합니다. Control 노드는 manager여야 하며 보존된 데이터 volume을 이전하지 않고 ID를 바꾸지 마십시오. 소스·설정 파일만 수정해도 현재 배포가 바뀌지는 않습니다. **Preparing network** 실패 시 `kpl swarm logs network-manager`를 확인하십시오. 작은 호스트 간 실험과 대규모 반복 실행은 별도 운영 검증이 필요합니다.
 
-`network-manager-data`는 control 노드의 `/var/lib/kpl/network`에 할당 설정과 준비 식별자를 저장합니다. 재시작과 stack 제거 후에도 보존합니다. Gateway는 다음 정리 확인 또는 검증된 stack 제거까지 유지되어 남은 Peer의 통신을 지원하며 제어 서비스 자원 모니터링에 포함됩니다. 아래의 `reset-peer-network`는 유휴 유지보수용으로 계속 사용할 수 있고 Manager의 실행 표식도 허용합니다.
+`network-manager-data`는 control 노드의 `/var/lib/kpl/network`에 할당 설정과 준비 식별자를 저장합니다. 재시작과 stack 제거 후에도 보존합니다. Gateway는 다음 정리 확인 또는 검증된 stack 제거까지 유지되어 남은 Peer의 통신을 지원하며 제어 서비스 자원 모니터링에 포함됩니다. 아래의 `network reset`는 유휴 유지보수용으로 계속 사용할 수 있고 Manager의 실행 표식도 허용합니다.
 
 ### Agent 시작과 재연결
 
@@ -231,7 +256,7 @@ Agent 프로세스가 실행 중이면 최초 등록은 실패 후 2초 주기�
 `kpl-v3` 소스 저장소를 갱신한 뒤 진행 중 실험을 마치고 실행하십시오.
 
 ```sh
-kpl swarm publish
+kpl image publish
 kpl swarm deploy
 kpl swarm status
 ```
@@ -239,18 +264,32 @@ kpl swarm status
 설정에는 같은 태그를 유지합니다. 이전 digest에서 태그로 바꾸거나 다른 태그를 사용하려면 먼저 실행하십시오.
 
 ```sh
-kpl swarm configure KPL_IMAGE=registry.example.com/kpl-v3:v3
+kpl config set KPL_IMAGE=registry.example.com/kpl-v3:latest
 ```
 
 이후 동일하게 `publish` → `deploy`를 사용합니다. `publish`에는 digest가 아닌 태그가 필요합니다. 아키텍처가 혼합되어 있다면 native 빌드 대신 `publish --platforms linux/amd64,linux/arm64`로 manager와 모든 대상 아키텍처를 포함하십시오.
 
-매 배포마다 설정된 태그를 pull하고 결과의 registry digest를 확인하여 `.env.swarm`을 바꾸지 않고 **이번 배포만** 해당 digest로 고정합니다. **push할 때마다 SHA를 수동으로 바꿀 필요가 없습니다.** pull에 실패하면 오래된 로컬 태그를 사용하지 않고 배포를 중단합니다. 변경되지 않는 버전으로 배포하려면 기존처럼 `repository@sha256:<digest>`를 사용할 수 있습니다. [Docker pull과 digest 고정](https://docs.docker.com/reference/cli/docker/image/pull/#pull-an-image-by-digest-immutable-identifier)
+매 deploy와 restart는 설정된 태그를 pull하고 결과의 registry digest를 확인하여 `.env.swarm`을 바꾸지 않고 **이번 배포만** 해당 digest로 고정합니다. **push할 때마다 SHA를 수동으로 바꿀 필요가 없습니다.** pull에 실패하면 오래된 로컬 태그를 사용하지 않고 배포를 중단합니다. 변경되지 않는 버전으로 배포하려면 `repository@sha256:<digest>`를 사용할 수 있습니다. [Docker pull과 digest 고정](https://docs.docker.com/reference/cli/docker/image/pull/#pull-an-image-by-digest-immutable-identifier)
+
+이미 게시된 이미지를 배포·재시작하려면 변경되지 않는 registry digest를 지정하십시오.
+
+```sh
+kpl swarm deploy --image registry.example.com/kpl-v3@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --workers
+kpl swarm restart --image sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+# 한 번의 명령 대신 이후 명령에도 고정 이미지를 사용하도록 저장합니다.
+kpl config set KPL_IMAGE=registry.example.com/kpl-v3@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+kpl config version
+```
+
+예제의 digest는 실제 사용할 이미지의 digest로 바꾸십시오. `sha256:...`만 지정하면 설정된 `KPL_IMAGE`의 repository 부분을 사용합니다. 이는 registry digest이며 로컬 Image ID나 실행 파일 해시가 아닙니다. 전체 참조로 다른 repository를 선택할 수 있습니다. `--image`는 해당 명령에만 적용하며 설정 파일을 다시 쓰지 않습니다. 서비스 종료나 배포 변경 전에 선택한 이미지를 pull하고 반환된 digest가 정확히 일치하는지 확인합니다. 이미지가 없거나 digest가 다르면 기존 서비스는 계속 실행됩니다. `--image`에는 변경 가능한 태그나 축약 해시를 사용할 수 없습니다.
+
+deploy와 restart는 `--image`를 생략하면 매번 설정된 태그를 pull하여 로컬에 같은 태그가 있어도 현재 registry 버전을 사용합니다. 소스를 빌드하거나 push하지 않습니다. 의도적으로 설정한 `repository@sha256:...`는 고정을 유지하며 pull로 검증합니다. 로컬 소스 변경을 게시하려면 먼저 `kpl image publish`를 실행하십시오. `--platforms`는 `image publish` 전용이며 restart에서는 거부합니다. 노드 선택 옵션과 `--image`는 어느 순서로든 지정할 수 있습니다.
 
 제한 시간은 초 단위이며 기본값은 `KPL_IMAGE_BUILD_TIMEOUT=1800`, `KPL_IMAGE_PUSH_TIMEOUT=600`, `KPL_IMAGE_PULL_TIMEOUT=300`입니다. 별도 push 제한은 native 게시에 적용하며, Buildx의 통합 빌드·push에는 build 제한이 적용됩니다. 태그 확인용 pull은 manager 데몬의 native 플랫폼을 사용하고 해당 pull에서만 `DOCKER_DEFAULT_PLATFORM`을 무시하며, Docker가 반환한 manifest/index digest를 유지합니다. Agent 교체 시 담당 Peer가 종료될 수 있으므로 배포 후 Agent 등록을 기다린 뒤 다음 실험을 실행하십시오.
 
 ## Manager에서 Agent 추가·철거
 
-명시적 `NODE` 목록에는 Swarm node ID 또는 hostname을 사용합니다. `deploy`, `add-node`, `remove-node`에는 목록 대신 다음 선택 옵션 중 하나를 사용할 수 있습니다. 선택 옵션끼리 또는 선택 옵션과 명시적 노드 목록을 섞을 수 없습니다. 아래 명령은 서버를 Swarm에 가입시키거나 탈퇴시키지 않고, 해당 stack의 Agent 배치만 변경합니다.
+명시적 `NODE` 목록에는 Swarm node ID 또는 hostname을 사용합니다. `deploy`, `node add`, `node remove`에는 목록 대신 다음 선택 옵션 중 하나를 사용할 수 있습니다. 선택 옵션끼리 또는 선택 옵션과 명시적 노드 목록을 섞을 수 없습니다. 아래 명령은 서버를 Swarm에 가입시키거나 탈퇴시키지 않고, 해당 stack의 Agent 배치만 변경합니다.
 
 | 선택 옵션 | 후보 노드 |
 |---|---|
@@ -260,48 +299,50 @@ kpl swarm configure KPL_IMAGE=registry.example.com/kpl-v3:v3
 
 **self는 현재 context로 선택한 Docker daemon이 보고하는 `.Swarm.NodeID`입니다.** `KPL_CONTROL_NODE_ID`나 명령을 입력하는 셸의 hostname을 기준으로 하지 않습니다. manager가 여러 개인 클러스터에서는 `--all-excluding-self`가 다른 manager를 선택할 수 있습니다. 모든 manager를 제외하려면 `--workers`를 사용하십시오.
 
-자동 `deploy`/`add-node`는 Linux·Ready·Active 노드만 포함하며 조건에 맞지 않는 후보는 건너뛰었다고 안내합니다. 자동 `remove-node`는 먼저 이 stack의 `kpl.<stack>.agent=true` label이 있는 노드로 대상을 제한합니다. 철거 대상이 접근 불가이거나 조건에 맞지 않으면 건너뛰지 않고 실패하여 기존 정리 확인 절차를 유지합니다. 선택 결과가 비어도 실패합니다.
+자동 `deploy`/`node add`는 Linux·Ready·Active 노드만 포함하며 조건에 맞지 않는 후보는 건너뛰었다고 안내합니다. 자동 `node remove`는 먼저 이 stack의 `kpl.<stack>.agent=true` label이 있는 노드로 대상을 제한합니다. 철거 대상이 접근 불가이거나 조건에 맞지 않으면 건너뛰지 않고 실패하여 기존 정리 확인 절차를 유지합니다. 선택 결과가 비어도 실패합니다.
 
 배포·추가는 기존 배치 label에 대상을 추가하며, 선택 밖의 노드에서 label을 제거하지 않습니다. 인자 없는 `deploy`는 기존 label을 재사용합니다. 선택 옵션은 해당 명령 실행 시에만 평가하므로, 이후 Swarm에 가입한 노드에 Agent를 자동 배치하는 영구 규칙이 되지는 않습니다.
 
 ```sh
 # 새로 가입한 worker를 포함하여 현재 조건에 맞는 worker 역할 노드를 추가합니다.
-kpl swarm add-node --workers
+kpl swarm node add --workers
 # 해당 노드의 실험을 마친 뒤 이 stack의 선택된 Agent를 종료합니다.
-kpl swarm remove-node --all-excluding-self
+kpl swarm node remove --all-excluding-self
 ```
 
-[공통 명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)에서도 같은 선택 방식을 유지하므로 `kpl swarm add-node --workers`도 같은 대상을 선택합니다.
+[공통 명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)에서도 같은 선택 방식을 유지하므로 `kpl swarm node add --workers`도 같은 대상을 선택합니다.
 
 | 명령 | 동작 |
 |---|---|
-| `kpl swarm deploy [NODE...]` | 노드 목록 또는 선택 옵션 하나로 배포·업데이트하며, 둘 다 없으면 기존 label 재사용. 이미지 태그를 pull·확정하거나 명시 digest 사용 |
-| `kpl swarm restart [--platforms CSV] [NODE...]` | 이미지 빌드·게시와 서비스 정상 종료 확인 후 재배포. 기존 Agent label을 유지하며 노드 목록 또는 선택 옵션으로 추가 가능 |
+| `kpl swarm deploy [--image REF] [NODE...]` | 노드 목록 또는 선택 옵션 하나로 배포·업데이트하며, 둘 다 없으면 기존 label 재사용. 태그를 pull·확정하거나 선택한 digest 검증 |
+| `kpl swarm restart [--image REF] [NODE...]` | 설정 태그의 현재 이미지를 pull하거나 선택·설정한 digest를 검증하고 정상 종료 확인 후 재배포. 빌드·push 없음 |
 | `kpl swarm status` | Docker stack 서비스·Agent task·선택된 노드 표시. API readiness는 검사하지 않음 |
-| `kpl swarm nodes` | 현재 Swarm 노드 목록 조회 |
-| `kpl swarm init [KEY=VALUE...]` | 검증된 비공개 설정과 자격 증명 생성. 기존 파일은 덮어쓰지 않음 |
-| `kpl swarm configure KEY=VALUE...` | 다른 설정과 자격 증명을 보존하며 검증된 변경을 원자적으로 저장 |
-| `kpl swarm config` / `credentials` | 비밀 값을 가린 유효 설정 조회 / API·Grafana 자격 증명 명시적 표시 |
-| `kpl swarm login` | 설정된 이미지에서 추론한 registry에 대화형 로그인 |
-| `kpl swarm publish [--platforms CSV]` | 설정 태그로 빌드·push. 플랫폼 지정 시 기존 Buildx builder 사용 |
+| `kpl swarm node list` | 현재 Swarm 노드 목록 조회 |
+| `kpl config init [KEY=VALUE...]` | 검증된 비공개 설정과 자격 증명 생성. 기존 파일은 덮어쓰지 않음 |
+| `kpl config set KEY=VALUE...` | 다른 설정과 자격 증명을 보존하며 검증된 변경을 원자적으로 저장 |
+| `kpl config show` / `kpl config credentials` | 비밀 값을 가린 설정과 빌드 주석 조회 / 대시보드·Grafana 자격 증명 명시적 표시 |
+| `kpl config version [--json]` | Docker 조회 없이 실행 파일 빌드 정보와 설정 이미지 출력 |
+| `kpl image login` | 설정된 이미지에서 추론한 registry에 대화형 로그인 |
+| `kpl image publish [--platforms CSV]` | 설정 태그로 빌드·push. 플랫폼 지정 시 기존 Buildx builder 사용 |
+| `kpl image inspect [REF]` | pull·이미지 변경 없이 로컬 Image ID와 RepoDigests 조회 |
 | `kpl swarm check` | 불러온 설정으로 배포 사전 검사 재실행 |
 | `kpl swarm access` | control 노드 URL과 선택된 각 Agent 노드의 metrics URL 출력. 접근 가능 여부나 서비스 readiness는 검사하지 않음 |
 | `kpl swarm logs [COMPONENT] [--tail N\|all]` | 기본 최근 100줄. controller·agent·prometheus·grafana 서비스 로그 또는 access·auth 웹 JSONL 파일 조회 |
-| `kpl swarm scenario [FILE]` | 웹 폼에 넣을 YAML 출력. 기본은 분산 smoke 예제이며 실행 요청은 하지 않음 |
-| `kpl swarm add-node worker-c` | 기존 서비스에 Agent 배치 노드 추가. Linux·Ready·Active 상태 필요 |
-| `kpl swarm remove-node worker-b` | 서비스에서 대상 노드를 제외하고 Agent 정상 종료 확인 후 배치 label 정리 |
+| `kpl scenario show [FILE]` | 웹 폼에 넣을 YAML 출력. 기본은 분산 smoke 예제이며 실행 요청은 하지 않음 |
+| `kpl swarm node add worker-c` | 기존 서비스에 Agent 배치 노드 추가. Linux·Ready·Active 상태 필요 |
+| `kpl swarm node remove worker-b` | 서비스에서 대상 노드를 제외하고 Agent 정상 종료 확인 후 배치 label 정리 |
 | `kpl swarm remove` | 비정상 task가 있어도 stack 서비스 직접 삭제; 데이터 volume·Peer network 보존 |
-| `kpl swarm reset-peer-network` | stack 제거 후 사용하지 않는 helper 소유 Peer overlay를 재생성하고 기존 IPv4 할당 설정 보존 |
+| `kpl swarm network reset` | stack 제거 후 사용하지 않는 helper 소유 Peer overlay를 재생성하고 기존 IPv4 할당 설정 보존 |
 
 웹 접근·로그인 기록은 `logs access`, `logs auth`로 조회합니다. Controller가 다른 노드에 있으면 호출자는 manager에 연결한 상태에서 해당 노드의 Docker daemon을 가리키는 `--context NAME`을 추가합니다. 사용 예와 파일 보존 방식은 [웹 접근·인증 로그](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#웹-접근인증-로그)를 참고하십시오.
 
-서버를 추가하면 이후 join부터 새 용량을 사용하며 이미 실행 중인 Peer는 이동하지 않습니다. **`remove-node`는 해당 서버 Agent가 관리하는 Peer를 종료하므로 진행 중 실험에 영향을 줍니다.** 다른 stack의 label은 변경하지 않습니다.
+서버를 추가하면 이후 join부터 새 용량을 사용하며 이미 실행 중인 Peer는 이동하지 않습니다. **`node remove`는 해당 서버 Agent가 관리하는 Peer를 종료하므로 진행 중 실험에 영향을 줍니다.** 다른 stack의 label은 변경하지 않습니다.
 
 전체 `remove`는 해당 stack이 알려진 KPL 서비스만 포함하는지 확인한 뒤, 해당 서비스 ID를 `docker service rm`으로 직접 삭제합니다. 이어 `docker stack rm`으로 stack 소유 config와 network를 제거하고 남은 stack 서비스가 없는지 확인합니다. 실패·Rejected task, 이력 부재, offline worker는 이 경로를 막지 않습니다. 배치 label은 서비스 삭제 후 가능한 범위에서 정리합니다. label 조회·변경 실패는 안내하며, 다시 `remove`하면 서비스가 이미 없어도 남은 stack 리소스와 label을 재정리합니다. Manager API 오류나 서비스가 계속 남는 경우에는 실패를 반환합니다. 실험·Prometheus·Grafana의 **데이터 volume과 외부 Peer network는 보존**합니다.
 
 network-manager 서비스가 있으면 지정된 control 노드의 `remove`는 먼저 Manager/Agent의 새 task 배치를 막고 task 이력을 유지한 채 정상 종료를 기다립니다. 이후 서비스를 삭제하며 종료를 확인한 경우에만 소유한 standalone gateway도 제거합니다. [Swarm은 삭제한 서비스의 task 이력을 정리할 수 있으므로](https://github.com/moby/swarmkit/blob/master/manager/orchestrator/taskreaper/task_reaper.go) 종료 확인은 서비스 삭제 전에 수행합니다. 실패·누락된 이력, 사용할 수 없는 노드, 다른 Docker daemon 또는 로컬 Peer 잔존 시에는 gateway를 유지하고 정리 미확인을 알립니다. 서비스 삭제는 계속 진행하며 연결된 control network도 남을 수 있습니다. `remove`를 반복해도 사라진 task 이력은 복원되지 않습니다. 남은 리소스를 점검하거나 재배포한 뒤 모든 Agent가 Peer 정리를 확인해야 다음 초기화가 복구를 진행할 수 있습니다.
 
-`remove-node`는 기존처럼 Agent 서비스에서 선택 노드를 제외하고 clean container exit를 기다린 뒤 배치 label과 임시 제외 조건을 정리합니다. label부터 제거하면 정상 종료도 Swarm이 `Rejected`로 기록할 수 있기 때문입니다. offline 노드, 보존된 과거 이력을 포함한 실패 task, 이력 부재로 Peer 정리를 확인할 수 없으면 이 명령은 중단합니다. 이미 수행한 배치 변경은 자동 복구하지 않으므로 오류에 나온 task와 노드를 점검한 뒤 재시도하십시오. 다시 Agent를 실행하려는 경우 `add-node`가 남은 제외 조건도 해제합니다.
+`node remove`는 기존처럼 Agent 서비스에서 선택 노드를 제외하고 clean container exit를 기다린 뒤 배치 label과 임시 제외 조건을 정리합니다. label부터 제거하면 정상 종료도 Swarm이 `Rejected`로 기록할 수 있기 때문입니다. offline 노드, 보존된 과거 이력을 포함한 실패 task, 이력 부재로 Peer 정리를 확인할 수 없으면 이 명령은 중단합니다. 이미 수행한 배치 변경은 자동 복구하지 않으므로 오류에 나온 task와 노드를 점검한 뒤 재시도하십시오. 다시 Agent를 실행하려는 경우 `node add`가 남은 제외 조건도 해제합니다.
 
 ### 유지보수 중 Peer overlay 재생성
 
@@ -310,7 +351,7 @@ network-manager 서비스가 있으면 지정된 control 노드의 `remove`는 �
 실험과 예약 제출을 완료하거나 취소한 뒤 Peer 정리를 확인하고 결과를 보존하십시오. `remove`는 Agent 배치 label을 지우므로 서비스 제거 전에 기존 Agent 노드 선택을 기록합니다. 앞의 절차에 따라 stack을 별도로 제거한 뒤, 모든 Swarm 노드가 Ready이고 기존 network가 사용되지 않는 상태에서 실행합니다.
 
 ```sh
-kpl swarm reset-peer-network
+kpl swarm network reset
 # 기존에 선택한 노드의 실제 ID/이름을 지정하여 별도로 재배포합니다.
 kpl swarm deploy worker-a worker-b
 ```
@@ -332,8 +373,8 @@ reset 명령은 불러온 `KPL_STACK_NAME`과 `KPL_PEER_NETWORK`를 사용합니
 기존 토큰 설정은 volume을 다시 만들지 않고 전환합니다.
 
 ```sh
-kpl swarm configure KPL_USER=admin
-kpl swarm credentials
+kpl config set KPL_USER=admin
+kpl config credentials
 ```
 
 전환 시 폐기된 토큰 항목을 제거하고 다른 설정을 보존하며, `KPL_PASSWORD`가 없을 때만 새 비밀번호를 생성합니다. 이전 토큰을 비밀번호로 재사용하지 않습니다. 직접 지정하려면 `configure KPL_USER=... KPL_PASSWORD=...`를 사용하십시오. 배포 시 환경변수 우선순위는 유지됩니다. 실험과 잔존 Peer를 정리한 뒤 새 이미지를 publish하고 Controller·Agent를 함께 deploy하십시오. 내부 서비스 키는 로그인 설정에서 자동 생성하므로 브라우저에 입력할 필요가 없습니다.
@@ -404,23 +445,26 @@ Peer 프로세스의 결과와 컨테이너 정리는 별도로 취급합니다.
 
 SIGTERM을 받으면 Controller는 새 실험 수락을 중단하고 HTTP 연결, 실험 job, Peer 정리, 최종 telemetry 수집과 최종 상태 저장을 기다립니다. 기본 `jobShutdownTimeout: 3m`은 job 종료·Peer 정리·최종 수집에 각각 적용되므로 stack은 Controller 종료 유예를 `15m`로 설정합니다. Agent에는 최대 175초의 Peer 정리, HTTP handler 종료와 제한된 telemetry drain을 포함하는 `4m`를 제공합니다. 시나리오의 `jobShutdownTimeout`을 늘리면 Controller 유예도 함께 늘리고 외부 서비스 관리자가 이 시간을 단축하지 않도록 하십시오.
 
-Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, 완료된 실험이 남긴 Peer와 Agent 전송 큐까지 정리한 뒤 HTTP를 닫습니다. 이 최종 Agent 정리·전송에는 최대 190초를 추가로 허용합니다. 전체 `remove`는 이 과정을 기다리지 않습니다. `KPL_CONTROLLER_STOP_TIMEOUT`은 `restart`에서 Controller 종료 확인을 수행하는 각 회차에 적용하며 기본값은 960초입니다. `KPL_AGENT_STOP_TIMEOUT`의 기본값은 240초이며, `restart`의 다른 서비스별 종료 확인 회차와 `remove-node`의 정리 확인에 Docker 조회를 포함하여 적용합니다. 이 클라이언트 제한 시간은 Docker에 설정한 종료 유예를 늘리지 않습니다. 기존 저장 설정의 값은 유지하므로 이전 기본값 660초가 저장되어 있으면 유지보수 전에 `kpl swarm configure KPL_CONTROLLER_STOP_TIMEOUT=960`을 실행하십시오. 시나리오 정리 제한을 더 늘리면 Docker 유예와 CLI 확인 제한도 함께 늘려야 합니다. `KPL_DOCKER_TIMEOUT`은 개별 데몬 명령과 서비스 제거 확인 대기에 적용합니다.
+Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, 완료된 실험이 남긴 Peer와 Agent 전송 큐까지 정리한 뒤 HTTP를 닫습니다. 이 최종 Agent 정리·전송에는 최대 190초를 추가로 허용합니다. 전체 `remove`는 이 과정을 기다리지 않습니다. `KPL_CONTROLLER_STOP_TIMEOUT`은 `restart`에서 Controller 종료 확인을 수행하는 각 회차에 적용하며 기본값은 960초입니다. `KPL_AGENT_STOP_TIMEOUT`의 기본값은 240초이며, `restart`의 다른 서비스별 종료 확인 회차와 `node remove`의 정리 확인에 Docker 조회를 포함하여 적용합니다. 이 클라이언트 제한 시간은 Docker에 설정한 종료 유예를 늘리지 않습니다. 기존 저장 설정의 값은 유지하므로 이전 기본값 660초가 저장되어 있으면 유지보수 전에 `kpl config set KPL_CONTROLLER_STOP_TIMEOUT=960`을 실행하십시오. 시나리오 정리 제한을 더 늘리면 Docker 유예와 CLI 확인 제한도 함께 늘려야 합니다. `KPL_DOCKER_TIMEOUT`은 개별 데몬 명령과 서비스 제거 확인 대기에 적용합니다.
 
 비대화형 CLI 명령은 별도의 프로세스 그룹에서 실행합니다. 취소하면 그룹을 종료하고 제한된 유예 후 강제 종료하며, 상속된 출력 pipe의 완료 대기에도 제한을 둡니다. 자손이 출력 pipe를 보유한 상태에서 명령의 선두 프로세스가 0이 아닌 코드로 종료하는 경우를 포함하여, 선두 프로세스 종료 후 오류가 나도 그룹을 정리합니다. Agent와 network-manager의 Docker helper도 출력 pipe 대기를 제한하고 실패·취소 시 helper 그룹을 회수합니다. 대화형 명령은 전경 터미널 동작을 유지합니다. 이 보호는 로컬 helper 프로세스를 종료하며 Docker daemon의 변경을 되돌리거나 Peer 컨테이너 제거를 확인하지는 않습니다. 데몬 상태가 불확실하면 재시도 전에 조회하십시오.
 
 ### 재빌드와 재시작
 
-기존 stack을 계획적으로 재빌드·재시작하려면 `kpl swarm restart`를 사용하십시오. 기존 Controller·Agent 서비스와 변경 가능한 `KPL_IMAGE` 태그가 필요합니다. 배포 설정, 실제 Agent 배치와 보존된 task 이력을 검증한 후 이미지를 빌드·push하고 registry digest를 확정한 다음 서비스를 중지합니다. 빌드·push·pull에 실패하면 서비스는 계속 실행됩니다. 빌드 후에는 배치와 task 이력을 다시 확인합니다. task 소유 노드가 접근 불가능하거나 이력이 없거나 실패·비정상 종료 이력이 남아 있으면 재시작을 차단합니다.
+기존 stack의 계획된 유지보수에는 `kpl swarm restart`를 사용하십시오. 기존 Controller·Agent 서비스가 필요합니다. 배포 설정, 실제 Agent 배치와 보존된 task 이력을 검증한 후 registry에서 설정 태그를 pull하고 digest를 확인한 다음 서비스를 중지합니다. `--image` 또는 의도적으로 설정한 digest는 pull로 검증한 고정 이미지를 재사용합니다. pull에 실패하면 서비스는 계속 실행됩니다. restart는 빌드·게시하지 않으므로 로컬 소스를 반영하려면 먼저 `kpl image publish`로 명시적으로 게시하십시오. 종료 전에는 배치와 task 이력을 다시 확인합니다. task 소유 노드가 접근 불가능하거나 이력이 없거나 실패·비정상 종료 이력이 남아 있으면 재시작을 차단합니다.
 
 ```sh
-# 현재 Agent 선택을 유지하며 재빌드·재시작합니다.
+# 설정 태그의 현재 이미지를 pull하고 기존 Agent 선택으로 재시작합니다.
 kpl swarm restart
 # 기존 Agent label을 유지하며 현재 배치 가능한 worker 노드도 선택합니다.
 kpl swarm restart --workers
-# 설정된 Buildx builder로 여러 플랫폼의 이미지를 게시합니다.
-kpl swarm restart --platforms linux/amd64,linux/arm64
+# 로컬 소스를 여러 플랫폼으로 게시한 뒤 재시작합니다.
+kpl image publish --platforms linux/amd64,linux/arm64
+kpl swarm restart
+# 빌드·push 없이 게시된 digest를 재사용합니다.
+kpl swarm restart --image sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 # 다른 설정 파일을 사용하며 Agent 노드를 명시적으로 추가합니다.
-kpl swarm --env-file /path/to/lab.env restart --platforms linux/amd64 worker-c
+kpl --env-file /path/to/lab.env swarm restart worker-c
 ```
 
 먼저 Controller 배치를 일시 정지하고 정상 종료를 기다립니다. 이때 Agent는 Peer 정리와 최종 telemetry 전달을 위해 계속 실행됩니다. 이후 Agent와 모니터링을 포함한 나머지 서비스를 중지하며, 처음 확보한 task와 스케줄러가 만든 교체 task를 모두 확인합니다. 임시 배치 제약은 이 과정에서 교체 task가 시작되는 것을 막습니다. 검사를 모두 통과하면 stack 배포로 선언된 배치를 복원하므로 이미지 digest가 같아도 서비스를 다시 시작합니다. 서비스 정의, 데이터 volume, 네트워크, configs와 standalone gateway는 유지합니다. 모니터링 config를 변경할 때는 위에서 설명한 버전명과 참조 변경 규칙을 따르십시오.
@@ -433,9 +477,9 @@ Controller 기록, Prometheus 시계열과 Grafana 데이터는 `KPL_CONTROL_NOD
 
 Controller 데이터 volume은 로컬에 유지하고 필요하면 `/var/lib/kpl/data/runs` 하위 디렉터리만 NAS에 마운트하십시오. 실행 중 기록과 작은 보관 인덱스는 `/var/lib/kpl/data/current-run`을 사용합니다. NAS 복사·검증·삭제는 실험 저장과 독립적으로 처리하며 미보관 파일은 서비스 재생성 후에도 유지합니다. 두 디렉터리와 숨김 저장·삭제 manifest를 함께 백업해야 합니다. 기존 NAS 결과는 재시작 후 비동기 인덱스로 발견합니다. [결과 저장소](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관)를 참고하십시오.
 
-`KPL_RUN_MIN_FREE_BYTES` 기본값은 `1073741824`(1 GiB)이며 `kpl swarm configure`로 보존합니다. NAS 용량이 아닌 Run 시작 전과 실행 중 로컬 여유 공간을 검사합니다. 기준보다 작으면 배치는 Run 사이에서 대기하고, 활성 Run에서 공간 부족·기록 오류를 감지하면 실패 처리와 정리를 수행합니다. `0`은 여유 공간 검사만 끄며 쓰기 오류는 계속 실패로 처리합니다. 설정 변경은 정상 배포 절차로 반영하십시오. NAS 장애 동안 미보관 결과가 로컬에 쌓일 수 있으므로 가장 큰 Run과 예상 대기 분량을 수용하도록 로컬 volume을 준비해야 합니다.
+`KPL_RUN_MIN_FREE_BYTES` 기본값은 `1073741824`(1 GiB)이며 `kpl config set`로 보존합니다. NAS 용량이 아닌 Run 시작 전과 실행 중 로컬 여유 공간을 검사합니다. 기준보다 작으면 배치는 Run 사이에서 대기하고, 활성 Run에서 공간 부족·기록 오류를 감지하면 실패 처리와 정리를 수행합니다. `0`은 여유 공간 검사만 끄며 쓰기 오류는 계속 실패로 처리합니다. 설정 변경은 정상 배포 절차로 반영하십시오. NAS 장애 동안 미보관 결과가 로컬에 쌓일 수 있으므로 가장 큰 Run과 예상 대기 분량을 수용하도록 로컬 volume을 준비해야 합니다.
 
-백그라운드 아카이브 처리량은 `kpl swarm configure KPL_ARCHIVE_MIB_PER_SECOND=0` 또는 양의 정수로 설정하고 정상 Controller 재배포로 반영합니다. 기본값·단위·제한 해제·실험 중 대기 규칙은 [아카이브 저장소](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관)가 정의합니다. Controller 시작 때 설정을 읽으므로 현재 전송의 속도를 즉시 변경하지는 않습니다.
+백그라운드 아카이브 처리량은 `kpl config set KPL_ARCHIVE_MIB_PER_SECOND=0` 또는 양의 정수로 설정하고 정상 Controller 재배포로 반영합니다. 기본값·단위·제한 해제·실험 중 대기 규칙은 [아카이브 저장소](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관)가 정의합니다. Controller 시작 때 설정을 읽으므로 현재 전송의 속도를 즉시 변경하지는 않습니다.
 
 Controller 데이터 디렉터리에 쓸 수 없으면 시작이 실패합니다. 실행 메타데이터는 임시 파일에 쓴 뒤 같은 파일시스템에서 rename하여 부분 JSON 읽기를 방지하며 이벤트 batch는 append 후 디스크 동기화를 마쳐야 수신 확인합니다. 접수 예약·Agent 소유 정보·제출 키는 확정 경계에서 동기화하고 Run 종료 시 원본 로그도 동기화합니다. 개별 진행 상태 갱신을 모두 강제 동기화하지는 않으므로 갑작스러운 전원 장애 시 메타데이터가 interrupted로 남을 수 있습니다. 재시작 후 보존 결과에 접근할 수 있지만 실시간 실행과 counter는 복원하지 않습니다.
 
@@ -479,7 +523,7 @@ docker exec CONTROLLER_ID sh -c \
 
 ## 검증 범위
 
-`kpl test swarm`은 네이티브 Go 명령·생성한 Bash 자동완성·Agent 컨테이너 부트스트랩과 선택적 Make 부트스트랩 회귀를 검사합니다. Docker 응답을 모의하여 비정상 task·이력 부재·소유권 충돌·정리 재시도·재시작 순서를 확인합니다. `kpl test linux`는 Docker test stage에서 전체 Go·패치된 PubSub 검사를 실행합니다. 실제 클러스터를 배포하는 검사는 아닙니다. 범위와 의존성은 [개발 검사](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#컨테이너와-브라우저-회귀-검사)를 참고하십시오.
+`kpl dev test swarm`은 네이티브 Go 명령·생성한 Bash 자동완성·Agent 컨테이너 부트스트랩과 선택적 Make 부트스트랩 회귀를 검사합니다. Docker 응답을 모의하여 비정상 task·이력 부재·소유권 충돌·정리 재시도·재시작 순서를 확인합니다. `kpl dev test linux`는 Docker test stage에서 전체 Go·패치된 PubSub 검사를 실행합니다. 실제 클러스터를 배포하는 검사는 아닙니다. 범위와 의존성은 [개발 검사](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko#컨테이너와-브라우저-회귀-검사)를 참고하십시오.
 
 이전 검증 기록은 별도 Docker 29.7.2 daemon에서 SIGTERM 종료용 Controller·Agent 테스트 서비스로 `remove-node`, `add-node`, 전체 `remove`를 실행했다고 보고합니다. 정상 종료의 `shutdown / PID 0 / exit 0`, 재배치 후 새 task, 최종 stack 서비스 0개, 다른 노드를 제외할 때 영향 없는 실행 중 task ID 유지가 기록되어 있습니다. 원본 실행 산출물은 `kpl-v3` 소스 저장소에 포함되어 있지 않으므로 현재 checkout이나 전체 registry·Peer 실험의 검증 결과가 아닌 과거 보고입니다. 이 기록은 현재 `remove`의 서비스 직접 삭제 방식으로 변경하기 전 보고입니다. 현재 구현을 평가할 때는 위에서 설명한 네이티브 운영 프로그램 테스트를 사용하십시오.
 
@@ -489,7 +533,7 @@ Swarm 사전 검사는 `kpl swarm check`를 사용하십시오. 네이티브 운
 
 ### 2026-09-04 기존 stack 실행 검증
 
-아래 과거 기록은 manager 관리 CLI `scripts/swarm.sh` 추가 전이며 원본 실행 아카이브는 `kpl-v3` 소스 저장소에 포함되어 있지 않습니다. 현재 checkout이나 CLI의 `init/deploy/add-node/remove-node/remove` 전체 경로를 실제 클러스터에서 검증한 결과는 아닙니다.
+아래 과거 기록은 manager 관리 CLI `scripts/swarm.sh` 추가 전이며 원본 실행 아카이브는 `kpl-v3` 소스 저장소에 포함되어 있지 않습니다. 현재 checkout이나 CLI의 설정·배포·노드 배치·철거 전체 경로를 실제 클러스터에서 검증한 결과는 아닙니다.
 
 검증 환경은 **동일 WSL2 Linux 커널 위의 격리된 Docker 데몬 두 개**입니다. Docker 29.7.2의 manager·worker와 실제 attachable overlay를 구성했습니다. 기존 호스트의 Swarm 상태는 변경하지 않았습니다. 이는 두 데몬 사이의 배치·VXLAN·서비스 탐색 검증이며, 서로 다른 물리 서버의 NIC·MTU·장애·대규모 처리량 검증은 아닙니다. 이미지는 양쪽 데몬에 같은 로컬 이미지를 미리 적재했으며 registry 인증·pull 경로는 별도 검증 대상입니다.
 

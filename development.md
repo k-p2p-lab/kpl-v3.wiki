@@ -8,7 +8,7 @@ The canonical Go module path is `github.com/k-p2p-lab/kpl-v3`, and [`go.mod`](ht
 
 ## Build and Validate on Linux
 
-The single Go entrypoint is `cmd/kpl-master`, built as `bin/kpl`. The same executable handles development, Swarm operations and the `controller`, `agent`, `swarm-agent`, `peer`, `resource-monitor`, `network-manager` and `network-gateway` container roles. Use `kpl ROLE --help` for role-specific flags. Container roles run without a source checkout.
+The single Go entrypoint is `cmd/kpl-master`, built as `bin/kpl`. The same executable handles development, Swarm operations and the `controller`, `agent`, `swarm-agent`, `peer`, `resource-monitor`, `network-manager` and `network-gateway` container roles. Use `kpl run ROLE --help` for role-specific flags. Container roles run without a source checkout.
 
 Use Go 1.25 or later to bootstrap the executable from the source repository root. `make` and `make build` only build `bin/kpl`; all subsequent commands use this binary:
 
@@ -16,28 +16,33 @@ Use Go 1.25 or later to bootstrap the executable from the source repository root
 make
 export PATH="$PWD/bin:$PATH"
 kpl help
-kpl check
+kpl dev check
 ```
 
 `--repo DIR` (or `KPL_REPO`) explicitly selects the `kpl-v3` checkout. Otherwise the CLI searches the current directory and ancestors, sibling `v3`/`kpl-v3` directories, and locations near its executable. Use `kpl --repo /path/to/kpl-v3 ...` when operating from elsewhere. Help and version do not read credentials or contact Docker.
 
-The CLI implements configuration, Swarm orchestration and scenario validation in Go. Build, test and publish commands use the source checkout and external Go, Node.js or Docker tools as appropriate. Deployment uses Dockerfile, stack YAML and monitoring configurations. Agent task discovery and startup are handled by `kpl swarm-agent` in the same process.
+The CLI groups commands by task: `dev` builds and checks source, `config` manages saved settings, `image` manages container images, `swarm` operates the cluster, `scenario` validates or prints input, and `run` starts a container role. Use `kpl help GROUP` or `kpl GROUP --help` for each group. The earlier top-level development commands, flat Swarm configuration/image/node commands, Make-style aliases and direct container-role entrypoints have been removed. The grouped tree in [command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) is the CLI reference. Make itself still only builds the executable.
 
-From the selected checkout, `kpl check` rebuilds `bin/kpl`, then runs vet, all module Go tests, patched PubSub tests and UI tests. Go, Bash, Linux utilities and Node.js are required for this scope. Make bootstrap checks run when Make is available. Select a narrower check as follows:
+The CLI implements configuration, Swarm orchestration and scenario validation in Go. Build, test and publish commands use the source checkout and external Go, Node.js or Docker tools as appropriate. Deployment uses Dockerfile, stack YAML and monitoring configurations. Agent task discovery and startup are handled by `kpl run swarm-agent` in the same process.
+
+`kpl version` reports this executable's release version, source revision, modified-source flag, Go version and executable SHA256; `--json` returns the same fields under `cli`. An optional `buildTime` is included when stamped. `kpl config version [--json]` additionally reads the effective configured image and its digest when explicitly pinned, without querying Docker. See [deployment identity](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) for the distinction between executable, configured image and running Controller identity.
+
+From the selected checkout, `kpl dev check` rebuilds `bin/kpl`, then runs vet, all module Go tests, patched PubSub tests and UI tests. Go, Bash, Linux utilities and Node.js are required for this scope. Make bootstrap checks run when Make is available. Select a narrower check as follows:
 
 | Command | Scope |
 | --- | --- |
-| `kpl build` | Rebuild `bin/kpl` |
-| `kpl vet` | Run Go static checks for the module |
-| `kpl test go` / `kpl test` | Run all module Go package tests, including the operator, and patched PubSub KPL/Score tests |
-| `kpl test swarm` | Run the `cmd/kpl-master` and `internal/master` regressions using simulated Docker responses and Bash completion fixtures |
-| `kpl test ui` | Run Node.js UI regression tests |
-| `kpl test race` | Run module Go package tests with the race detector |
+| `kpl dev build` | Rebuild `bin/kpl` |
+| `kpl dev vet` | Run Go static checks for the module |
+| `kpl dev test go` / `kpl dev test` | Run all module Go package tests, including the operator, and patched PubSub KPL/Score tests |
+| `kpl dev test swarm` | Run the `cmd/kpl-master` and `internal/master` regressions using simulated Docker responses and Bash completion fixtures |
+| `kpl dev test ui` | Run Node.js UI regression tests |
+| `kpl dev test race` | Run module Go package tests with the race detector |
+| `kpl dev test linux` | Build and run the Docker Linux test target |
 
 Race checks are separate from `check`:
 
 ```sh
-kpl test race
+kpl dev test race
 ```
 
 The race command sets `GORACE=atexit_sleep_ms=0`. Agent tests repeatedly launch their test executable to simulate Docker commands; this setting removes the race runtime exit delay while retaining detection. Native Swarm and Agent bootstrap regressions simulate Docker responses.
@@ -49,12 +54,12 @@ On Linux, an initialized `agent.Server` exclusively owns its data directory unti
 Validate a scenario without running it:
 
 ```sh
-kpl validate --scenario examples/smoke.yaml
+kpl scenario validate --scenario examples/smoke.yaml
 ```
 
 Omitting `--scenario` selects `examples/smoke.yaml` from the chosen checkout. An explicit scenario path is relative to the caller and is parsed inside `kpl`, without Go or a source checkout. Swarm and configuration paths are described in the [command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points).
 
-Make exposes only its default build and `make build`. Use `kpl check`, `kpl test`, `kpl validate` and `kpl swarm ...` for all other work. The former management shell entrypoints and their compatibility test mode have been removed.
+Make exposes only its default build and `make build`. Use `kpl dev check`, `kpl dev test`, `kpl scenario validate` and `kpl swarm ...` for all other work. The former management shell entrypoints and their compatibility test mode have been removed.
 
 ## Run development experiments on Swarm
 
@@ -65,22 +70,24 @@ Build and publish the updated image, then deploy it with the [Swarm workflow](ht
 With an already available Linux Docker daemon, run the runtime Docker test target without installing Go on the host:
 
 ```sh
-kpl test linux
+kpl dev test linux
 # Direct equivalent from the runtime repository root:
 docker build --target test -t kpl-v3:test .
 ```
 
-The [`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile) builds the same `cmd/kpl-master` executable for the image. Its test stage runs all module Go and patched PubSub tests directly with `CGO_ENABLED=0`, using Bash for completion and Agent bootstrap regressions. `kpl test swarm` selects the native command and bootstrap tests. The two-container network impairment test is opt-in and skips in an ordinary test build; package tests do not establish actual Swarm placement, cross-host connectivity or kernel shaping behavior.
+The [`Dockerfile`](https://github.com/k-p2p-lab/kpl-v3/blob/master/Dockerfile) builds the same `cmd/kpl-master` executable for the image. Image publishing from a Git checkout stamps the source being built with its actual Git revision, modified-source flag and UTC build time. Source archives without Git retain unavailable revision metadata. Direct Docker builds can supply `KPL_SOURCE_REVISION`, `KPL_SOURCE_MODIFIED`, `KPL_BUILD_TIME` and `KPL_VERSION` build arguments. The executable hash remains separate from any image digest.
+
+The test stage runs all module Go and patched PubSub tests directly with `CGO_ENABLED=0`, using Bash for completion and Agent bootstrap regressions. `kpl dev test swarm` selects the native command and bootstrap tests. The two-container network impairment test is opt-in and skips in an ordinary test build; package tests do not establish actual Swarm placement, cross-host connectivity or kernel shaping behavior.
 
 Browser logic has Node.js regression tests, separate from the Docker test target. With Node.js installed, run:
 
 ```sh
-kpl test ui
+kpl dev test ui
 ```
 
 ## Windows Workspace Rules
 
-Use Windows for editing and static inspection. Do not run native Windows `go test`, `go test -c`, generated test executables, or commands such as `kpl test`  that invoke them. Do not launch commands that require an interactive firewall, security, or elevation dialog. Use the Linux Docker test target above or an existing non-interactive Linux host for executable validation. If neither is available, report static inspection separately from runtime validation.
+Use Windows for editing and static inspection. Do not run native Windows `go test`, `go test -c`, generated test executables, or commands such as `kpl dev test`  that invoke them. Do not launch commands that require an interactive firewall, security, or elevation dialog. Use the Linux Docker test target above or an existing non-interactive Linux host for executable validation. If neither is available, report static inspection separately from runtime validation.
 
 The runtime image uses `CGO_ENABLED=0`. Shell scripts, Dockerfiles, and Makefiles retain LF endings through [`.gitattributes`](https://github.com/k-p2p-lab/kpl-v3/blob/master/.gitattributes). The runtime image contains the built application and runtime utilities, not Go or Node.js development tools.
 

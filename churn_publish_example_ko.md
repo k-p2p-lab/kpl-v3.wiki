@@ -15,8 +15,8 @@
 ```sh
 sudo bin/kpl swarm status
 sudo bin/kpl swarm access
-sudo bin/kpl swarm credentials
-sudo bin/kpl swarm scenario examples/swarm-churn-publish.yaml
+sudo bin/kpl config credentials
+sudo bin/kpl scenario show examples/swarm-churn-publish.yaml
 ```
 
 `access`의 Controller URL을 여십시오. **Run experiment**에서 **YAML scenario** 전체를 출력된 내용으로 교체하고, 대시보드에 로그인한 상태에서 **Run**을 누릅니다. `scenario`는 YAML만 출력하며 웹 동작이 실험을 시작합니다. 웹 폼의 기본값과 helper의 기본 `scenario` 출력은 다른 예제입니다.

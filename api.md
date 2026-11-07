@@ -18,6 +18,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `GET` | `/metrics` | Prometheus exposition for Controller and experiment metrics |
 | `GET` | `/api/v1/health` | Controller health and current UTC time used for Peer clock sampling |
 | `GET` | `/api/v1/ui-config` | Published Prometheus and Grafana ports used by Dashboard navigation |
+| `GET` | `/api/v1/version` | Running Controller build metadata and its startup deployment image reference; requires login |
 | `GET` | `/api/v1/prometheus/controller-targets` | Public Controller metrics endpoint as a Prometheus HTTP service-discovery group |
 | `GET` | `/api/v1/prometheus/agent-targets` | Prometheus HTTP service-discovery groups for online Agents with advertised metrics URLs |
 | `GET` | `/api/v1/snapshot` | Full dashboard snapshot, including node `peerScores` |
@@ -68,6 +69,14 @@ The `runId` query parameter on `/api/v1/bootstrap` is required. The registry ret
 The bootstrap response is an array of `{nodeId, peerId, addresses}` records (or `null` when empty). Unlike discovery, bootstrap does not filter on Agent online status. Discovery returns an array, empty when no candidates match, with an additional `subscribed` flag. It returns the full eligible candidate set; the requesting Peer applies rendezvous ranking, connection budgets, and retries as described in [topology](https://github.com/k-p2p-lab/kpl-v3/wiki/topology#bootstrap-and-topic-discovery).
 
 `/api/v1/prometheus/controller-targets` advertises the Controller `--metrics-url` (`KPL_CONTROLLER_METRICS_URL`) and returns `[]` when it is unset. It is a public, read-only endpoint; the URL must be HTTP(S), end in `/metrics`, and have no credentials, query, fragment, or loopback/unspecified address. The Swarm helper supplies the control node address and `KPL_HTTP_PORT` automatically.
+
+## Runtime version
+
+`GET /api/v1/version` requires a login session and returns `200` with `{build, image, imageDigest, imageSource}`. Other methods return `405`. `build` contains `{version, revision, modified, goVersion, binaryHash, buildTime?}` for the running Controller executable. `binaryHash` is the executable SHA256, not an image digest; revision or hash values unavailable to the build remain unknown rather than inferred.
+
+The stack supplies the resolved deployment reference through `KPL_RUNTIME_IMAGE` when the Controller starts. A nonempty reference has `imageSource: "deployment"`; an absent reference has `imageSource: "unknown"`. `imageDigest` is populated only for a full `repository@sha256:<64 lowercase hex digits>` reference. A tag, a bare local Image ID or a binary hash does not establish a registry digest. Empty image/digest fields mean unknown. This endpoint reports deployment configuration evidence, not a live Docker inspection or proof of every Agent's current image. Controller does not gain a Docker socket mount for this endpoint. Requests do not resolve tags or contact a registry.
+
+See [CLI version and image inspection](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) for the separate operator executable and local daemon views, and [Dashboard version details](https://github.com/k-p2p-lab/kpl-v3/wiki/dashboard#built-in-dashboard-visualization) for display behavior.
 
 ## Agent refresh
 

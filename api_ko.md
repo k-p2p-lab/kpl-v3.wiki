@@ -18,6 +18,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` | `/metrics` | Controller와 실험 metric의 Prometheus exposition |
 | `GET` | `/api/v1/health` | Controller 상태와 Peer 시계 측정에 쓰는 현재 UTC 시각 |
 | `GET` | `/api/v1/ui-config` | 대시보드 메뉴에 사용하는 Prometheus·Grafana 게시 포트 |
+| `GET` | `/api/v1/version` | 실행 중 Controller 빌드 정보와 시작 시 배포 이미지 참조. 로그인 필요 |
 | `GET` | `/api/v1/prometheus/controller-targets` | Controller 공개 metrics 주소의 Prometheus HTTP service-discovery group |
 | `GET` | `/api/v1/prometheus/agent-targets` | metrics URL을 알린 online Agent의 Prometheus HTTP service-discovery group |
 | `GET` | `/api/v1/snapshot` | 노드 `peerScores`를 포함한 대시보드 전체 snapshot |
@@ -68,6 +69,14 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 Bootstrap 응답은 `{nodeId, peerId, addresses}` 항목 배열이며 비어 있으면 `null`입니다. Discovery와 달리 bootstrap은 Agent online 상태로 필터링하지 않습니다. Discovery는 후보가 없을 때 빈 배열을 반환하며 각 항목에는 `subscribed` flag도 포함합니다. 조건에 맞는 전체 후보를 반환하고, 요청하는 Peer가 [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)에 설명한 rendezvous 순위, connection budget과 retry를 적용합니다.
 
 `/api/v1/prometheus/controller-targets`는 Controller의 `--metrics-url` (`KPL_CONTROLLER_METRICS_URL`)을 광고하며 미설정 시 `[]`를 반환합니다. 인증 없이 조회하는 읽기 전용 endpoint입니다. URL은 HTTP(S)의 `/metrics` 경로여야 하며 인증정보·query·fragment·loopback/unspecified 주소를 허용하지 않습니다. Swarm helper가 control 노드 주소와 `KPL_HTTP_PORT`로 자동 설정합니다.
+
+## 런타임 버전
+
+`GET /api/v1/version`은 로그인 세션이 필요하며 `200`과 `{build, image, imageDigest, imageSource}`를 반환합니다. 다른 메서드는 `405`입니다. `build`는 실행 중 Controller 실행 파일의 `{version, revision, modified, goVersion, binaryHash, buildTime?}`입니다. `binaryHash`는 이미지 digest가 아닌 실행 파일 SHA256이며 빌드에서 확인하지 못한 revision·해시는 추론하지 않고 미확인 상태로 유지합니다.
+
+Stack은 Controller 시작 시 `KPL_RUNTIME_IMAGE`로 확정한 배포 참조를 전달합니다. 참조가 비어 있지 않으면 `imageSource: "deployment"`, 없으면 `imageSource: "unknown"`입니다. `imageDigest`는 전체 `repository@sha256:<소문자 hex 64자리>` 참조일 때만 채웁니다. 태그·단독 로컬 Image ID·실행 파일 해시에서 registry digest를 추론하지 않습니다. 빈 이미지·digest 필드는 미확인을 뜻합니다. 이 endpoint는 배포 설정 근거를 보고하며 실시간 Docker 검사나 모든 Agent의 현재 이미지가 일치한다는 증거는 아닙니다. 이를 위해 Controller에 Docker socket을 추가하지 않습니다. 요청 중 태그를 해석하거나 registry에 접속하지 않습니다.
+
+운영 실행 파일과 로컬 daemon의 별도 조회는 [CLI 버전·이미지 검사](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점), 화면 동작은 [대시보드 버전 정보](https://github.com/k-p2p-lab/kpl-v3/wiki/dashboard_ko#dashboard-내장-시각화)를 참고하십시오.
 
 ## Agent 새로고침
 

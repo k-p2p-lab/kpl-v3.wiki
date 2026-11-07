@@ -57,8 +57,8 @@ Worker profile 사이에서는 지연만 다릅니다. Balanced 배치로 각 �
 [Swarm 배포](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)를 마친 뒤 아래 명령으로 검증하고, 출력한 YAML을 Dashboard에 붙여 넣어 설정된 대시보드 계정으로 로그인한 뒤 실행하십시오.
 
 ```sh
-bin/kpl validate --scenario examples/swarm-churn-prysm-block.yaml
-bin/kpl swarm scenario examples/swarm-churn-prysm-block.yaml
+bin/kpl scenario validate --scenario examples/swarm-churn-prysm-block.yaml
+bin/kpl scenario show examples/swarm-churn-prysm-block.yaml
 ```
 
 토폴로지에서 노드를 선택하면 관측한 점수 개수와 평균을 볼 수 있습니다. `peerScores[remotePeerId]`는 **관측 노드가 상대 Peer에 부여한 점수**이며 관측 노드 자신의 평판이 아닙니다. 평가자 그룹 × 평가 대상 그룹의 점수와 mesh 포함 여부, 노드 나이, ready 모집단을 함께 비교하십시오.

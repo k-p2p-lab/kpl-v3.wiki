@@ -4,7 +4,7 @@
 
 [Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This reference covers the declarative node configuration for the pinned `go-libp2p-pubsub v0.13.1` and `go-libp2p-kad-dht v0.31.0` dependencies. Use these blocks under a scenario profile or a join phase's `node`; see [scenario configuration](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference) and the [protocol example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml). Experiments run on [Swarm](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment). Validate YAML before deployment with `kpl validate --scenario FILE`.
+This reference covers the declarative node configuration for the pinned `go-libp2p-pubsub v0.13.1` and `go-libp2p-kad-dht v0.31.0` dependencies. Use these blocks under a scenario profile or a join phase's `node`; see [scenario configuration](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference) and the [protocol example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/protocol-options.yaml). Experiments run on [Swarm](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment). Validate YAML before deployment with `kpl scenario validate --scenario FILE`.
 
 Duration fields use Go strings such as `250ms`, `1s`, and `5m`. Numeric tuning pointers preserve explicit `0`, and boolean pointers preserve explicit `false`, wherever those values are valid. Lists and maps replace inherited lists and maps. Optional object blocks such as `score`, `peerGater`, and `discovery` replace the inherited object as a whole: repeat the settings you want to retain. A `score` block without `enabled: true` remains disabled, including after replacing an enabled profile score.
 
@@ -68,7 +68,7 @@ gossipsub:
 
 The Peer adapter enables the vendored Go API with `WithHopwavePublish(true)` and maps the parameters to `GossipSubParams.HopwaveFactor` and `HopwaveInterval`. `WithHopwave()` enables metadata alone. Go identifiers treat `hopwave` as one word, with an initial capital where required for exported names.
 
-The complete [HopWave scenario](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/hopwave.yaml) runs on Swarm. Validate it with `kpl validate --scenario examples/hopwave.yaml`.
+The complete [HopWave scenario](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/hopwave.yaml) runs on Swarm. Validate it with `kpl scenario validate --scenario examples/hopwave.yaml`.
 
 | Field under `gossipsub.params` | Default | Contract |
 |---|---|---|

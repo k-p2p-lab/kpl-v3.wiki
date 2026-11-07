@@ -15,8 +15,8 @@ Use the same account and Docker context as deployment. The commands below use su
 ```sh
 sudo bin/kpl swarm status
 sudo bin/kpl swarm access
-sudo bin/kpl swarm credentials
-sudo bin/kpl swarm scenario examples/swarm-churn-publish.yaml
+sudo bin/kpl config credentials
+sudo bin/kpl scenario show examples/swarm-churn-publish.yaml
 ```
 
 Open the Controller URL from `access`. Choose **Run experiment**, replace the entire **YAML scenario** field with the scenario output, log in with the account from `credentials` if needed, and click **Run**. `scenario` only prints YAML; the web action starts the experiment. The default web form and the helper's default `scenario` output are different examples.

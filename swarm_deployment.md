@@ -18,7 +18,7 @@ Swarm membership does not create an image registry. You need a registry reachabl
 
 Servers need TCP 2377 for managers, TCP/UDP 7946, and UDP 4789 between cluster nodes. Prometheus on the control node also needs TCP `KPL_AGENT_METRICS_PORT` (default `9091`) to every selected Agent node address. If operators open the Agent metrics links directly, permit that port from their browser's trusted management network as well. Keep both VXLAN and metrics access within trusted networks, and check underlay MTU/VXLAN overhead on VPNs or cloud networks. The smoke experiment also requires kernel support for network shaping. [Docker overlay requirements](https://docs.docker.com/engine/network/drivers/overlay/)
 
-For the distributed smoke test, use at least two Agent nodes. With one manager and two workers, `--workers` keeps experiments off the manager. With one manager and one worker, use `--all` instead so both nodes run an Agent; the manager then shares CPU and memory with experiments. Keep the same user and Docker context throughout. If Docker requires sudo, use `sudo kpl swarm ...` consistently, including `init`, `login`, `publish`, and deployment commands.
+For the distributed smoke test, use at least two Agent nodes. With one manager and two workers, `--workers` keeps experiments off the manager. With one manager and one worker, use `--all` instead so both nodes run an Agent; the manager then shares CPU and memory with experiments. Keep the same user and Docker context throughout. If Docker requires sudo, use `sudo kpl ...` consistently for configuration, registry login, image publication and deployment.
 
 ### Linux host and Peer isolation requirements
 
@@ -35,11 +35,12 @@ Peers communicate using overlay IPv4 addresses on TCP 20000; Peer control HTTP u
 Host reboot is disabled by default. To enable it for supported Agent hosts, rebuild and redeploy the updated Controller and Agent image with the same saved configuration:
 
 ```sh
-kpl swarm configure KPL_AGENT_HOST_REBOOT_ENABLED=true
+kpl config set KPL_AGENT_HOST_REBOOT_ENABLED=true
+kpl image publish
 kpl swarm restart
 ```
 
-The setting accepts the literal values `true` and `false`. The stack passes it and the pinned `KPL_CONTROL_NODE_ID` to each Agent; `kpl agent` also exposes `--host-reboot-enabled` and `--control-node-id`. When the option is enabled, startup requires an exact control-node ID so that the Agent can refuse to reboot the host running the Controller. Ordinary Peer execution does not require host reboot support.
+The setting accepts the literal values `true` and `false`. The stack passes it and the pinned `KPL_CONTROL_NODE_ID` to each Agent; `kpl run agent` also exposes `--host-reboot-enabled` and `--control-node-id`. When the option is enabled, startup requires an exact control-node ID so that the Agent can refuse to reboot the host running the Controller. Ordinary Peer execution does not require host reboot support.
 
 The initial support scope is a Linux worker with rootful Docker, no userns-remap, and a systemd host. Every manager and the configured control node is excluded. The Agent verifies the actual Docker Swarm node ID and host boot ID. A fixed helper from the Agent's current immutable local image enters the host namespaces with `nsenter` and requests a normal systemd reboot. It does not accept a command, image or host path from the browser, and it has no forced-reboot fallback. The updated runtime image includes the helper utilities; enabling only an old stack environment is insufficient.
 
@@ -53,30 +54,52 @@ A single Linux node can run the same stack and attachable overlay for developmen
 
 ## Common command entry points
 
-The operator binary uses `kpl [--repo DIR] [--env-file PATH] COMMAND`. Use `kpl help` for development commands and `kpl swarm help` for operations. Neither help command reads credentials or contacts Docker. Build the operator from the same `kpl-v3` checkout as described in the [development guide](https://github.com/k-p2p-lab/kpl-v3/wiki/development#build-and-validate-on-linux).
+The operator binary uses `kpl [--repo DIR] [--env-file PATH] GROUP COMMAND`. Use `kpl help` for all groups, `kpl help GROUP` or `kpl GROUP --help` for one group. Help reads no credentials and does not contact Docker. Build the operator from the same `kpl-v3` checkout as described in the [development guide](https://github.com/k-p2p-lab/kpl-v3/wiki/development#build-and-validate-on-linux).
+
+```text
+dev       build | check | vet | test [go|swarm|ui|race|linux]
+config    init | set | show | credentials | version [--json]
+image     login | publish [--platforms CSV] | inspect [REF]
+swarm     deploy | restart | status | check | access | logs | remove
+          node list | node add | node remove | network reset
+scenario  validate [--scenario FILE] | show [FILE]
+run       controller | agent | swarm-agent | peer | resource-monitor
+          network-manager | network-gateway
+version   [--json]
+completion bash
+```
+
+Only the grouped command tree is supported. Earlier top-level development commands, flat Swarm configuration/image/node commands, direct container-role entrypoints and Make-style CLI aliases have been removed; update scripts to the forms below.
 
 ```sh
 kpl swarm status
 kpl --repo /path/to/kpl-v3 --env-file /path/to/lab.env swarm logs auth --tail 200 --context control-node
-kpl swarm restart --platforms linux/amd64,linux/arm64 --workers
+kpl image publish --platforms linux/amd64,linux/arm64
+kpl swarm restart --workers
 ```
 
 `--repo` selects the runtime source checkout and its deployment assets. The default config is that checkout's `.env.swarm`. An explicit `--env-file` or scenario path is resolved against the caller's current directory, even when `--repo` points elsewhere. Global options may appear before or after the command, before a `--` separator. The `logs --context` option selects only the Docker daemon used to read Controller access/auth files; service discovery continues through the caller's manager context.
 
 The Go CLI performs configuration parsing, image publishing, deployment checks and service lifecycle operations without invoking Make or the legacy manager scripts. Removing those old entrypoints does not remove the new command's implementation. The runtime Dockerfile, stack/monitoring assets and Agent container bootstrap remain necessary application inputs.
 
+Deployment images must implement `kpl run ROLE` and carry `io.kpl.cli.layout=grouped-v1`. After pulling, deploy/restart checks this image label before stopping services or changing placement. An old or missing marker is rejected while existing services remain running; there is no fallback to removed role entrypoints. To migrate, build the current operator with `make`, publish an image from the current source using `kpl image publish`, then deploy or restart it. A previously published pre-refactor digest is not compatible with the new stack even when its hash is valid.
+
 `make` and `make build` only bootstrap `bin/kpl`. Run every development and operational command through `kpl`; the former management shell entrypoints have been removed.
 
 | Legacy Make input | Native CLI form |
 | --- | --- |
 | `ENV_FILE=PATH` | `kpl --env-file PATH swarm ...` |
-| `SETTINGS='KEY=VALUE ...'` | `kpl swarm init KEY=VALUE...` or `kpl swarm configure KEY=VALUE...` |
-| `NODES='worker-a worker-b'` / `NODES=--workers` | Explicit node arguments or one selector after deploy/restart/add-node/remove-node |
-| `PLATFORMS=linux/amd64,linux/arm64` | `--platforms linux/amd64,linux/arm64` on publish/restart |
+| `SETTINGS='KEY=VALUE ...'` | `kpl config init KEY=VALUE...` or `kpl config set KEY=VALUE...` |
+| `NODES='worker-a worker-b'` / `NODES=--workers` | Explicit node arguments or one selector after deploy/restart/node add/node remove |
+| `PLATFORMS=linux/amd64,linux/arm64` | `kpl image publish --platforms linux/amd64,linux/arm64` |
 | `COMPONENT=auth TAIL=200 CONTEXT=control-node` | `kpl swarm logs auth --tail 200 --context control-node` |
-| `SCENARIO=FILE` | `kpl swarm scenario FILE` or `kpl validate --scenario FILE` |
+| `SCENARIO=FILE` | `kpl scenario show FILE` or `kpl scenario validate --scenario FILE` |
 
-Bare deploy/restart reuses existing Agent labels; initial placement needs `--workers` or `--all`. Use `kpl swarm check` and `kpl swarm reset-peer-network` for the former Make operations. Settings are literal `KEY=VALUE` arguments; quote values containing spaces.
+Bare deploy/restart reuses existing Agent labels; initial placement needs `--workers` or `--all`. Use `kpl swarm check` and `kpl swarm network reset` for the former Make operations. Settings are literal `KEY=VALUE` arguments; quote values containing spaces.
+
+Use `kpl version [--json]` for this operator executable and `kpl config version [--json]` for the executable plus the effective `KPL_IMAGE`. Neither contacts Docker. JSON contains `cli: {version, revision, modified, goVersion, binaryHash, buildTime?}` and, for configuration lookup, optional `configuredImage` and `imageDigest`. A tagged configuration leaves `imageDigest` absent even after deployment because the resolved digest is not written back to configuration. `kpl config show` adds build metadata as comments while preserving its redacted setting output. These values describe the operator and current configuration, not necessarily the services already running.
+
+Use `kpl image inspect [REF]` to inspect the selected Docker daemon's local image ID and recorded registry digests, without pulling or changing it. Omitting `REF` selects configured `KPL_IMAGE`. An Image ID is local content identity and cannot replace a registry manifest/index digest for cluster deployment. The Dashboard's **Version** details report the running Controller's separate [version API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#runtime-version) identity.
 
 ## Bash completion
 
@@ -93,8 +116,8 @@ kpl sw<Tab>
 kpl swarm logs auth --<Tab>
 kpl swarm logs auth --context <Tab>
 kpl swarm deploy --<Tab>
-kpl swarm add-node worker-<Tab>
-kpl swarm configure KPL_IMAGE_<Tab>
+kpl swarm node add worker-<Tab>
+kpl config set KPL_IMAGE_<Tab>
 kpl --env-file .env.<Tab>
 ```
 
@@ -107,20 +130,22 @@ Remove a previously loaded shortcut with `complete -r swarm` and `unset -f swarm
 ### 1. Configure and publish the image
 
 ```sh
-kpl swarm nodes
-kpl swarm init KPL_IMAGE=registry.example.com/kpl-v3:v3 KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2
-kpl swarm config
+kpl swarm node list
+kpl config init KPL_IMAGE=registry.example.com/kpl-v3:latest KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2
+kpl config show
 # Only when the registry requires authentication:
-kpl swarm login
-kpl swarm publish
+kpl image login
+kpl image publish
 ```
 
-Replace the image reference with your registry and repository. `init` validates the supplied settings, selects the current manager as the control node by default, and creates a private `.env.swarm` without overwriting an existing file. It generates separate dashboard and Grafana credentials. If configuration already exists, use `configure KEY=VALUE...` to change it. `config` shows effective settings with credentials redacted.
+Replace the image reference with your registry and repository. `config init` validates the supplied settings, selects the current manager as the control node by default, and creates a private `.env.swarm` without overwriting an existing file. It generates separate dashboard and Grafana credentials. If configuration already exists, use `kpl config set KEY=VALUE...` to change it. `config show` shows effective settings with credentials redacted.
+
+If `KPL_IMAGE` is omitted at initialization, the starter reference is `registry.example.com/kpl-v3:latest`; replace that example repository with your own registry before use. Existing explicitly configured tags such as `:v3` retain their chosen channel. Without `--image`, deploy and restart always pull the current version of that configured tag; they do not silently switch channels or trust a stale cached tag.
 
 `login` infers the registry from `KPL_IMAGE` and runs an interactive login under the same account as the helper. `publish` builds the `kpl-v3` source repository and pushes the configured image tag. Skip `publish` when that image is already published. The default build targets the native platform; for mixed architectures, use a capable existing Buildx builder and publish every target architecture, including the manager:
 
 ```sh
-kpl swarm publish --platforms linux/amd64,linux/arm64
+kpl image publish --platforms linux/amd64,linux/arm64
 ```
 
 The helper does not install a builder or CPU emulation. Native execution requires an image for the node's architecture. [Docker multi-platform builds](https://docs.docker.com/build/building/multi-platform/)
@@ -133,7 +158,7 @@ kpl swarm deploy --workers
 kpl swarm check
 kpl swarm status
 kpl swarm access
-kpl swarm credentials
+kpl config credentials
 ```
 
 `deploy` resolves the image, labels the selected nodes, creates the attachable Peer overlay if needed, runs deployment checks, and submits the stack. It returns before every service and Agent is ready. `check` reruns the configuration/network/placement preflight using the loaded settings; it does not verify cross-host traffic or install kernel rules on every worker. `status` shows Docker service/task/node state, not Controller registration.
@@ -146,7 +171,7 @@ Open the Controller URL printed by `access`. The Controller, Prometheus, and Gra
 
 ```sh
 # Prints examples/swarm-smoke.yaml. An explicit FILE prints that scenario instead.
-kpl swarm scenario
+kpl scenario show
 ```
 
 In the Dashboard, choose **Run experiment**, replace the entire **YAML scenario** field with the printed YAML, and click **Run**. The web form's default scenario is a different smoke test; it does not automatically load the Swarm example.
@@ -178,19 +203,19 @@ The deploy helper derives browser-facing Controller metrics and Prometheus self-
 Use helper commands for ordinary configuration changes:
 
 ```sh
-kpl swarm configure KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2 KPL_AGENT_METRICS_PORT=9091
+kpl config set KPL_AGENT_CAPACITY=20 KPL_MIN_AGENTS=2 KPL_AGENT_METRICS_PORT=9091
 # Optional: select an unused subnet before the Peer overlay is created.
-kpl swarm configure KPL_PEER_SUBNET=10.11.0.0/24
-kpl swarm config
+kpl config set KPL_PEER_SUBNET=10.11.0.0/24
+kpl config show
 ```
 
-`configure` validates changes and atomically replaces the configuration file while preserving existing credentials unless explicitly changed. It saves the requested changes to existing file settings, without saving unrelated environment overrides. Configuration changes take effect in services on the next `deploy`; they do not reconfigure running Peers. The file has mode `0600`. Unless supplied explicitly, `init` generates each credential from 32 random bytes, encoded as 64 hexadecimal characters. `config` redacts secrets; only `credentials` intentionally displays them.
+`config set` validates changes and atomically replaces the configuration file while preserving existing credentials unless explicitly changed. It saves the requested changes to existing file settings, without saving unrelated environment overrides. Configuration changes take effect in services on the next `deploy`; they do not reconfigure running Peers. The file has mode `0600`. Unless supplied explicitly, `config init` generates each credential from 32 random bytes, encoded as 64 hexadecimal characters. `config show` redacts secrets; only `config credentials` intentionally displays them.
 
 The default stack name is `kpl`, and the helper's default Peer network is `kpl-peers`. `KPL_PEER_SUBNET` is optional; if omitted, Docker assigns the subnet when creating the overlay. If supplied, it must not overlap server, LAN, VPN, or other Docker networks. An existing network with a different subnet causes deployment to fail; changing the setting does not resize that network. A larger subnet such as `/16` is accepted but does not establish support for larger experiments; see the capacity limits below. Use distinct stack and Peer network names for separate deployments.
 
-Keep `KPL_CONTROL_NODE_ID` pinned to the **exact Node ID of the Linux, Ready, Active Swarm manager retaining the data volumes**, so Controller, network-manager, Prometheus, and Grafana do not move to another server with empty local volumes. `nodes` lists the nodes for selection. The helper's default minimum Agent count is 1; the procedure above explicitly sets `KPL_MIN_AGENTS=2`. That preflight minimum does not replace checking live Agent registration and free slots in the UI.
+Keep `KPL_CONTROL_NODE_ID` pinned to the **exact Node ID of the Linux, Ready, Active Swarm manager retaining the data volumes**, so Controller, network-manager, Prometheus, and Grafana do not move to another server with empty local volumes. `kpl swarm node list` lists the nodes for selection. The helper's default minimum Agent count is 1; the procedure above explicitly sets `KPL_MIN_AGENTS=2`. That preflight minimum does not replace checking live Agent registration and free slots in the UI.
 
-The helper reads allowed `KEY=VALUE` entries in `.env.swarm` **literally**, without sourcing it or executing shell expressions. One matching pair of outer quotes is removed; variables, command substitutions, and escapes are not expanded. Exported environment variables take precedence over file values, so check `config` if a file change seems ineffective. `sudo` may filter environment variables; use the same account throughout and keep routine settings in the helper's file. Select another file with `kpl swarm --env-file /path/to/lab.env config`.
+The helper reads allowed `KEY=VALUE` entries in `.env.swarm` **literally**, without sourcing it or executing shell expressions. One matching pair of outer quotes is removed; variables, command substitutions, and escapes are not expanded. Exported environment variables take precedence over file values, so check `config show` if a file change seems ineffective. `sudo` may filter environment variables; use the same account throughout and keep routine settings in the helper's file. Select another file with `kpl --env-file /path/to/lab.env config show`.
 
 For `publish`, keep a custom configuration outside the repository or in a root `.env.*` file covered by [`.dockerignore`](https://github.com/k-p2p-lab/kpl-v3/blob/master/.dockerignore). The helper checks the configured path and its resolved symlink target before building, rejects unverified in-repository paths, and rejects a `Dockerfile.dockerignore` override. This prevents the helper's credential file from being sent in its image build context.
 
@@ -210,7 +235,7 @@ Automatic replacement waits for the old Peer network name to disappear before cr
 
 **Upgrade while idle:** finish or cancel active and queued experiments, confirm Peer cleanup, then rebuild/publish the image and deploy the updated stack. Both Controller/Agent network attachments and the new manager service must be updated together. The control node must be a manager; do not change its ID without migrating retained data volumes. A source/config edit alone does not change a running deployment. Inspect `kpl swarm logs network-manager` if **Preparing network** fails. Small cross-host experiments and repeated large runs still require operational validation.
 
-`network-manager-data` stores allocation and preparation identity under `/var/lib/kpl/network` on the control node. Keep it across restarts and stack removal. The gateway remains available for retained Peers until the next confirmed cleanup barrier or verified stack removal; it is included in control-plane resource monitoring. The separate `reset-peer-network` command below remains available for idle maintenance and accepts the manager's execution marker.
+`network-manager-data` stores allocation and preparation identity under `/var/lib/kpl/network` on the control node. Keep it across restarts and stack removal. The gateway remains available for retained Peers until the next confirmed cleanup barrier or verified stack removal; it is included in control-plane resource monitoring. The separate `network reset` command below remains available for idle maintenance and accepts the manager's execution marker.
 
 ### Agent startup and reconnection
 
@@ -229,7 +254,7 @@ Initial Agent registration already retries every two seconds after each failed r
 After updating the `kpl-v3` source repository, finish active experiments, then run:
 
 ```sh
-kpl swarm publish
+kpl image publish
 kpl swarm deploy
 kpl swarm status
 ```
@@ -237,18 +262,32 @@ kpl swarm status
 Keep the same tag in configuration. To switch from an old digest or to another tag, first run:
 
 ```sh
-kpl swarm configure KPL_IMAGE=registry.example.com/kpl-v3:v3
+kpl config set KPL_IMAGE=registry.example.com/kpl-v3:latest
 ```
 
 Then use the same `publish` → `deploy` sequence. `publish` requires a tag, not a digest. For mixed architectures, use `publish --platforms linux/amd64,linux/arm64` instead of the native build and include every target architecture plus the manager.
 
-Each deployment pulls the configured tag, resolves the registry digest returned by that pull, and pins **this deployment only** without changing `.env.swarm`. **No manual SHA replacement is needed after a push.** A failed pull stops deployment instead of using a stale local tag. Explicit `repository@sha256:<digest>` references remain supported for deployment when an immutable version is wanted. [Docker pull and digest pinning](https://docs.docker.com/reference/cli/docker/image/pull/#pull-an-image-by-digest-immutable-identifier)
+Every deploy and restart pulls the configured tag, resolves the registry digest returned by that pull, and pins **this deployment only** without changing `.env.swarm`. **No manual SHA replacement is needed after a push.** A failed pull stops deployment instead of using a stale local tag. Explicit `repository@sha256:<digest>` references remain supported for deployment when an immutable version is wanted. [Docker pull and digest pinning](https://docs.docker.com/reference/cli/docker/image/pull/#pull-an-image-by-digest-immutable-identifier)
+
+To deploy or restart using an already published image, supply an immutable registry digest:
+
+```sh
+kpl swarm deploy --image registry.example.com/kpl-v3@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --workers
+kpl swarm restart --image sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+# Persist a pinned image for future commands instead of overriding one invocation.
+kpl config set KPL_IMAGE=registry.example.com/kpl-v3@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+kpl config version
+```
+
+Replace the example digest with the actual image digest. A bare `sha256:...` uses the repository portion of configured `KPL_IMAGE`; it is a registry digest, not a local Image ID or executable hash. A full reference can select a different repository. `--image` applies only to that invocation and never rewrites the configuration file. The selected image is pulled and its reported digest must match exactly before service shutdown or deployment changes. A missing or mismatched image leaves existing services running. Mutable tags and abbreviated hashes are not accepted by `--image`.
+
+Both deploy and restart pull the configured tag on every invocation when `--image` is omitted, using the current registry version even if the tag already exists locally. They never build or push source. A deliberately configured `repository@sha256:...` remains pinned and is verified by pull. Use `kpl image publish` first when local source changes must be published. `--platforms` belongs only to `image publish` and is rejected by restart. Node selectors and `--image` may appear in either order.
 
 Timeout settings are in seconds: `KPL_IMAGE_BUILD_TIMEOUT=1800`, `KPL_IMAGE_PUSH_TIMEOUT=600`, and `KPL_IMAGE_PULL_TIMEOUT=300` by default. The separate push timeout applies to native publishing; Buildx combines build and push under the build timeout. The tag-resolution pull uses the manager daemon's native platform, ignoring `DOCKER_DEFAULT_PLATFORM` for that pull, and retains Docker's reported manifest/index digest. Replacing Agents can stop their Peers; after deployment, wait for Agent registration before starting another experiment.
 
 ## Add and Remove Agents from the Manager
 
-Use Swarm node IDs or hostnames for an explicit `NODE` list. For `deploy`, `add-node`, and `remove-node`, you may instead supply one of these selectors. They are mutually exclusive and cannot be mixed with an explicit node list. These commands change Agent placement for the specified stack; they do not join servers to or remove them from the Swarm.
+Use Swarm node IDs or hostnames for an explicit `NODE` list. For `deploy`, `node add`, and `node remove`, you may instead supply one of these selectors. They are mutually exclusive and cannot be mixed with an explicit node list. These commands change Agent placement for the specified stack; they do not join servers to or remove them from the Swarm.
 
 | Selector | Nodes considered |
 |---|---|
@@ -258,48 +297,50 @@ Use Swarm node IDs or hostnames for an explicit `NODE` list. For `deploy`, `add-
 
 **“Self” is the `.Swarm.NodeID` reported by the Docker daemon selected through the current context.** It is not `KPL_CONTROL_NODE_ID` or the hostname of the shell's machine. In a multi-manager cluster, `--all-excluding-self` can select other managers. Use `--workers` to exclude every manager.
 
-For automatic `deploy`/`add-node` selection, only Linux, Ready, Active nodes are included; other matching nodes are reported as skipped. For automatic `remove-node` selection, candidates are first limited to nodes carrying this stack's `kpl.<stack>.agent=true` label. Unavailable or ineligible removal targets cause failure rather than being skipped, preserving cleanup verification. An empty selection fails.
+For automatic `deploy`/`node add` selection, only Linux, Ready, Active nodes are included; other matching nodes are reported as skipped. For automatic `node remove` selection, candidates are first limited to nodes carrying this stack's `kpl.<stack>.agent=true` label. Unavailable or ineligible removal targets cause failure rather than being skipped, preserving cleanup verification. An empty selection fails.
 
 Deployment and addition add to the existing placement labels; they do not remove labels from nodes outside the selection. Bare `deploy` reuses the existing labels. A selector is evaluated only when its command runs: it does not create a persistent rule that automatically enables Agents on future Swarm members.
 
 ```sh
 # Add all currently eligible worker-role nodes, including newly joined workers.
-kpl swarm add-node --workers
+kpl swarm node add --workers
 # After finishing experiments on these nodes, stop this stack's selected Agents.
-kpl swarm remove-node --all-excluding-self
+kpl swarm node remove --all-excluding-self
 ```
 
-The [common command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) preserve this selection behavior, including `kpl swarm add-node --workers`.
+The [common command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) preserve this selection behavior, including `kpl swarm node add --workers`.
 
 | Command | Behavior |
 |---|---|
-| `kpl swarm deploy [NODE...]` | Deploy or update using a node list or one selector; without either, reuse existing labels. Pull and resolve the image tag or use an explicit digest |
-| `kpl swarm restart [--platforms CSV] [NODE...]` | Build and publish, verify clean service shutdown, then redeploy; keep existing Agent labels and optionally add nodes or one selector |
+| `kpl swarm deploy [--image REF] [NODE...]` | Deploy or update using a node list or one selector; without either, reuse existing labels. Pull and resolve the tag or verify the selected digest |
+| `kpl swarm restart [--image REF] [NODE...]` | Pull the current configured tag or verify a selected/configured digest, confirm clean service shutdown, then redeploy; never build or push |
 | `kpl swarm status` | Show Docker stack services, Agent tasks, and selected nodes; does not check API readiness |
-| `kpl swarm nodes` | List current Swarm nodes |
-| `kpl swarm init [KEY=VALUE...]` | Create validated private configuration and credentials; never overwrite an existing file |
-| `kpl swarm configure KEY=VALUE...` | Save validated changes atomically, preserving other settings and credentials |
-| `kpl swarm config` / `credentials` | Show effective configuration with secrets redacted / explicitly show dashboard and Grafana credentials |
-| `kpl swarm login` | Log in interactively to the registry inferred from the configured image |
-| `kpl swarm publish [--platforms CSV]` | Build and push the configured tag; optional platforms use the existing Buildx builder |
+| `kpl swarm node list` | List current Swarm nodes |
+| `kpl config init [KEY=VALUE...]` | Create validated private configuration and credentials; never overwrite an existing file |
+| `kpl config set KEY=VALUE...` | Save validated changes atomically, preserving other settings and credentials |
+| `kpl config show` / `kpl config credentials` | Show effective configuration with secrets redacted and build comments / explicitly show dashboard and Grafana credentials |
+| `kpl config version [--json]` | Show executable build metadata and the configured image without Docker queries |
+| `kpl image login` | Log in interactively to the registry inferred from the configured image |
+| `kpl image publish [--platforms CSV]` | Build and push the configured tag; optional platforms use the existing Buildx builder |
+| `kpl image inspect [REF]` | Read local Image ID and RepoDigests without pulling or changing images |
 | `kpl swarm check` | Rerun deployment preflight with loaded settings |
 | `kpl swarm access` | Print control-node URLs and every selected Agent node's metrics URL; does not test reachability or service readiness |
 | `kpl swarm logs [COMPONENT] [--tail N\|all]` | Show the last 100 lines by default: service logs for controller/agent/prometheus/grafana; web JSONL files for access/auth |
-| `kpl swarm scenario [FILE]` | Print YAML for the web form; defaults to the distributed smoke example and does not submit it |
-| `kpl swarm add-node worker-c` | Add an Agent placement node to the existing service. Requires Linux, Ready, and Active status |
-| `kpl swarm remove-node worker-b` | Exclude the target node from the service, confirm clean Agent shutdown, then remove its placement label |
+| `kpl scenario show [FILE]` | Print YAML for the web form; defaults to the distributed smoke example and does not submit it |
+| `kpl swarm node add worker-c` | Add an Agent placement node to the existing service. Requires Linux, Ready, and Active status |
+| `kpl swarm node remove worker-b` | Exclude the target node from the service, confirm clean Agent shutdown, then remove its placement label |
 | `kpl swarm remove` | Directly delete stack services, including unhealthy tasks; retain data volumes and the Peer network |
-| `kpl swarm reset-peer-network` | Recreate an unused helper-owned Peer overlay after stack removal; preserve its IPv4 allocation settings |
+| `kpl swarm network reset` | Recreate an unused helper-owned Peer overlay after stack removal; preserve its IPv4 allocation settings |
 
 For web access and login records, use `logs access` and `logs auth`. To read a Controller on another node, add `--context NAME` for that node’s Docker daemon while keeping the caller connected to a manager. See [web access and authentication logs](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring#web-access-and-authentication-logs) for examples and file retention.
 
-After a server is added, subsequent joins can use its capacity; existing Peers do not move. **`remove-node` stops the Peers managed by that server's Agent and therefore affects active experiments.** Labels belonging to other stacks are not changed.
+After a server is added, subsequent joins can use its capacity; existing Peers do not move. **`node remove` stops the Peers managed by that server's Agent and therefore affects active experiments.** Labels belonging to other stacks are not changed.
 
 A full `remove` verifies that the configured stack contains only recognized KPL services, then deletes those service IDs with `docker service rm`. It follows with `docker stack rm` to remove stack-owned configs and networks, and confirms that no stack services remain. Failed/rejected tasks, missing history, and offline workers do not block this path. Placement labels are cleared afterward on a best-effort basis: lookup/update failures are reported, and another `remove` retries remaining stack resources and labels even when services are already gone. Manager API errors or services still present cause a nonzero exit. Experiment, Prometheus, and Grafana **data volumes and the external Peer network are preserved**.
 
 When a network-manager service is present, `remove` on the configured control node first prevents new Manager/Agent task placement and waits for their clean exits while retaining task history. It then deletes services and removes the owned standalone gateway only if shutdown was confirmed. This check happens before service deletion because [Swarm can reap removed services' task history](https://github.com/moby/swarmkit/blob/master/manager/orchestrator/taskreaper/task_reaper.go). Failed/missing history, unavailable nodes, a different Docker daemon, or remaining local Peers preserve the gateway and report unverified cleanup; service deletion still proceeds. An attached control network can remain as well. Repeated removal does not reconstruct lost task history. Inspect retained resources, or redeploy and let the next initialization recover only after every Agent confirms Peer cleanup.
 
-`remove-node` still excludes the selected nodes from the Agent service, waits for clean container exits, then clears their placement labels and temporary exclusions. Clearing labels first can cause Swarm to record even a clean exit as `Rejected`. Offline nodes, failed tasks (including retained historical failures), and missing task history stop this command because Peer cleanup cannot be verified. Placement changes already performed are not rolled back; inspect the reported tasks/nodes before retrying. To run an Agent again, `add-node` also clears any remaining exclusion.
+`node remove` still excludes the selected nodes from the Agent service, waits for clean container exits, then clears their placement labels and temporary exclusions. Clearing labels first can cause Swarm to record even a clean exit as `Rejected`. Offline nodes, failed tasks (including retained historical failures), and missing task history stop this command because Peer cleanup cannot be verified. Placement changes already performed are not rolled back; inspect the reported tasks/nodes before retrying. To run an Agent again, `node add` also clears any remaining exclusion.
 
 ### Recreate the Peer overlay during maintenance
 
@@ -308,7 +349,7 @@ Repeated container creation and removal can expose Docker overlay synchronizatio
 After finishing or canceling experiments and queued submissions, confirm Peer cleanup and preserve the results. Record the current Agent node selection before removing services: `remove` clears their placement labels. Then remove the stack separately using the procedure above. With every Swarm node Ready and the old network unused, run:
 
 ```sh
-kpl swarm reset-peer-network
+kpl swarm network reset
 # Redeploy separately to the previously selected nodes; substitute their IDs/names.
 kpl swarm deploy worker-a worker-b
 ```
@@ -330,8 +371,8 @@ Before deletion it prints the exact reconstruction command. If removal, creation
 Migrate an existing token-based configuration without recreating volumes:
 
 ```sh
-kpl swarm configure KPL_USER=admin
-kpl swarm credentials
+kpl config set KPL_USER=admin
+kpl config credentials
 ```
 
 The migration removes the retired token entry, preserves unrelated settings, and generates `KPL_PASSWORD` only if it is missing. The retired token is not reused as a password. To choose credentials, use `configure KPL_USER=... KPL_PASSWORD=...`; environment overrides still take precedence at deployment. Publish the updated image and deploy Controller and Agents together after finishing experiments and cleaning up retained Peers. Their internal service key is generated automatically from the login settings; the browser never needs it.
@@ -402,23 +443,26 @@ Use `kpl swarm remove` for full removal, including recovery from unhealthy servi
 
 On SIGTERM, the Controller stops accepting new experiments and waits for HTTP connections, experiment jobs, Peer cleanup, final telemetry collection, and the final run-state save. The default `jobShutdownTimeout: 3m` applies separately to job shutdown, Peer cleanup and final collection, so the stack gives the Controller a `15m` stop grace period. Agents receive `4m`, covering up to 175 seconds of Peer cleanup followed by HTTP-handler completion and a bounded telemetry drain. Increase the Controller grace period as well when a scenario uses a longer `jobShutdownTimeout`; external service managers must allow those grace periods to finish.
 
-The Controller keeps Agent event ingestion available after canceling runs, then removes Peers retained by completed runs and drains Agent queues before closing HTTP. This final Agent cleanup/drain has an additional 190-second budget. Full `remove` does not wait for this process. `KPL_CONTROLLER_STOP_TIMEOUT` bounds each Controller shutdown verification pass in `restart` and defaults to 960 seconds. `KPL_AGENT_STOP_TIMEOUT` defaults to 240 seconds and bounds each other service's verification pass in `restart` and cleanup verification in `remove-node`, including Docker inspections. These client-side limits do not extend Docker's configured stop grace periods. Existing saved settings keep their values; if the old 660-second default is stored, use `kpl swarm configure KPL_CONTROLLER_STOP_TIMEOUT=960` before maintenance. Longer scenario cleanup limits require larger Docker grace and CLI verification limits. `KPL_DOCKER_TIMEOUT` bounds individual daemon commands and the service-removal verification wait.
+The Controller keeps Agent event ingestion available after canceling runs, then removes Peers retained by completed runs and drains Agent queues before closing HTTP. This final Agent cleanup/drain has an additional 190-second budget. Full `remove` does not wait for this process. `KPL_CONTROLLER_STOP_TIMEOUT` bounds each Controller shutdown verification pass in `restart` and defaults to 960 seconds. `KPL_AGENT_STOP_TIMEOUT` defaults to 240 seconds and bounds each other service's verification pass in `restart` and cleanup verification in `node remove`, including Docker inspections. These client-side limits do not extend Docker's configured stop grace periods. Existing saved settings keep their values; if the old 660-second default is stored, use `kpl config set KPL_CONTROLLER_STOP_TIMEOUT=960` before maintenance. Longer scenario cleanup limits require larger Docker grace and CLI verification limits. `KPL_DOCKER_TIMEOUT` bounds individual daemon commands and the service-removal verification wait.
 
 Noninteractive CLI commands run in separate process groups. Cancellation terminates the group, with a bounded grace period before forced termination, and inherited output pipes have a bounded completion wait. An error after the command leader exits also triggers group cleanup, including a nonzero exit while a descendant still holds an output pipe. Agent and network-manager Docker helpers likewise bound output-pipe waits and reclaim their helper groups on failure or cancellation. Interactive commands keep foreground terminal behavior. These guards stop local helper processes; they do not roll back a Docker daemon mutation or confirm that a Peer container was removed. Inspect uncertain daemon state before retrying.
 
 ### Rebuild and restart
 
-Use `kpl swarm restart` for a planned rebuild and restart of an existing stack. It requires an existing Controller and Agent service and a mutable `KPL_IMAGE` tag. The command validates deployment settings, effective Agent placement and retained task history, builds and pushes the image, and resolves the registry digest before stopping services. Build, push or pull failure leaves the services running. Placement and task history are checked again after the build. Unavailable task owners, missing history and retained failed or unclean tasks block restart.
+Use `kpl swarm restart` for planned maintenance of an existing stack. It requires an existing Controller and Agent service. The command validates deployment settings, effective Agent placement and retained task history, then pulls the configured tag from the registry and verifies its digest before stopping services. `--image` or a deliberately configured digest reuses that pinned image after a verified pull. A pull failure leaves the services running. Restart does not build or publish: publish local source explicitly with `kpl image publish` first. Placement and task history are checked again before shutdown. Unavailable task owners, missing history and retained failed or unclean tasks block restart.
 
 ```sh
-# Rebuild and restart with the current Agent selection.
+# Pull the current configured tag and restart with the current Agent selection.
 kpl swarm restart
 # Also select currently eligible worker nodes; retain existing Agent labels.
 kpl swarm restart --workers
-# Publish multiple platforms with the configured Buildx builder.
-kpl swarm restart --platforms linux/amd64,linux/arm64
+# Publish local source for multiple platforms, then restart.
+kpl image publish --platforms linux/amd64,linux/arm64
+kpl swarm restart
+# Reuse a published digest without building or pushing.
+kpl swarm restart --image sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 # Use a different configuration file and explicitly add an Agent node.
-kpl swarm --env-file /path/to/lab.env restart --platforms linux/amd64 worker-c
+kpl --env-file /path/to/lab.env swarm restart worker-c
 ```
 
 Restart first pauses Controller placement and waits for a clean exit while Agents remain available for Peer cleanup and final telemetry. It then stops Agents and the remaining services, including monitoring, and verifies both captured tasks and scheduler replacements. Temporary placement constraints prevent replacements from starting during this sequence. Once all checks pass, stack deployment restores the declared placement and starts the services even when the image digest is unchanged. Service definitions, data volumes, networks, configs and the standalone gateway are retained. Changed monitoring configs still require new versioned names and references as described above.
@@ -431,9 +475,9 @@ Controller records, network-manager recovery state, Prometheus time series, and 
 
 Keep the Controller data volume local, with only its `/var/lib/kpl/data/runs` subdirectory mounted on the NAS when desired. Active recording and a small archive metadata index use `/var/lib/kpl/data/current-run`. NAS copies, verification, and deletion run independently of experiment persistence; pending files survive service recreation. Preserve both directories and hidden storage/deletion manifests when backing up. Existing NAS results are indexed asynchronously after restart. See [result storage](https://github.com/k-p2p-lab/kpl-v3/wiki/results#local-recording-and-archive-storage).
 
-`KPL_RUN_MIN_FREE_BYTES` defaults to `1073741824` (1 GiB) and is persisted by `kpl swarm configure`. It checks local free space before and during a run, not NAS capacity. A batch waits between runs when below this threshold; an active run fails and cleans up if a periodic check detects low space or recording failure. `0` disables free-space checks, but write errors still fail the run. Apply setting changes through normal deployment. NAS unavailability can still consume local space as pending results accumulate, so size the local volume for the largest run and the expected backlog.
+`KPL_RUN_MIN_FREE_BYTES` defaults to `1073741824` (1 GiB) and is persisted by `kpl config set`. It checks local free space before and during a run, not NAS capacity. A batch waits between runs when below this threshold; an active run fails and cleans up if a periodic check detects low space or recording failure. `0` disables free-space checks, but write errors still fail the run. Apply setting changes through normal deployment. NAS unavailability can still consume local space as pending results accumulate, so size the local volume for the largest run and the expected backlog.
 
-Configure background archive throughput with `kpl swarm configure KPL_ARCHIVE_MIB_PER_SECOND=0` (or a positive integer) and apply it with normal Controller redeployment. The default, units, unlimited mode and experiment-pause rules are defined in [archive storage](https://github.com/k-p2p-lab/kpl-v3/wiki/results#local-recording-and-archive-storage). Changes are read at Controller startup; the current transfer does not change speed in place.
+Configure background archive throughput with `kpl config set KPL_ARCHIVE_MIB_PER_SECOND=0` (or a positive integer) and apply it with normal Controller redeployment. The default, units, unlimited mode and experiment-pause rules are defined in [archive storage](https://github.com/k-p2p-lab/kpl-v3/wiki/results#local-recording-and-archive-storage). Changes are read at Controller startup; the current transfer does not change speed in place.
 
 The Controller fails at startup when its data directory is not writable. It writes run metadata to a temporary file and renames it on the same filesystem, preventing partial JSON reads. Event batches are appended and synchronized before acknowledgment. Admission journals, ownership records and submission receipts are synchronized at their commit boundaries; finalization synchronizes source logs. Individual progress updates are not all forced to disk, so an abrupt power failure can still leave interrupted metadata. Retained results become available after restart, while live execution and counters are not restored.
 
@@ -475,7 +519,7 @@ When a confirmed reconnect candidate has no identity file, the archive worker no
 
 ## Validation Scope
 
-Use `kpl test swarm` for native Go command, generated Bash completion, Agent container bootstrap and optional Make bootstrap regressions. These checks simulate Docker responses, including unhealthy tasks, missing history, ownership conflicts, cleanup retries and restart ordering. `kpl test linux` runs all Go and patched PubSub tests in the Docker test stage. These tests do not deploy a real cluster. See [development checks](https://github.com/k-p2p-lab/kpl-v3/wiki/development#container-and-browser-regression-checks) for scope and dependencies.
+Use `kpl dev test swarm` for native Go command, generated Bash completion, Agent container bootstrap and optional Make bootstrap regressions. These checks simulate Docker responses, including unhealthy tasks, missing history, ownership conflicts, cleanup retries and restart ordering. `kpl dev test linux` runs all Go and patched PubSub tests in the Docker test stage. These tests do not deploy a real cluster. See [development checks](https://github.com/k-p2p-lab/kpl-v3/wiki/development#container-and-browser-regression-checks) for scope and dependencies.
 
 An earlier validation record reports `remove-node`, `add-node`, and full `remove` with Controller and Agent test services that exit on SIGTERM in a separate Docker 29.7.2 daemon. It reports clean exits recorded as `shutdown / PID 0 / exit 0`, a new task after placement was restored, zero stack services after final removal, and preservation of an unaffected running task ID when another node was excluded. The original execution artifacts are not included in the `kpl-v3` source repository, so this is a historical report, not verification of the current checkout or a full registry/Peer experiment. That report predates the current direct-service-removal behavior of `remove`; use the native operator tests described above when assessing the current implementation.
 
@@ -485,7 +529,7 @@ Run the [distributed experiment example](https://github.com/k-p2p-lab/kpl-v3/blo
 
 ### Earlier Stack Validation: 2026-09-04
 
-The historical record below predates the manager CLI `scripts/swarm.sh`, and its original run archive is not included in the `kpl-v3` source repository. It is not validation of the current checkout or the CLI's complete `init/deploy/add-node/remove-node/remove` path on an actual cluster.
+The historical record below predates the manager CLI `scripts/swarm.sh`, and its original run archive is not included in the `kpl-v3` source repository. It is not validation of the current checkout or the CLI's complete configuration, deployment, node-placement and removal workflow on an actual cluster.
 
 The environment consisted of **two isolated Docker daemons on the same WSL2 Linux kernel**. Docker 29.7.2 manager and worker daemons were configured with an actual attachable overlay. The existing host's Swarm state was not changed. This tested placement, VXLAN, and service discovery between two daemons, not physical-server NICs, MTUs, failures, or throughput at scale. The same local image was preloaded into both daemons; registry authentication and image pulls require separate validation.
 
