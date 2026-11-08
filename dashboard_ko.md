@@ -65,7 +65,7 @@ URL의 `#network`, `#experiments`, `#agents`, `#services`, `#events`, `#results`
 
 **Saved Results**의 개별 Run에는 **Images**와 ZIP 다운로드를, 배치 헤더에는 **Analyze batch mean**을 바로 표시합니다. 해당 행의 **More** 메뉴에서 사용 가능한 **Add runs**, **Retry**, **Continue remaining**, 삭제 기능을 선택합니다. 배치를 펼치면 개별 Run에 접근합니다. 좁은 화면에서도 같은 기능을 메뉴로 제공하여 모든 버튼이 결과 위에 쌓이지 않게 합니다.
 
-결과나 그룹을 선택한 뒤 **Actions → Start analysis**로 Run별 분석을 예약하거나 **Retry failed runs**로 범위를 확인하고 재시도를 예약할 수 있습니다. 확인된 접수, 건너뛴 항목·실패와 결과 미확인을 구분하며 제출 중지는 이미 접수된 작업을 취소하지 않습니다. [선택 결과의 큐 작업](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#선택한-결과의-큐-작업)을 참고하십시오.
+결과나 그룹을 선택한 뒤 **Actions → Start analysis**로 Run별 분석을 예약하거나 **Retry unfinished runs**로 범위를 확인하고 실패·취소·중단 회차의 재시도를 예약할 수 있습니다. 확인된 접수, 건너뛴 항목·실패와 결과 미확인을 구분하며 제출 중지는 이미 접수된 작업을 취소하지 않습니다. [선택 결과의 큐 작업](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#선택한-결과의-큐-작업)을 참고하십시오.
 
 탭을 바꿔도 실험·백그라운드 분석·실시간 갱신은 계속됩니다. Overview가 On이면 Network Overview를 벗어날 때 배치 애니메이션을 멈추며 돌아오면 최신 토폴로지를 표시합니다. 필터, 여전히 존재하는 Peer 선택과 Pause motion 설정을 유지합니다. 메트릭 행과 실시간 값은 모든 탭에서 공유하며 탭 전환 중에도 카드의 펼침 상태를 유지합니다.
 

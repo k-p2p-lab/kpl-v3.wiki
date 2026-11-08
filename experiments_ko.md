@@ -81,7 +81,7 @@ Runs 1–3 완료 후 Run 4 of 10이 실패했다면 목적에 맞게 선택합�
 | **Continue remaining** | 아직 시작하지 않은 Runs 5–10만 실행 | Run 4는 실패로 남으며 성공 10회를 채우는 대체 회차는 추가하지 않음 |
 | **Retry from run 4** | 미완료 Runs 4–10을 각각 첫 phase부터 실행 | 완료 회차는 보존하고 재시도 회차는 새 run ID를 사용하며 이전 로그를 유지 |
 
-수동 복구 기능이며 phase 중간 지점 복원이나 자동 장애 전환은 아닙니다.
+수동 복구 기능이며 phase 중간 지점 복원이나 자동 장애 전환은 아닙니다. 여러 저장 결과를 재시도하려면 **Saved results → Actions → Retry unfinished runs**를 사용합니다. 실패·취소·중단된 현재 시도를 대상으로 하며 시작하지 않은 interrupted 기록도 포함합니다. 미리보기와 제출 동작은 [선택 결과 재시도](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#선택한-결과의-큐-작업)를 참고하십시오.
 
 ### 실패 후 남은 회차 이어서 실행
 

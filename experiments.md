@@ -81,7 +81,7 @@ If Run 4 of 10 failed after Runs 1–3 completed, choose the behavior deliberate
 | **Continue remaining** | Only never-started Runs 5–10 | Run 4 stays failed; no replacement to reach ten successes |
 | **Retry from run 4** | Unfinished Runs 4–10, starting each at its first phase | Completed runs stay; retried iterations get new run IDs and retain earlier logs |
 
-These are manual recovery operations, not phase checkpoints or automatic failover.
+These are manual recovery operations, not phase checkpoints or automatic failover. To retry several saved result sets, select them in **Saved results → Actions → Retry unfinished runs**. Failed, canceled and interrupted current attempts are eligible, including never-started interrupted records; see the [selected retry workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/results#queue-actions-for-selected-results) for preview and submission behavior.
 
 ### Continue the remaining runs after a failure
 
