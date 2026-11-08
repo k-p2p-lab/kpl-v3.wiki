@@ -76,6 +76,8 @@ kpl swarm status
 kpl --repo /path/to/kpl-v3 --env-file /path/to/lab.env swarm logs auth --tail 200 --context control-node
 kpl image publish --platforms linux/amd64,linux/arm64
 kpl swarm restart --workers
+# Remove the stack, publish local source, then deploy the new registry image.
+kpl swarm restart --republish --workers
 ```
 
 `--repo` selects the runtime source checkout and its deployment assets. The default config is that checkout's `.env.swarm`. An explicit `--env-file` or scenario path is resolved against the caller's current directory, even when `--repo` points elsewhere. Global options may appear before or after the command, before a `--` separator. The `logs --context` option selects only the Docker daemon used to read Controller access/auth files; service discovery continues through the caller's manager context.
@@ -86,7 +88,7 @@ To pass a literal argument beginning with `-`, put `--` after the complete comma
 
 The Go CLI performs configuration parsing, image publishing, deployment checks and service lifecycle operations without invoking Make or the legacy manager scripts. Removing those old entrypoints does not remove the new command's implementation. The runtime Dockerfile, stack/monitoring assets and Agent container bootstrap remain necessary application inputs.
 
-Deployment images must implement `kpl run ROLE` and carry `io.kpl.cli.layout=grouped-v1`. After pulling, deploy/restart checks this image label before stopping services or changing placement. An old or missing marker is rejected while existing services remain running; there is no fallback to removed role entrypoints. To migrate, build the current operator with `make`, publish an image from the current source using `kpl image publish`, then deploy or restart it. A previously published pre-refactor digest is not compatible with the new stack even when its hash is valid.
+Deployment images must implement `kpl run ROLE` and carry `io.kpl.cli.layout=grouped-v1`. After pulling, deploy and the default restart check this image label before stopping services or changing placement. The explicit `restart --republish` path removes the stack before publishing and validating the new image. For the default commands, an old or missing marker is rejected while existing services remain running; there is no fallback to removed role entrypoints. To migrate, build the current operator with `make`, publish an image from the current source using `kpl image publish`, then deploy or restart it. A previously published pre-refactor digest is not compatible with the new stack even when its hash is valid.
 
 `make` and `make build` only bootstrap `bin/kpl`. Run every development and operational command through `kpl`; the former management shell entrypoints have been removed.
 
@@ -99,7 +101,7 @@ Deployment images must implement `kpl run ROLE` and carry `io.kpl.cli.layout=gro
 | `COMPONENT=auth TAIL=200 CONTEXT=control-node` | `kpl swarm logs auth --tail 200 --context control-node` |
 | `SCENARIO=FILE` | `kpl scenario show FILE` or `kpl scenario validate --scenario FILE` |
 
-Bare deploy/restart reuses existing Agent labels; initial placement needs `--workers` or `--all`. Deployment checks the combined selected and existing Linux/Ready/Active placement against `KPL_MIN_AGENTS` before pulling an image or changing networks and labels. It rechecks service ownership after the pull and before deployment changes. Use `kpl swarm check` and `kpl swarm network reset` for the former Make operations. Settings are literal `KEY=VALUE` arguments; quote values containing spaces.
+Bare deploy/restart reuses existing Agent labels; initial placement needs `--workers` or `--all`. Deployment checks the combined selected and existing Linux/Ready/Active placement against `KPL_MIN_AGENTS` before pulling an image or changing networks and labels. `restart --republish` validates the source context, deployment settings and node selection before removal, and captures the effective Agent nodes for the later deployment. It rechecks service ownership after the pull and before deployment changes. Use `kpl swarm check` and `kpl swarm network reset` for the former Make operations. Settings are literal `KEY=VALUE` arguments; quote values containing spaces.
 
 Use `kpl version [--json]` for this operator executable and `kpl config version [--json]` for the executable plus the effective `KPL_IMAGE`. Neither contacts Docker. JSON contains `cli: {version, revision, modified, goVersion, binaryHash, buildTime?}` and, for configuration lookup, optional `configuredImage` and `imageDigest`. A tagged configuration leaves `imageDigest` absent even after deployment because the resolved digest is not written back to configuration. `kpl config show` adds build metadata as comments while preserving its redacted setting output. These values describe the operator and current configuration, not necessarily the services already running.
 
@@ -285,7 +287,7 @@ kpl config version
 
 Replace the example digest with the actual image digest. A bare `sha256:...` uses the repository portion of configured `KPL_IMAGE`; it is a registry digest, not a local Image ID or executable hash. A full reference can select a different repository. `--image` applies only to that invocation and never rewrites the configuration file. The selected image is pulled and its reported digest must match exactly before service shutdown or deployment changes. A missing or mismatched image leaves existing services running. Mutable tags and abbreviated hashes are not accepted by `--image`.
 
-Both deploy and restart pull the configured tag on every invocation when `--image` is omitted, using the current registry version even if the tag already exists locally. They never build or push source. A deliberately configured `repository@sha256:...` remains pinned and is verified by pull. Use `kpl image publish` first when local source changes must be published. `--platforms` belongs only to `image publish` and is rejected by restart. Node selectors and `--image` may appear in either order.
+Both deploy and restart pull the configured tag on every invocation when `--image` is omitted, using the current registry version even if the tag already exists locally. The default commands do not build or push source. A deliberately configured `repository@sha256:...` remains pinned and is verified by pull. Use `kpl image publish` first when local source changes must be published. `--platforms` is accepted by `image publish` and by `swarm restart` only with `--republish`. Node selectors and the relevant image options may appear in either order. See [rebuild and restart](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#rebuild-and-restart) for the remove/publish/deploy shortcut.
 
 Timeout settings are in seconds: `KPL_IMAGE_BUILD_TIMEOUT=1800`, `KPL_IMAGE_PUSH_TIMEOUT=600`, and `KPL_IMAGE_PULL_TIMEOUT=300` by default. The separate push timeout applies to native publishing; Buildx combines build and push under the build timeout. The tag-resolution pull uses the manager daemon's native platform, ignoring `DOCKER_DEFAULT_PLATFORM` for that pull, and retains Docker's reported manifest/index digest. Replacing Agents can stop their Peers; after deployment, wait for Agent registration before starting another experiment.
 
@@ -317,7 +319,8 @@ The [common command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm
 | Command | Behavior |
 |---|---|
 | `kpl swarm deploy [--image REF] [NODE...]` | Deploy or update using a node list or one selector; without either, reuse existing labels. Pull and resolve the tag or verify the selected digest |
-| `kpl swarm restart [--image REF] [NODE...]` | Pull the current configured tag or verify a selected/configured digest, confirm clean service shutdown, then redeploy; never build or push |
+| `kpl swarm restart [--image REF] [NODE...]` | Pull the current configured tag or verify a selected/configured digest, confirm clean service shutdown, then redeploy without building or pushing |
+| `kpl swarm restart --republish [--platforms CSV] [NODE...]` | Remove the stack, publish current source to the configured mutable tag, then pull its current registry digest and deploy; accepts the same node selectors |
 | `kpl swarm status` | Show Docker stack services, Agent tasks, and selected nodes; does not check API readiness |
 | `kpl swarm node list` | List current Swarm nodes |
 | `kpl config init [KEY=VALUE...]` | Create validated private configuration and credentials; never overwrite an existing file |
@@ -455,7 +458,7 @@ Noninteractive CLI commands run in separate process groups. Cancellation termina
 
 ### Rebuild and restart
 
-Use `kpl swarm restart` for planned maintenance of an existing stack. It requires an existing Controller and Agent service. The command validates deployment settings, effective Agent placement and retained task history, then pulls the configured tag from the registry and verifies its digest before stopping services. `--image` or a deliberately configured digest reuses that pinned image after a verified pull. A pull failure leaves the services running. Restart does not build or publish: publish local source explicitly with `kpl image publish` first. Placement and task history are checked again before shutdown. Unavailable task owners, missing history and retained failed or unclean tasks block restart.
+Use `kpl swarm restart` without `--republish` for planned maintenance of an existing stack. It requires an existing Controller and Agent service. The command validates deployment settings, effective Agent placement and retained task history, then pulls the configured tag from the registry and verifies its digest before stopping services. `--image` or a deliberately configured digest reuses that pinned image after a verified pull. A pull failure leaves the services running. Restart does not build or publish: publish local source explicitly with `kpl image publish` first. Placement and task history are checked again before shutdown. Unavailable task owners, missing history and retained failed or unclean tasks block restart.
 
 ```sh
 # Pull the current configured tag and restart with the current Agent selection.
@@ -471,9 +474,22 @@ kpl swarm restart --image sha256:0123456789abcdef0123456789abcdef0123456789abcde
 kpl --env-file /path/to/lab.env swarm restart worker-c
 ```
 
-Restart first pauses Controller placement and waits for a clean exit while Agents remain available for Peer cleanup and final telemetry. It then stops Agents and the remaining services, including monitoring, and verifies both captured tasks and scheduler replacements. Temporary placement constraints prevent replacements from starting during this sequence. Once all checks pass, stack deployment restores the declared placement and starts the services even when the image digest is unchanged. Service definitions, data volumes, networks, configs and the standalone gateway are retained. Changed monitoring configs still require new versioned names and references as described above.
+Without `--republish`, restart first pauses Controller placement and waits for a clean exit while Agents remain available for Peer cleanup and final telemetry. It then stops Agents and the remaining services, including monitoring, and verifies both captured tasks and scheduler replacements. Temporary placement constraints prevent replacements from starting during this sequence. Once all checks pass, stack deployment restores the declared placement and starts the services even when the image digest is unchanged. Service definitions, data volumes, networks, configs and the standalone gateway are retained. Changed monitoring configs still require new versioned names and references as described above.
 
 If shutdown verification fails, no deployment is submitted; services already paused remain paused for inspection. Check task history, node availability and service logs before retrying `restart`. A later deployment error can leave services paused or partially updated; inspect `status` and resolve the reported error before recovery. The separate `remove` command remains the failure-tolerant teardown path. Successful restart submission does not establish API readiness: check `status` and wait for Controller access and Agent registration before starting another experiment. Finish or cancel experiments and save their results before planned maintenance; a restart does not resume unfinished runs automatically.
+
+For a remove → publish → deploy sequence, use `kpl swarm restart --republish`. It checks the source build context, deployment settings and node selection before removal, records the effective Agent nodes, then completes stack removal before building and publishing the current source. It pulls the configured tag again, resolves its current registry digest and pins the new deployment to that digest. Bare `--republish` restores the captured Agent selection even though removal clears its placement labels; an explicit node list or selector instead deploys only that selection. Neither the tag nor a resolved digest is written back to configuration.
+
+```sh
+# Remove, publish for the manager's native platform, and redeploy existing nodes.
+kpl swarm restart --republish
+# Publish for every target architecture and select eligible workers.
+kpl swarm restart --workers --republish --platforms linux/amd64,linux/arm64
+```
+
+`--republish` requires a mutable configured `KPL_IMAGE` tag. Combining it with `--image`, or using a configured `repository@sha256:...`, is rejected before Docker calls or removal. Configure the intended tag with `kpl config set KPL_IMAGE=registry.example.com/kpl-v3:latest` first when needed. `--platforms` without `--republish` remains invalid for restart; omitting it uses the same native build as `kpl image publish`.
+
+This option uses the [failure-tolerant removal path](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#add-and-remove-agents-from-the-manager), rather than the clean restart sequence above. It preserves data volumes and the external Peer network under that removal contract, but does not guarantee final telemetry from an unhealthy stack. Each failed stage stops the sequence. Once removal has completed, a build, push, pull or deployment failure can leave the stack stopped or partially redeployed; there is no rollback or fallback to an older image. Resolve the reported error before deploying again. Finish or cancel experiments and save results before using this option.
 
 ### Data storage and restart
 

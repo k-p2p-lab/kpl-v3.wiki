@@ -76,6 +76,8 @@ kpl swarm status
 kpl --repo /path/to/kpl-v3 --env-file /path/to/lab.env swarm logs auth --tail 200 --context control-node
 kpl image publish --platforms linux/amd64,linux/arm64
 kpl swarm restart --workers
+# stack 제거 후 로컬 소스를 게시하고 새 registry 이미지로 배포합니다.
+kpl swarm restart --republish --workers
 ```
 
 `--repo`는 런타임 소스 checkout과 배포 자산을 선택합니다. 기본 설정 파일은 해당 checkout의 `.env.swarm`입니다. 명시한 `--env-file`과 시나리오 경로는 `--repo`가 다른 곳을 가리켜도 호출 당시 작업 디렉터리를 기준으로 해석합니다. 전역 옵션은 `--` 구분자 앞에서 명령 전후에 지정할 수 있습니다. `logs --context`는 Controller access/auth 파일을 읽을 Docker daemon만 선택하며 서비스 탐색은 호출자의 manager context에서 수행합니다.
@@ -86,7 +88,7 @@ kpl swarm restart --workers
 
 Go CLI가 설정 파싱·이미지 게시·배포 검사·서비스 수명 관리를 처리합니다. Dockerfile, stack YAML과 monitoring 파일은 배포 자산입니다. 이미지의 모든 KPL 역할은 같은 실행 파일을 사용하며 `kpl run swarm-agent`가 task 주소와 고정 이미지 ID를 확인한 뒤 같은 프로세스에서 Agent를 시작합니다.
 
-배포 이미지는 `kpl run ROLE`을 구현하고 `io.kpl.cli.layout=grouped-v1` label을 가져야 합니다. deploy/restart는 pull 후 서비스 종료나 배치 변경 전에 이 label을 검사합니다. 이전 표식이거나 없으면 기존 서비스를 유지하며 거부하고, 제거한 역할 진입점으로 우회하지 않습니다. 전환하려면 `make`로 현재 운영 프로그램을 빌드하고 `kpl image publish`로 현재 소스의 이미지를 게시한 뒤 배포·재시작하십시오. 개편 이전에 게시한 digest는 해시가 유효해도 새 stack과 호환되지 않습니다.
+배포 이미지는 `kpl run ROLE`을 구현하고 `io.kpl.cli.layout=grouped-v1` label을 가져야 합니다. deploy와 기본 restart는 pull 후 서비스 종료나 배치 변경 전에 이 label을 검사합니다. 명시적인 `restart --republish` 경로는 새 이미지 게시·검증 전에 stack을 제거합니다. 기본 명령에서 이전 표식이거나 없으면 기존 서비스를 유지하며 거부하고, 제거한 역할 진입점으로 우회하지 않습니다. 전환하려면 `make`로 현재 운영 프로그램을 빌드하고 `kpl image publish`로 현재 소스의 이미지를 게시한 뒤 배포·재시작하십시오. 개편 이전에 게시한 digest는 해시가 유효해도 새 stack과 호환되지 않습니다.
 
 `make`와 `make build`는 `bin/kpl`을 준비하는 역할만 합니다. 모든 개발·운영 명령은 `kpl`로 실행하며 이전 관리 셸 진입점은 제거했습니다.
 
@@ -99,7 +101,7 @@ Go CLI가 설정 파싱·이미지 게시·배포 검사·서비스 수명 관�
 | `COMPONENT=auth TAIL=200 CONTEXT=control-node` | `kpl swarm logs auth --tail 200 --context control-node` |
 | `SCENARIO=FILE` | `kpl scenario show FILE` 또는 `kpl scenario validate --scenario FILE` |
 
-인자 없는 deploy/restart는 기존 Agent label을 재사용하며 최초 배치에는 `--workers` 또는 `--all`이 필요합니다. 배포는 선택한 노드와 기존 Linux·Ready·Active 배치의 합계가 `KPL_MIN_AGENTS`를 충족하는지 이미지 pull과 network·label 변경 전에 검사합니다. pull 후에도 서비스 소유권을 다시 확인한 뒤 배포를 변경합니다. 이전 Make 동작은 `kpl swarm check`, `kpl swarm network reset`로 실행합니다. 설정은 리터럴 `KEY=VALUE` 인자이며 공백이 있는 값은 따옴표로 감싸십시오.
+인자 없는 deploy/restart는 기존 Agent label을 재사용하며 최초 배치에는 `--workers` 또는 `--all`이 필요합니다. 배포는 선택한 노드와 기존 Linux·Ready·Active 배치의 합계가 `KPL_MIN_AGENTS`를 충족하는지 이미지 pull과 network·label 변경 전에 검사합니다. `restart --republish`는 제거 전에 소스 context·배포 설정·노드 선택을 검증하고 재배포할 실제 Agent 노드를 저장합니다. pull 후에도 서비스 소유권을 다시 확인한 뒤 배포를 변경합니다. 이전 Make 동작은 `kpl swarm check`, `kpl swarm network reset`로 실행합니다. 설정은 리터럴 `KEY=VALUE` 인자이며 공백이 있는 값은 따옴표로 감싸십시오.
 
 운영 실행 파일의 정보는 `kpl version [--json]`, 실행 파일과 유효 `KPL_IMAGE`는 `kpl config version [--json]`으로 확인하십시오. 두 명령은 Docker에 접속하지 않습니다. JSON은 `cli: {version, revision, modified, goVersion, binaryHash, buildTime?}`를 반환하며, 설정 조회에는 선택적 `configuredImage`·`imageDigest`도 포함합니다. 배포 시 확정한 digest를 설정에 다시 쓰지 않으므로 태그 설정의 `imageDigest`는 배포 후에도 생략합니다. `kpl config show`는 비밀 값을 가린 설정 출력에 빌드 정보 주석을 추가합니다. 이는 운영 실행 파일과 현재 설정을 설명하며 이미 실행 중인 서비스와 일치한다고 보장하지 않습니다.
 
@@ -287,7 +289,7 @@ kpl config version
 
 예제의 digest는 실제 사용할 이미지의 digest로 바꾸십시오. `sha256:...`만 지정하면 설정된 `KPL_IMAGE`의 repository 부분을 사용합니다. 이는 registry digest이며 로컬 Image ID나 실행 파일 해시가 아닙니다. 전체 참조로 다른 repository를 선택할 수 있습니다. `--image`는 해당 명령에만 적용하며 설정 파일을 다시 쓰지 않습니다. 서비스 종료나 배포 변경 전에 선택한 이미지를 pull하고 반환된 digest가 정확히 일치하는지 확인합니다. 이미지가 없거나 digest가 다르면 기존 서비스는 계속 실행됩니다. `--image`에는 변경 가능한 태그나 축약 해시를 사용할 수 없습니다.
 
-deploy와 restart는 `--image`를 생략하면 매번 설정된 태그를 pull하여 로컬에 같은 태그가 있어도 현재 registry 버전을 사용합니다. 소스를 빌드하거나 push하지 않습니다. 의도적으로 설정한 `repository@sha256:...`는 고정을 유지하며 pull로 검증합니다. 로컬 소스 변경을 게시하려면 먼저 `kpl image publish`를 실행하십시오. `--platforms`는 `image publish` 전용이며 restart에서는 거부합니다. 노드 선택 옵션과 `--image`는 어느 순서로든 지정할 수 있습니다.
+deploy와 restart는 `--image`를 생략하면 매번 설정된 태그를 pull하여 로컬에 같은 태그가 있어도 현재 registry 버전을 사용합니다. 기본 명령은 소스를 빌드하거나 push하지 않습니다. 의도적으로 설정한 `repository@sha256:...`는 고정을 유지하며 pull로 검증합니다. 로컬 소스 변경을 게시하려면 먼저 `kpl image publish`를 실행하십시오. `--platforms`는 `image publish`에서 사용할 수 있고 `swarm restart`에서는 `--republish`와 함께 사용할 때만 허용합니다. 노드 선택 옵션과 해당 이미지 옵션은 어느 순서로든 지정할 수 있습니다. 제거·게시·배포를 한 번에 수행하는 방법은 [재빌드와 재시작](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#재빌드와-재시작)을 참고하십시오.
 
 제한 시간은 초 단위이며 기본값은 `KPL_IMAGE_BUILD_TIMEOUT=1800`, `KPL_IMAGE_PUSH_TIMEOUT=600`, `KPL_IMAGE_PULL_TIMEOUT=300`입니다. 별도 push 제한은 native 게시에 적용하며, Buildx의 통합 빌드·push에는 build 제한이 적용됩니다. 태그 확인용 pull은 manager 데몬의 native 플랫폼을 사용하고 해당 pull에서만 `DOCKER_DEFAULT_PLATFORM`을 무시하며, Docker가 반환한 manifest/index digest를 유지합니다. Agent 교체 시 담당 Peer가 종료될 수 있으므로 배포 후 Agent 등록을 기다린 뒤 다음 실험을 실행하십시오.
 
@@ -320,6 +322,7 @@ kpl swarm node remove --all-excluding-self
 |---|---|
 | `kpl swarm deploy [--image REF] [NODE...]` | 노드 목록 또는 선택 옵션 하나로 배포·업데이트하며, 둘 다 없으면 기존 label 재사용. 태그를 pull·확정하거나 선택한 digest 검증 |
 | `kpl swarm restart [--image REF] [NODE...]` | 설정 태그의 현재 이미지를 pull하거나 선택·설정한 digest를 검증하고 정상 종료 확인 후 재배포. 빌드·push 없음 |
+| `kpl swarm restart --republish [--platforms CSV] [NODE...]` | stack 제거 후 현재 소스를 설정된 가변 태그로 게시하고 현재 registry digest를 pull·확정해 배포. 같은 노드 선택 옵션 지원 |
 | `kpl swarm status` | Docker stack 서비스·Agent task·선택된 노드 표시. API readiness는 검사하지 않음 |
 | `kpl swarm node list` | 현재 Swarm 노드 목록 조회 |
 | `kpl config init [KEY=VALUE...]` | 검증된 비공개 설정과 자격 증명 생성. 기존 파일은 덮어쓰지 않음 |
@@ -459,7 +462,7 @@ Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, �
 
 ### 재빌드와 재시작
 
-기존 stack의 계획된 유지보수에는 `kpl swarm restart`를 사용하십시오. 기존 Controller·Agent 서비스가 필요합니다. 배포 설정, 실제 Agent 배치와 보존된 task 이력을 검증한 후 registry에서 설정 태그를 pull하고 digest를 확인한 다음 서비스를 중지합니다. `--image` 또는 의도적으로 설정한 digest는 pull로 검증한 고정 이미지를 재사용합니다. pull에 실패하면 서비스는 계속 실행됩니다. restart는 빌드·게시하지 않으므로 로컬 소스를 반영하려면 먼저 `kpl image publish`로 명시적으로 게시하십시오. 종료 전에는 배치와 task 이력을 다시 확인합니다. task 소유 노드가 접근 불가능하거나 이력이 없거나 실패·비정상 종료 이력이 남아 있으면 재시작을 차단합니다.
+기존 stack의 계획된 유지보수에는 `--republish` 없는 `kpl swarm restart`를 사용하십시오. 기존 Controller·Agent 서비스가 필요합니다. 배포 설정, 실제 Agent 배치와 보존된 task 이력을 검증한 후 registry에서 설정 태그를 pull하고 digest를 확인한 다음 서비스를 중지합니다. `--image` 또는 의도적으로 설정한 digest는 pull로 검증한 고정 이미지를 재사용합니다. pull에 실패하면 서비스는 계속 실행됩니다. restart는 빌드·게시하지 않으므로 로컬 소스를 반영하려면 먼저 `kpl image publish`로 명시적으로 게시하십시오. 종료 전에는 배치와 task 이력을 다시 확인합니다. task 소유 노드가 접근 불가능하거나 이력이 없거나 실패·비정상 종료 이력이 남아 있으면 재시작을 차단합니다.
 
 ```sh
 # 설정 태그의 현재 이미지를 pull하고 기존 Agent 선택으로 재시작합니다.
@@ -475,9 +478,22 @@ kpl swarm restart --image sha256:0123456789abcdef0123456789abcdef0123456789abcde
 kpl --env-file /path/to/lab.env swarm restart worker-c
 ```
 
-먼저 Controller 배치를 일시 정지하고 정상 종료를 기다립니다. 이때 Agent는 Peer 정리와 최종 telemetry 전달을 위해 계속 실행됩니다. 이후 Agent와 모니터링을 포함한 나머지 서비스를 중지하며, 처음 확보한 task와 스케줄러가 만든 교체 task를 모두 확인합니다. 임시 배치 제약은 이 과정에서 교체 task가 시작되는 것을 막습니다. 검사를 모두 통과하면 stack 배포로 선언된 배치를 복원하므로 이미지 digest가 같아도 서비스를 다시 시작합니다. 서비스 정의, 데이터 volume, 네트워크, configs와 standalone gateway는 유지합니다. 모니터링 config를 변경할 때는 위에서 설명한 버전명과 참조 변경 규칙을 따르십시오.
+`--republish` 없는 restart는 먼저 Controller 배치를 일시 정지하고 정상 종료를 기다립니다. 이때 Agent는 Peer 정리와 최종 telemetry 전달을 위해 계속 실행됩니다. 이후 Agent와 모니터링을 포함한 나머지 서비스를 중지하며, 처음 확보한 task와 스케줄러가 만든 교체 task를 모두 확인합니다. 임시 배치 제약은 이 과정에서 교체 task가 시작되는 것을 막습니다. 검사를 모두 통과하면 stack 배포로 선언된 배치를 복원하므로 이미지 digest가 같아도 서비스를 다시 시작합니다. 서비스 정의, 데이터 volume, 네트워크, configs와 standalone gateway는 유지합니다. 모니터링 config를 변경할 때는 위에서 설명한 버전명과 참조 변경 규칙을 따르십시오.
 
 종료 확인에 실패하면 재배포를 제출하지 않으며 이미 일시 정지한 서비스는 점검할 수 있도록 그대로 둡니다. task 이력, 노드 상태와 서비스 로그를 확인한 뒤 `restart`를 재시도하십시오. 이후 배포 단계의 오류는 일부 서비스를 일시 정지하거나 일부만 갱신한 상태로 남길 수 있으므로 `status`와 오류 원인을 확인한 뒤 복구하십시오. 별도 `remove` 명령은 비정상 상태에서도 철거하는 경로를 유지합니다. 재시작 제출 성공은 API 준비 완료를 뜻하지 않습니다. `status`, Controller 접속과 Agent 등록을 확인한 후 다음 실험을 시작하십시오. 계획된 유지보수 전에 실험을 완료·취소하고 결과를 저장하십시오. 재시작은 미완료 실험을 자동으로 이어서 실행하지 않습니다.
+
+제거 → 게시 → 배포를 한 번에 수행하려면 `kpl swarm restart --republish`를 사용하십시오. 제거 전에 소스 빌드 context·배포 설정·노드 선택을 검증하고 실제 Agent 노드를 저장한 뒤, stack 제거를 완료하고 현재 소스를 빌드·게시합니다. 설정 태그를 다시 pull해 현재 registry digest를 확정하고 새 배포를 해당 digest로 고정합니다. 노드 인자 없는 `--republish`도 제거 전에 저장한 Agent 선택으로 복원하므로 제거 단계에서 배치 label을 정리해도 대상 노드가 사라지지 않습니다. 노드 목록이나 선택 옵션을 명시하면 기존 선택 대신 해당 노드에만 배포합니다. 설정 파일의 태그를 변경하거나 확정된 digest를 다시 쓰지는 않습니다.
+
+```sh
+# 제거 후 manager의 native 플랫폼으로 게시하고 기존 노드에 재배포합니다.
+kpl swarm restart --republish
+# 모든 대상 아키텍처로 게시하고 배치 가능한 worker를 선택합니다.
+kpl swarm restart --workers --republish --platforms linux/amd64,linux/arm64
+```
+
+`--republish`는 설정의 `KPL_IMAGE`가 가변 태그일 때 사용합니다. `--image`와 함께 지정하거나 설정이 `repository@sha256:...`이면 Docker 호출이나 제거 전에 거부합니다. 필요하면 먼저 `kpl config set KPL_IMAGE=registry.example.com/kpl-v3:latest`로 사용할 태그를 설정하십시오. restart에서 `--republish` 없이 지정한 `--platforms`는 계속 거부합니다. 플랫폼을 생략하면 `kpl image publish`와 같은 native 빌드를 사용합니다.
+
+이 옵션은 위의 정상 종료 재시작 대신 [비정상 상태를 허용하는 제거 경로](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#manager에서-agent-추가철거)를 사용합니다. 데이터 volume과 외부 Peer network는 해당 제거 계약에 따라 보존하지만 비정상 stack의 최종 telemetry 수집을 보장하지는 않습니다. 어느 단계든 실패하면 다음 단계를 실행하지 않습니다. 제거가 끝난 뒤 빌드·push·pull·배포에 실패하면 stack이 중지되거나 일부만 재배포된 상태로 남을 수 있으며 이전 이미지로 rollback하거나 우회하지 않습니다. 표시된 원인을 해결한 뒤 다시 배포하십시오. 이 옵션을 사용하기 전에 실험을 완료·취소하고 결과를 저장하십시오.
 
 ### 데이터 저장소와 재시작
 
