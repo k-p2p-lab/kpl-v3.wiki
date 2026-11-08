@@ -54,7 +54,9 @@ Deleting saved scenarios preserves experiment results and the current editor dra
 
 ## Shared groups
 
-**Saved scenarios** and **Saved results** use the same groups. The **Groups** checkbox menu shares its filters between these views in the current page. Click an enabled option's checkbox, name, count or row padding to toggle it; the menu stays open for multiple selections. Check several groups to show their combined items; **Ungrouped** includes items without a group. **All groups** selects every group, shows a mixed state for a subset, and hides every group when unchecked. Search and result status filters further narrow the list. Changing group filters clears item selection.
+**Saved scenarios** and **Saved results** use the same groups. The **Groups** checkbox menu shares its filters between these views in the current page. Click an enabled option's checkbox, name, count or row padding to toggle it; the menu stays open and retains its scroll position for multiple selections. Check several groups to show their combined items; **Ungrouped** includes items without a group. **All groups** selects every group, shows a mixed state for a subset, and hides every group when unchecked. Search and result status filters further narrow the list. Changing group filters clears item selection.
+
+In both views, the selection count, **Move** and **Actions** controls stay in place. With nothing checked, they show **0 selected** and selection actions are disabled. Checking items, using **Select visible**, or clearing the selection preserves the list position and keyboard focus. The controls use a compact layout on narrow screens. Group and search filters still change the visible items.
 
 1. Open **Manage**, enter a name, and choose **Create**. Use a group's **Edit** button to rename it or choose **Delete group** and confirm.
 2. Check individual items or the **Select visible** checkbox, which respects group, search and result status filters. The master checkbox shows a mixed state when only some visible items are checked. Unchecking it removes only visible items from selection; search-hidden selections remain counted and display a hidden-item count.
