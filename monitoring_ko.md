@@ -122,7 +122,7 @@ Swarm은 `KPL_SWARM_TASK_NAME`의 task 이름으로 Agent 자신을 식별하고
 
 Controller는 본문 디코딩 전에 telemetry 수락 수를 제한합니다. 정확한 제한과 재시도 계약은 [API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#내부-cluster-endpoint)에 있습니다. `kpl_controller_telemetry_inflight_requests`는 디코딩·저장 중 요청, `kpl_controller_telemetry_waiting_requests`는 본문을 읽지 않은 대기 요청, `kpl_controller_telemetry_rejected_total`은 디코딩 전에 거절한 요청을 나타냅니다. 거절이 이미 수락한 telemetry의 폐기를 뜻하지는 않으므로 Agent spool 적체·저장 지연과 함께 해석하십시오. `/metrics`는 동시 수집 두 개를 허용하고 초과 요청에는 `503`을 반환합니다. 수집 클라이언트가 시간 초과되어도 수집과 응답이 끝날 때까지 해당 슬롯을 유지합니다.
 
-Live `session-window-v1`의 수신·세션 인덱스와 지연 집계는 Run별 프로세스가 소유합니다. 상주 Controller는 수신 journal·중복 근거를 영구 저장하고 작은 요약을 유지하며 HTTP·scrape handler에서 과거의 전체 accumulator를 재구축하지 않습니다. 늦은 증거와 도달 기한 경과는 공유 큐에 보정 프로세스를 예약하고 교체 성공까지 이전 요약을 유지합니다. 저장 분석도 별도 프로세스가 고정한 로그에서 수신 그룹·표본 상세를 재구성합니다. [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#dashboard-sse)는 제한된 snapshot 계산을 공유하고 취소된 조회를 해제합니다.
+Live `session-window-v1`의 수신·세션 인덱스와 지연 집계는 Run별 프로세스가 소유합니다. 상주 Controller는 수신 journal·중복 근거를 영구 저장하고 작은 요약을 유지하며 HTTP·scrape handler에서 과거의 전체 accumulator를 재구축하지 않습니다. 늦은 증거와 도달 기한 경과는 별도 FIFO 항목 없이 안전한 실행 경계나 유휴 상태의 내부 Run 유지보수로 보정합니다. 교체가 성공할 때까지 이전 요약을 유지하며, 메타데이터만 바뀐 경우에도 전체 이벤트 입력을 검증한 뒤에만 요약을 재사용합니다. 저장 분석도 별도 프로세스가 고정한 로그에서 수신 그룹·표본 상세를 재구성합니다. [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#dashboard-sse)는 제한된 snapshot 계산을 공유하고 취소된 조회를 해제합니다.
 
 Run 프로세스 교체는 정리 확인 후 해당 heap과 OS 소유 FD를 회수하지만 전체 서비스·컨테이너·호스트 메모리의 상한을 정하지는 않습니다. 늦은 보정과 수명 검사를 위한 영구 원본·신원 인덱스·간결한 결과·fence 이력은 보존합니다. **Controller 호스트**의 `MemAvailable`·파일/slab 캐시를 상주·자식 프로세스 RSS·Go heap 및 컨테이너 working set과 비교하고 Prometheus·Grafana도 별도로 확인하십시오. `MemFree`가 낮다는 사실만으로 Go 누수를 확정할 수는 없습니다. 정상 운영에 강제 GC나 커널 캐시 초기화를 사용하지 않습니다.
 

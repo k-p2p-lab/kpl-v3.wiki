@@ -21,9 +21,9 @@ flowchart TB
         dashboard["Embedded Dashboard assets"]
         controller["Persistent Controller API, FIFO and journal"]
         runWorker["Per-Run scheduler and measurement process"]
-        analysisWorker["Queued analysis, correction and export processes"]
+        analysisWorker["Analysis, internal metric correction and export processes"]
         controller -->|"private IPC"| runWorker
-        controller -->|"shared FIFO and private IPC"| analysisWorker
+        controller -->|"Exclusive admission and private IPC"| analysisWorker
     end
     subgraph agentHost["Each Agent host: node-local Docker Engine"]
         agent["Persistent Agent service and Docker broker"]
@@ -71,7 +71,7 @@ Arrows show request or operation direction, with responses omitted; the libp2p l
 | Component | v3 deployment | Responsibility |
 |---|---|---|
 | **Dashboard** | Static web application embedded in and served by the Controller | Starts and stops runs, manages saved scenarios and results, displays live Agent/Peer/topology/event/summary data, and provides per-result graph images with PNG downloads. |
-| **Controller** | One container with a persistent service and short-lived child processes; pinned to the control node | The service owns the API, FIFO, reservations, ownership, durable journal and result publication. A fresh process schedules and measures each Run; separate queued processes calculate analyses, late corrections and export metrics. |
+| **Controller** | One container with a persistent service and short-lived child processes; pinned to the control node | The service owns the API, FIFO, reservations, ownership, durable journal and result publication. A fresh process schedules and measures each Run; separate short-lived processes calculate analyses, late corrections and export metrics. |
 | **Agent** | One global-service task per selected Swarm node, with a persistent service and per-Run child | The service owns stable identity, heartbeat, capacity, Docker operations and durable telemetry. Its child owns that Run's Peer control, topology, scores and temporary execution state. |
 | **Peer** | One standalone Docker container per experimental Peer | Runs the actual libp2p application, including Kademlia and GossipSub; joins topics, publishes and receives messages, reports protocol/delivery events and cumulative libp2p stream bytes, and applies its own Linux traffic-control rules when configured. |
 | **Network manager / gateway** | Manager service and standalone gateway on the control manager | Replaces the empty Peer overlay before each Run; bridges allowed Peer HTTP requests to stable control services. |
@@ -144,9 +144,9 @@ flowchart TB
     subgraph control["Controller container"]
         main["Persistent service: API, sessions, queue, journal, archive"]
         run["Fresh OS process per Run: scheduler and measurement state"]
-        analysis["Fresh OS process per queued analysis or correction"]
+        analysis["Fresh OS process for analysis or Run metric correction"]
         main -->|"private IPC and committed source offsets"| run
-        main -->|"shared FIFO admission"| analysis
+        main -->|"exclusive admission"| analysis
         run -->|"bounded progress and summary snapshots"| main
     end
     subgraph host["Each participating Agent container"]
@@ -181,7 +181,7 @@ Private IPC checks its protocol, build, worker epoch, Run and operation identity
 
 Controller inventory uses a single temporary snapshot lease and byte-bounded pages, preserving full Node and score fields even above the IPC frame limit. The first inventory is complete; later polls send Node replacements since the last successfully applied revision, while Agent and experiment records remain complete. Identical confirmed terminal reports preserve their existing observation time and Node revision; actual payload changes and unconfirmed cleanup still update the inventory. Node removal forces a complete resynchronization. A failed or inconsistent page sequence changes neither the worker inventory nor its revision, so unchanged terminal history is not repeatedly encoded or decoded. Encoded observations use 512 KiB chunks with Run/epoch, length and SHA256 checks; the whole transfer has a 30-second ceiling within any shorter caller deadline. The parent streams the completed stage into the observation log under its persistence lock. A returned failure rolls back the partial append or preserves the rollback error. This does not extend the existing observation-log guarantee to a fully atomic append across parent-process or power loss.
 
-Late valid events are still stored under their original Run. If they change a sealed source or a delivery window still needs time-based reevaluation, the parent reserves a correction worker in the shared execution queue. It preserves the previous completed result until replacement succeeds and never rebuilds the large old accumulator inside an HTTP or metrics handler. Deduplication, final metric publication and saved-summary freshness also need durable storage and bounded in-memory caches; moving only the phase scheduler would leave the measured memory growth in place.
+Run metrics are calculated automatically as part of the Run lifecycle. A completed summary whose verified event input is unchanged is retained across metadata-only updates. Late valid events remain attached to their original Run; necessary corrections and matured delivery windows are handled within the experiment's existing execution slot at safe Run boundaries, including between repetitions. They never create a separate `Refresh run metrics` queue item or interrupt an active experiment. A boundary processes one finite snapshot of already-due work and does not wait for future delivery deadlines. When no task owns the queue, idle Run maintenance holds admission until its calculation process and private RPC work are reclaimed; newly submitted tasks retain their FIFO order and wait. A failed correction preserves the previous summary and its retry obligation. Missing process-reclamation evidence blocks the next Run. The main service never rebuilds a large old accumulator inside an HTTP or metrics handler.
 
 Runtime reset means no live Run Peers, unknown create outcomes, reservations, unacknowledged Run telemetry, unreaped workers, active RPC callbacks or full temporary calculation indexes. Durable results, ownership/fences and compact historical summaries remain. Live experiment values reset while Metrics cards remain; completed measurements remain in saved results and monitoring history. Missing evidence is a failure or pending cleanup, not a successful reset. Heap allocation, RSS, cgroup cache and kernel caches are different scopes: process replacement does not promise an identical host memory reading. Existing container resource totals include both main and child processes and impose one shared container budget.
 

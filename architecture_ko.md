@@ -21,9 +21,9 @@ flowchart TB
         dashboard["내장 Dashboard 정적 파일"]
         controller["상주 Controller API, FIFO와 journal"]
         runWorker["Run별 스케줄러·측정 프로세스"]
-        analysisWorker["예약 분석·보정·내보내기 프로세스"]
+        analysisWorker["분석·내부 지표 보정·내보내기 프로세스"]
         controller -->|"비공개 IPC"| runWorker
-        controller -->|"공유 FIFO와 비공개 IPC"| analysisWorker
+        controller -->|"배타적 입장과 비공개 IPC"| analysisWorker
     end
     subgraph agentHost["각 Agent 호스트: 노드 로컬 Docker Engine"]
         agent["상주 Agent 서비스와 Docker 중개"]
@@ -71,7 +71,7 @@ flowchart TB
 | 컴포넌트 | v3 배치 | 역할 |
 |---|---|---|
 | **Dashboard** | Controller에 내장되어 Controller가 제공하는 정적 웹 애플리케이션 | 실행 시작과 중지, 저장 시나리오와 결과 관리, 실시간 Agent·Peer·토폴로지·이벤트·요약 표시, 결과별 그래프 이미지와 PNG 다운로드를 담당합니다. |
-| **Controller** | 상주 서비스와 단기 자식 프로세스를 포함한 컨테이너 하나. Control 노드에 고정 | 서비스는 API·FIFO·예약·소유권·영구 journal과 결과 게시를 담당합니다. Run마다 새 프로세스가 실행·측정을 담당하고 별도 예약 프로세스가 분석·늦은 보정·내보내기 지표를 계산합니다. |
+| **Controller** | 상주 서비스와 단기 자식 프로세스를 포함한 컨테이너 하나. Control 노드에 고정 | 서비스는 API·FIFO·예약·소유권·영구 journal과 결과 게시를 담당합니다. Run마다 새 프로세스가 실행·측정을 담당하고 별도 단기 프로세스가 분석·늦은 보정·내보내기 지표를 계산합니다. |
 | **Agent** | 선택한 Swarm 노드마다 상주 서비스와 Run별 자식을 포함한 global-service task 하나 | 서비스는 안정적 신원·heartbeat·용량·Docker 작업·영구 telemetry를 담당합니다. 자식은 해당 Run의 Peer 제어·토폴로지·점수·임시 실행 상태를 소유합니다. |
 | **Peer** | 실험 Peer마다 독립된 standalone Docker 컨테이너 하나 | Kademlia와 GossipSub을 포함한 실제 libp2p 애플리케이션을 실행하고, topic 참여와 메시지 송수신, 프로토콜·전달 이벤트와 libp2p 스트림 누적 바이트 보고, 설정된 Linux traffic-control 규칙 적용을 담당합니다. |
 | **Network manager / gateway** | Control manager의 Manager 서비스와 standalone gateway | 매 Run 전에 빈 Peer overlay를 교체하고 허용된 Peer HTTP 요청을 고정 제어 서비스로 전달합니다. |
@@ -144,9 +144,9 @@ flowchart TB
     subgraph control["Controller 컨테이너"]
         main["상주 서비스: API, 세션, 큐, journal, 아카이브"]
         run["Run마다 새 OS 프로세스: 스케줄러와 측정 상태"]
-        analysis["예약된 분석·보정마다 새 OS 프로세스"]
+        analysis["분석·Run 지표 보정마다 새 OS 프로세스"]
         main -->|"비공개 IPC와 저장 완료한 원본 위치"| run
-        main -->|"공유 FIFO 접수"| analysis
+        main -->|"배타적 입장"| analysis
         run -->|"제한된 크기의 진행·요약 snapshot"| main
     end
     subgraph host["참여하는 각 Agent 컨테이너"]
@@ -181,7 +181,7 @@ flowchart TB
 
 Controller 인벤토리는 하나의 임시 snapshot lease와 바이트 크기를 제한한 페이지를 사용하므로 IPC frame보다 큰 Node·점수 상태도 전체 필드를 유지합니다. 첫 인벤토리는 전체를 전달하고 이후에는 마지막 적용에 성공한 revision 이후 교체된 Node만 전달하며, Agent와 실험 정보는 항상 전체를 전달합니다. 내용이 완전히 같은 제거 확인 종료 보고는 기존 관측 시각과 Node revision을 유지하며, 실제 payload 변경이나 미확인 정리는 인벤토리에 계속 반영합니다. Node를 삭제하면 전체 인벤토리를 다시 동기화합니다. 페이지 전송이 실패하거나 revision이 일치하지 않으면 자식의 인벤토리와 revision을 모두 유지하므로, 바뀌지 않은 종료 이력을 반복해서 직렬화하거나 디코딩하지 않습니다. 직렬화한 관측은 512 KiB 청크로 보내며 Run·epoch·길이·SHA256을 확인합니다. 전체 전송 상한은 30초이고 더 짧은 호출자 기한을 우선합니다. 부모는 완료한 임시 파일을 저장 잠금 안에서 관측 로그로 나누어 복사합니다. 반환된 실패는 부분 append를 되돌리거나 rollback 오류를 보존합니다. 부모 프로세스·전원 손실까지 관측 append를 완전히 원자적으로 만드는 것으로 기존 보장 범위를 확대하지는 않습니다.
 
-늦게 도착한 유효 이벤트는 원래 Run에 계속 저장합니다. 봉인 원본이 바뀌거나 수신 기간의 시간 경과에 따른 재평가가 필요하면 부모가 공유 실행 큐에 보정 워커를 예약합니다. 새 결과가 완료될 때까지 이전 완료 결과를 유지하며 HTTP·metrics handler에서 과거의 큰 accumulator를 다시 만들지 않습니다. 중복 제거, 최종 지표 게시와 저장 요약의 신선도에도 영구 저장과 크기를 제한한 메모리 캐시가 필요합니다. phase 스케줄러만 옮기면 관측한 메모리 증가 경로가 남습니다.
+Run 지표는 Run 수명 관리의 일부로 자동 계산합니다. 검증한 이벤트 입력이 같으면 메타데이터만 갱신해도 기존 완료 요약을 유지합니다. 늦게 도착한 유효 이벤트는 원래 Run에 저장하며, 필요한 보정과 도달 기한이 지난 지표의 갱신은 반복 회차 사이를 포함한 안전한 Run 경계에서 실험의 기존 실행 슬롯 안에서 처리합니다. 별도 `Refresh run metrics` 큐 항목을 만들거나 실행 중 실험을 중단하지 않습니다. 경계마다 이미 처리 시점이 된 작업의 유한한 목록을 한 번 처리하며 미래 도달 기한을 기다리지 않습니다. 큐를 점유한 작업이 없으면 유휴 Run 유지보수가 계산 프로세스와 비공개 RPC 회수까지 입장을 점유하며, 새 작업은 FIFO 순서를 유지한 채 기다립니다. 보정 실패 시 이전 요약과 재시도 의무를 유지하고, 프로세스 회수가 확인되지 않으면 다음 Run을 막습니다. 메인 서비스의 HTTP·metrics handler에서 과거의 큰 accumulator를 다시 만들지 않습니다.
 
 실행 자원 초기화는 살아 있는 Run Peer, 생성 결과 미확인, 예약 용량, 미전달 Run telemetry, 미회수 워커, 실행 중 RPC callback과 전체 임시 계산 인덱스가 없는 상태입니다. 영구 결과·소유권·fence와 간결한 과거 요약은 보존합니다. Metrics 카드는 유지하며 실시간 실험 값은 초기화하고 완료 측정은 저장 결과와 모니터링 이력에 남깁니다. 근거가 없으면 실패나 정리 대기로 표시하며 초기화 성공으로 간주하지 않습니다. Go heap, RSS, cgroup·커널 캐시는 서로 다른 범위이므로 프로세스 교체가 호스트 메모리 수치의 완전한 일치를 뜻하지 않습니다. 기존 컨테이너 자원 합계와 제한은 메인과 자식 프로세스에 함께 적용합니다.
 
