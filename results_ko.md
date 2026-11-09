@@ -144,6 +144,8 @@ Controller가 로그를 분리하거나 Local → Archived로 이동할 때 파�
 
 최종 수집은 [시나리오 수집 제한](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko) 안에서 Agent의 확인된 로그 대기 응답을 재시도하며 수락한 이벤트를 보존하고 Controller의 수신 확인을 기다립니다. `175 remaining`은 파일 수가 아니라 해당 Run에서 수신 확인되지 않은 이벤트 175개를 뜻합니다. 전달이 회복되면 Run을 정상 완료할 수 있으며 전달 제한 시간이 끝나거나 저장소 오류가 발생하면 `DataState: incomplete`를 유지하고 같은 배치의 남은 회차를 중단합니다. 정리 성공만으로 데이터 완전성을 보장하지 않습니다. 늦은 전달이 이전에 기록한 무결성 경고를 자동으로 지우지는 않습니다. 요청 제한과 이전 Agent 호환성은 [Agent API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko)를 따릅니다.
 
+**Final logs are pending; queued work waits for delivery.**는 기록된 Agent가 미전달 Run 이벤트를 보고했다는 뜻입니다. 컨테이너 정리는 끝났어도 Controller가 최종 전달을 기다릴 수 있습니다. 후속 큐 작업은 이 의무가 해소될 때까지 기다립니다. 결과를 삭제해도 의무를 보존하며 Controller 재시작 시 새로 접수한 작업을 시작하기 전에 정리 의무를 복구합니다. 중단된 기존 큐 예약 자체를 복원한다는 뜻은 아닙니다. 이후 drain에 성공하면 pending 경고는 해제하지만 원래의 데이터 불완전 경고는 보존하므로 새 분석에서 관측 근거를 확인하십시오. [Run 데이터 상태 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#실행-제출-중지와-관측)과 [반복 실험 진단](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#반복-실험과-리소스-압력)을 참고하십시오.
+
 ## 로컬 기록과 NAS 보관
 
 Controller는 `runs/`를 느릴 수 있는 외부 저장소로 취급합니다. 새 실험의 시나리오·상태·telemetry·관측·메모는 **로컬 `<data-dir>/current-run/<run-id>/`**에 기록합니다. NAS에는 `runs/`만 마운트하고 데이터 디렉터리 자체와 `current-run/`은 로컬 영구 저장소에 두십시오. 기존 NAS 결과는 시작 시와 약 1분 간격으로 백그라운드에서 발견하며 큰 로그를 로컬로 다시 복사하지 않습니다. 최초 발견에는 시간이 걸릴 수 있고 화면의 저장소 상태에서 검색 중 여부를 구분합니다.

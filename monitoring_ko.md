@@ -130,6 +130,8 @@ Live `session-window-v1` 지표는 세션 증거를 보존하면서 별도의 le
 
 Agent는 Peer 컨테이너 제거가 확인되면 실패한 프로세스까지 포함해 토폴로지·점수 snapshot을 해제합니다. Controller가 확인한 종료 이력은 최근 64개만 메모리에 남기고 오래된 축약 식별자와 실행 세대 차단 정보는 Agent **로컬** `peer-history/`에 보관합니다. `runs` 아래가 아닙니다. 종료 Peer는 개별 JSON 파일 대신 bbolt DB 파일 하나인 `peer-history/nodes`에 보관하고, `runs/`와 `fences/`에는 실행별 정보만 둡니다. 디스크 키로 조회하며 Controller 재등록 시에도 전체 이력을 Go heap에 다시 올리지 않고 제한된 페이지로 복구합니다. 네트워크 전송 중에는 DB 트랜잭션을 유지하지 않습니다. 미확인 종료 기록과 제거 실패 컨테이너는 버리지 않습니다. 정리를 기다리는 완료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 전달/저장소 복구 전까지 신규 생성에 `503`을 반환하고 기존 Peer는 계속 실행합니다. 중복 ID 및 세대 차단 검사를 유지하려면 Agent 데이터 볼륨을 보존하십시오.
 
+퇴역 Peer DB의 메모리 매핑은 Go heap이 작아도 파일 상주 페이지로 프로세스 RSS를 늘릴 수 있습니다. 프로세스 `RssAnon`/`RssFile` 또는 `smaps_rollup`을 Go heap과 컨테이너의 anonymous/file/cache 값에 대조하십시오. 범위가 겹치므로 합산하지 않습니다. 공유 페이지는 나중에 읽는 프로세스와 다른 cgroup에 과금된 채 남을 수 있습니다([Linux 메모리 소유권](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html#memory-ownership)). RSS가 크다는 사실만으로 Go 누수나 DB 원인을 확정하지 마십시오.
+
 Peer 실패 오류를 `kpl_local_cleanup_pending` 및 여유 용량과 함께 확인하십시오. 실패한 Peer의 제거가 이미 끝났을 수도 있고 정상 중지의 컨테이너 제거가 아직 진행 중일 수도 있습니다. 정리 성공이 원래 프로세스 실패를 지우면 안 됩니다. 이 구분과 용량 반환 규칙은 [종료 동작](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#장애업데이트종료)에 정의합니다.
 
 첫 시작 시 기존 `peer-history/nodes/` JSON을 제한된 batch로 복사·검증하고 경로를 원자적으로 교환하여 DB를 설치합니다. 이 변환에는 rename-exchange를 지원하는 Linux 파일시스템이 필요하며 실패하면 원본을 남기고 시작 오류를 보고합니다. 기존 디렉터리는 `nodes.migrating/`가 되며 유지보수 작업이 DB와 대조하여 일치하는 파일을 회당 최대 128개씩 정리합니다. 재시작 후에도 정리를 이어갑니다. 변환된 `nodes` 경로는 디렉터리를 기대하는 구버전 Agent의 시작을 막아 중복 ID 차단 정보가 조용히 누락되는 것을 방지합니다. 이 형식을 지원하는 Agent를 계속 사용해야 하며 telemetry 전달을 끝내더라도 변환된 이력을 구버전 이미지로 읽을 수는 없습니다.
@@ -143,6 +145,8 @@ Docker CLI helper 그룹은 실패·취소 시 회수하며 상속된 출력 pip
 Agent 시작 오류 `data directory is already in use by another Agent`는 같은 데이터 디렉터리가 이미 잠겨 있음을 뜻합니다. 실행 중 task와 프로세스를 확인한 뒤 중복 인스턴스를 중지하십시오. `agent.lock` 파일의 존재만으로 실행 중인 소유자를 판단할 수 없으며 삭제하면 보호를 우회할 수 있습니다. [Agent 저장소 소유권 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#데이터-저장소와-재시작)을 따르십시오.
 
 수락한 telemetry 본문은 로컬 디스크 spool에 두고 메모리에는 파일 위치/Run 인덱스와 전송할 **최대 5,000개 / 직렬화 기준 1 MiB** 구간만 유지합니다. 개별적으로 유효한 큰 이벤트 하나는 예외적으로 이 구간을 넘을 수 있으나 기존 batch envelope 포함 10 MiB 전송 제한을 따릅니다. 이는 직렬화 데이터 한도이며 Go heap 자체의 상한은 아닙니다. 재시작 복구도 기존 spool 배열을 순차 읽고 이 구간만 적재합니다. 수신 디코딩·저장은 동시 2개로 제한하고, 최대 64개 요청만 본문을 읽지 않은 채 1초까지 기다립니다. 대기열이 가득 차거나 시간이 지나거나 새 batch가 대기량 **50,000개 / 256 MiB**를 넘기면 `503`과 `Retry-After`로 재시도를 요청합니다. 디스크 및 전송 중 이벤트도 대기량에 포함합니다. 가득 찬 동안 새 Peer 배치도 일시 중단하여 churn으로 종료 기록이 계속 늘어나는 것을 막고, 이미 실행 중인 Peer의 최종 증거는 유지하므로 일시적으로 정상 한도를 넘을 수 있습니다. 기존 한도 초과 적체는 삭제하지 않고 전달합니다. 실험 종료 확인은 해당 Run의 디스크 대기량과 전송 중 자료까지 기다리며 재시도 시 이벤트 ID와 순서를 유지합니다.
+
+Agent가 수락하기 전 Peer 버퍼는 대기 이벤트 10,000개와 현재 전송 batch를 별도로 유지하며 큐 전체의 바이트 한도는 없습니다. 따라서 전달 실패가 지속되면 큰 control trace로 인해 Agent의 바이트 한도를 지키면서도 Peer 메모리가 커질 수 있습니다. Peers-only 메모리·전달 유실 근거를 Agent 적체와 함께 확인하십시오. Agent spool 한도는 Peer heap 한도가 아니며 이벤트 수만으로 호스트 OOM을 추정하지 않습니다.
 
 종료 증거의 큐 진입과 telemetry backlog 확인 대기는 Agent 상태 잠금 밖에서 수행합니다. spool 쓰기가 지연되어도 heartbeat snapshot과 다른 Peer의 수명 만료 취소 처리는 계속 가능합니다. 생성 admission은 용량을 예약하기 전에 취소와 Run 세대 차단을 다시 확인합니다. [생성 허용과 정리](https://github.com/k-p2p-lab/kpl-v3/wiki/agent_capacity_ko#생성-허용정리부하)를 참고하십시오.
 
@@ -169,6 +173,24 @@ Agent 메모리 증가 원인을 구분하는 지표도 제공합니다.
 
 **Agent only** working set, `process_resident_memory_bytes`, Go live heap을 비교하십시오. 프로세스 RSS는 낮은데 컨테이너 수치가 크다면 cgroup file/kernel 항목을 확인해야 합니다. 강제 GC로 다른 프로세스 메모리를 해제하거나 커널 사용량 전체를 설명할 수는 없습니다. [메모리 회귀 검증](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_performance_ko#agent-메모리-보관-회귀-검증)은 운영 중 강제 GC 없이 큐 복구·전달 보존을 확인합니다.
 
+### 반복 실험과 리소스 압력
+
+`503`만으로 파일 디스크립터 고갈을 판단할 수 없습니다. 응답 본문·엔드포인트와 기존 Agent 리소스·전달 지표를 함께 확인하고 프로세스·컨테이너·Linux 호스트 전체의 측정 범위를 구분하십시오.
+
+| 관측 | 확인 항목 | 해석 |
+| --- | --- | --- |
+| 신규 Peer 생성에서 telemetry backlog가 가득 찼다고 응답 | `kpl_local_telemetry_queue_events`, `kpl_local_telemetry_backlog_bytes`, 전달·저장 지연 | 수락한 근거를 보존하며 [telemetry 허용 한도](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#내부-cluster-endpoint)를 적용한 상태입니다. FD 한도 증가로 적체가 해소되지는 않습니다 |
+| 종료 근거가 전달 또는 로컬 저장을 기다린다고 응답 | `kpl_local_history_records`, `kpl_local_history_cleanup_errors_total`, 로컬 공간과 `kpl_local_cleanup_pending` | 수신 확인·이력 퇴역·컨테이너 제거를 각각 확인합니다 |
+| Agent `/metrics`는 `503`이지만 health/status는 정상 | 동시 수집과 로컬 spool I/O | Controller와 마찬가지로 각 metrics endpoint에서 동시 수집 두 개를 허용합니다. Agent API와 별도 metrics listener의 제한은 독립적입니다. 클라이언트가 시간 초과되어도 실제 수집 완료까지 슬롯을 유지하며 초과 요청을 거절합니다 |
+| 실행 Peer 수와 함께 FD 증가 | 같은 Agent·프로세스 수명의 `process_open_fds`, `process_max_fds`, `kpl_local_peer_wait_connections` | 활성 Docker 종료 대기는 보통 소켓 하나를 유지합니다. Peer 정리 후 기준값을 비교하며 `FDSize`를 실제 FD 수로 해석하지 않습니다 |
+| 최종 수집에서 Run 로그 잔여 수를 보고 | 해당 잔여 수·Agent 대기열·Controller 수신/저장 진행 | 컨테이너 종료만으로 최종 로그 전달이 입증되지는 않습니다. 영구 대기 의무는 [Run 데이터 상태 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#실행-제출-중지와-관측)을 따릅니다 |
+
+`7/10 ready, 0 failed` 같은 ready barrier 오류에는 Node 자체가 ready여도 소유 Agent가 offline인 경우가 포함될 수 있습니다. starting·stopping·stopped·unknown 기록도 원인일 수 있으며 열 개 모두 준비되었다는 증거가 아닙니다. 시간 초과 진단은 해당 Run/세대/그룹의 상태별 수·응답 불가 소유 Agent·대표 미준비 Node ID를 제한된 개수로 표시합니다. Docker 시작뿐 아니라 Agent heartbeat 경과 시간과 제어 네트워크 연결도 확인하십시오. 단계 제한 시간 증가만으로 응답 없는 Agent가 복구되지는 않습니다.
+
+Agent가 응답하지 않으면 Linux 호스트의 SSH/ping도 실패하는지, Agent API만 사용할 수 없는지 구분하십시오. 같은 시각의 호스트 OOM/cgroup 메모리 이벤트·CPU/IO pressure·디스크 공간/inode·Docker 응답 지연과 Agent health/status/metrics를 각각 대조합니다. 수집기만 막혀 metrics가 실패할 수 있으므로 호스트 장애로 단정하지 않습니다. 현재 프로세스의 `/proc/<pid>/fd` 개수와 `limits`를 확인하고 접근 거절·누락 표본은 0 대신 unavailable로 기록하십시오. Agent/Controller 재시작 시점에서 관측 구간을 나누고 `process_start_time_seconds`로 재시작 효과와 자연 회복을 구분합니다.
+
+pending 로그 플래그는 구체적 근거이며 모든 과거 incomplete 결과를 다시 분류하지 않습니다. drain 성공 시 큐 대기 의무를 해제하되 과거 불완전 경고는 보존합니다. pending Run의 로컬 본문은 유지하고 관련 없는 봉인 완료 Run은 보관할 수 있어 Agent 하나의 정지가 전체 로컬 공간 회복을 막지 않게 합니다. 조사 중에도 수락한 telemetry와 실행 세대·소유권 이력은 보존하십시오.
+
 ### Controller 및 관리 서비스
 
 **Controller & Services**는 별도 Dashboard 탭에서 Controller, Prometheus, Grafana와 자원 수집기의 상태를 표시합니다. Agent 목록은 **Agent Status**에 유지합니다. 두 탭은 표 내부 스크롤 없이 값을 줄바꿈하며 좁은 화면에서는 항목명이 붙은 행 카드로 표시합니다. 각 표 행에는 서비스명과 Docker 호스트, 컨테이너 실행 상태, 호스트 전체를 100%로 계산한 CPU, working-set 메모리, 측정/대상 컨테이너 수가 표시되며 Controller 가동 시간도 제공합니다. **Controller & Services**와 **Agents & Peers** 표는 모두 맨 위에 **Total** 행을 표시합니다. 서비스 메모리는 측정값을 합산하고, 서비스 CPU는 측정된 CPU 사용량 합계를 해당 호스트들의 CPU 용량 합계로 나누며 같은 호스트의 용량을 중복 계산하지 않습니다. 측정 누락이나 부분 측정은 커버리지로 구분합니다. Agent 합계는 전체·Agent만·Peers만 구분을 유지하며 비활성 Agent를 제외합니다. Peer 수와 용량은 활성화된 온라인 Agent만 합산합니다. Running은 Docker 컨테이너의 실행 상태이며 애플리케이션 준비 완료를 보장하지 않습니다. 서비스 중단, 인벤토리 조회 실패, 오래된 수집기 보고를 CPU·메모리 0으로 기록하지 않습니다. 일부만 측정되면 성공한 컨테이너 값을 표시하고, 30초가 지난 보고는 stale로 처리합니다.
@@ -182,6 +204,51 @@ Controller `/metrics`에 `kpl_service_cpu_usage_percent`, `kpl_service_cpu_usage
 기존 **Start measurement / Stop measurement**가 저장하는 같은 구간에 서비스와 Agent/Peer 세 범위가 함께 포함됩니다. 현재 값·최근 이력·구간·요약 CSV는 기존 열을 유지하고 `entity_type`, `service`, `node_id`, `node_name`을 뒤에 추가합니다. Agent 행은 `entity_type=agent` (현재 합계는 `agent_total`), 서비스 행은 `service`이며 Agent 식별자 열은 비워 둡니다. 이력은 안정적인 노드 ID를 사용하고 `node_name`은 비워 둡니다. 유형·서비스·노드·범위를 함께 구분해야 하며 `scope=third_party`가 같다고 서로 다른 서비스를 합치거나, 다른 호스트의 CPU 백분율을 더하거나, 중복되는 Agent 세 범위를 더하면 안 됩니다. 실행·보고 상태는 단위가 `boolean`인 이력 지표이며 평균은 확보된 scrape 표본 중 1의 비율입니다. 정확한 가동률이 아니고 수집 공백은 누락으로 남습니다.
 
 KPL 이미지를 다시 빌드·게시하고 스택을 재배포하면 수집기, 서비스 컨테이너 라벨, Controller 지표, 버전이 갱신된 Grafana 설정이 함께 적용됩니다. 기존 구간은 유지되지만 서비스 이력은 업데이트 이후 scrape부터 쌓입니다. 수집기는 위 라벨이 있는 Swarm 컨테이너가 필요하며 수집기가 없는 단독·사용자 정의 배포에서는 서비스 값을 제공하지 않습니다. 로그는 `kpl swarm logs resource-monitor --tail 100`으로 확인합니다.
+
+## 런타임 상태 로그와 장애 자료 수집
+
+Controller와 Agent는 시작 직후와 60초마다 구조화된 `runtime health` 레코드를 표준 출력에 기록하며 별도 설정 옵션은 추가하지 않습니다. Dashboard·Prometheus scrape·telemetry spool·애플리케이션 상태 잠금과 독립적으로 프로세스의 Go 런타임과 읽을 수 있는 Linux 프로세스 카운터를 측정합니다. HTTP 수집기가 막혔을 때 별도의 관측 경로를 제공합니다. 기존 서비스의 logger와 출력 경로를 공유하므로 출력 막힘·프로세스 장애·호스트 장애가 발생하면 이 기록도 중단될 수 있습니다. 미지원 또는 읽지 못한 값은 생략하고 `unavailable` 배열에 해당 필드 이름을 남기며 실제로 측정한 0은 유지합니다. 수집을 위해 GC를 강제하거나 profile·환경변수·인증 정보를 덤프하지 않으며 호스트 cgroup·pressure 진단에는 별도 호스트 관측이 필요합니다.
+
+| 필드 | 해석 |
+| --- | --- |
+| `role`, `pid`, `sampledAt`, `observerStartedAt`, `observerUptimeSeconds` | 역할·프로세스 식별자, UTC 측정 시각, 진단 loop의 시작·경과 시간입니다. Observer uptime은 프로세스 uptime이 아닙니다 |
+| `version`, `sourceRevision`, `sourceModified`, `goVersion`, `binaryHash`, 선택 필드 `buildTime` | 빌드 식별 정보이며 task·프로세스 변경 전후를 비교할 때 사용합니다 |
+| `goHeapObjectsBytes`, `goHeapLiveBytes`, `goHeapGoalBytes`, `goHeapObjects`, `goAllocBytesTotal`, `goMemoryTotalBytes`, `goHeapReleasedBytes` | 현재 Go heap·런타임 수치와 누적 할당량입니다. 누적 할당량은 현재 보유 메모리가 아니며 live heap은 마지막 GC 기준입니다 |
+| `goGoroutines`, `goGCCycles`, `goGCCPUSeconds` | 고루틴 수, 완료된 GC 횟수, 누적 GC CPU 수치입니다 |
+| 선택 필드 `rssBytes`, `rssAnonBytes`, `rssFileBytes`, `rssShmemBytes`, `openFDs`, `maxOpenFDs`, `hardMaxOpenFDs` | Linux 프로세스 상주 메모리, 실제 열린 FD 수와 soft/hard FD 한도입니다. 호스트 전체나 모든 Peer 컨테이너의 수치가 아닙니다 |
+| 선택 필드 `cpuUserTicks`, `cpuSystemTicks`, `clockTicksPerSecond`, `processStartedAt`, `processUptimeSeconds` | Linux CPU 카운터 단위는 tick입니다. 검증한 경우에만 tick 주파수와 실제 프로세스 시작·경과 시간을 제공하므로 주파수를 가정하거나 observer uptime으로 대신하지 마십시오 |
+
+이 logger를 포함한 이미지를 배포한 시점부터 기록하며 이전의 관측 공백을 채우지는 않습니다. 구버전 이미지에 해당 기록이 없다는 사실만으로 프로세스 장애를 판단하지 마십시오.
+
+
+가능하면 서비스를 재시작하기 전, 장애 직후 Swarm manager에서 다음 자료를 수집하십시오. `bin/kpl`이 있는 소스 checkout에서 실행하며 배포 상태와 기존 로그를 읽는 명령입니다.
+
+```bash
+date -u '+%Y-%m-%dT%H:%M:%SZ' > collected_at_utc.txt
+bin/kpl version > version.txt 2>&1
+bin/kpl swarm status > swarm_status.txt 2>&1
+bin/kpl swarm logs controller --tail 3000 > controller.log 2>&1
+bin/kpl swarm logs agent --tail 3000 > agent.log 2>&1
+bin/kpl swarm logs resource-monitor --tail 3000 > resource_monitor.log 2>&1
+bin/kpl swarm access
+```
+
+로그 명령은 Docker 시각과 task 식별자를 함께 출력하므로 서로 다른 호스트·프로세스 수명의 기록을 구분할 수 있게 접두부를 유지하십시오. `--tail` 기본값은 100이며 양의 정수 또는 `all`을 받습니다. 첫 보고에는 범위를 제한한 수집을 권장합니다. 기존 로그를 한 번 읽으며 이후 출력을 계속 구독하지 않습니다. `--context`는 별도의 `access`·`auth` 파일 로그에만 적용하고 서비스 로그에는 사용할 수 없습니다. `swarm access`의 URL은 설정된 주소이며 연결 확인 결과는 아닙니다.
+
+**Agent Status → Resource history → Export → History CSV**와 **Summary CSV**에서 장애를 포함하는 구간을 내려받으십시오. 로그인한 브라우저에서 `/api/v1/agents/resources/history?range=1h&format=csv`와 여기에 `&kind=summary`를 붙인 주소도 사용할 수 있으며 `range`는 1분부터 24시간까지 허용합니다. 기존 CPU·메모리·컨테이너·서비스 자원 이력을 내보내며 프로세스 FD 수·고루틴·telemetry 적체는 포함하지 않습니다. 이 값은 Prometheus에서 별도로 보존하고 `process_start_time_seconds`, `process_cpu_seconds_total`, `process_open_fds`, `process_max_fds`, `process_resident_memory_bytes`, `go_memstats_heap_alloc_bytes`, `go_goroutines`, `kpl_local_telemetry_queue_events`, `kpl_local_telemetry_backlog_bytes`, `kpl_local_cleanup_pending`과 대상 scrape 상태를 포함하십시오. 현재 `/metrics` 응답은 표본 하나이며 누락된 과거 이력을 대신하지 않습니다. 다운로드 실패나 scrape 공백을 0으로 바꾸지 마십시오.
+
+호스트 자체가 응답하지 않았다면 해당 시각의 커널·Docker daemon journal도 필요합니다. 해당 호스트에서 다음 명령으로 최근 30분을 읽고 장애 및 재시작 시각을 포함하도록 범위를 조정하십시오.
+
+```bash
+sudo journalctl -k --since '-30min' --no-pager > kernel.log 2>&1
+sudo journalctl -u docker.service --since '-30min' --no-pager > docker_daemon.log 2>&1
+```
+
+커널 journal은 기본적으로 현재 boot를 조회합니다. 장애 뒤 호스트가 재부팅됐다면 `journalctl --list-boots`로 해당 boot를 찾고 커널 명령에 `-b -1` 또는 일치하는 boot ID와 적절한 시간 범위를 지정하십시오. 이전 boot journal이 없다는 사실은 관측 누락이며 OOM이나 커널 장애가 없었다는 증거가 아닙니다.
+
+수집 파일과 함께 장애 시각·시간대, 대상 Agent/호스트와 Run ID, HTTP 오류 원문, 프로세스·호스트 재시작 시각을 전달하십시오. 아직 응답하지 않는 호스트의 현재 프로세스 카운터는 수집할 수 없으므로 마지막 관측과 누락 구간을 구분합니다. 설정 파일·Docker 환경변수 덤프·인증 파일·원본 실험 payload·Agent spool 전체 대신 문제와 관련된 시간 구간을 공유하십시오.
+
+런타임 상태 레코드는 서비스의 Docker logging driver와 보존 정책을 따르며 결과 아카이브나 별도 KPL 로그 파일로 복사하지 않습니다. Swarm 서비스 로그의 보존은 회전하는 [웹 접근 로그](#웹-접근인증-로그)와 별개입니다. 스택의 Prometheus 이력은 `prometheus-data`에 두고 15일 또는 5 GB 중 먼저 도달한 한도까지 보존합니다([보존과 운영](#보존과-운영)). 재시작이나 자료 수집으로 처음부터 기록하지 않았거나 이미 회전 삭제한 관측을 복원할 수는 없습니다.
 
 ## 웹 접근·인증 로그
 

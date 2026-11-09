@@ -130,6 +130,8 @@ These changes do not cap the entire Controller heap: run measurement evidence re
 
 The Agent releases topology/score snapshots once a Peer container is confirmed removed, including failed Peer processes. Acknowledged terminal history is reduced to the most recent 64 records; older compact identities and evicted run fences stay in the Agent's **local** `peer-history/` directory. It is not under `runs`. Retired Peers share one bbolt database file, `peer-history/nodes`, instead of one JSON file per Peer; `runs/` and `fences/` still contain per-run metadata. Lookup uses a disk-backed key, and Controller re-registration replays bounded pages without loading every historical record into the Go heap or holding a database transaction during a network send. Pending acknowledgements and failed container removal are never discarded. If completed records awaiting retirement or termination markers waiting for event-queue space reach 4,096, new admission pauses with `503` until delivery/storage recovers; existing Peers continue. Keep the Agent data volume to preserve retired-ID and generation checks.
 
+A memory-mapped retired-Peer database can add resident file pages while the Go heap stays small. Compare process `RssAnon`/`RssFile` or `smaps_rollup` with Go heap and the container’s anonymous/file/cache counters. These scopes overlap and must not be added. Shared pages can remain charged to a different cgroup from a later reader; see [Linux memory ownership](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html#memory-ownership). A large RSS alone does not identify a Go leak or prove the database is responsible.
+
 Correlate Peer failure errors with `kpl_local_cleanup_pending` and available capacity. A failed Peer can already be fully removed, while a normal stop can still be waiting for container removal. Successful cleanup must not erase the original process failure. The distinction and capacity-release rule are defined in [shutdown behavior](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#failures-updates-and-shutdown).
 
 At first startup, existing `peer-history/nodes/` JSON records are copied in bounded batches, validated, and installed as the database using an atomic path exchange. This conversion requires a Linux filesystem with rename-exchange support; on failure, the original files remain and startup reports the error. The old directory becomes `nodes.migrating/`; maintenance compares records with the database and removes at most 128 matching files per pass. A restart resumes this cleanup. The converted `nodes` path deliberately blocks older Agents that expect a directory, preventing silent loss of duplicate-ID protection. Keep using an Agent that supports this format; draining telemetry alone does not make the converted history compatible with older images.
@@ -143,6 +145,8 @@ Docker CLI helper groups are reclaimed on failure or cancellation, with bounded 
 An Agent startup error `data directory is already in use by another Agent` indicates that the same data directory is already locked. Inspect running tasks and processes before stopping a duplicate. The presence of `agent.lock` alone does not identify a live owner, and deleting it can bypass the protection. Follow the [Agent storage ownership contract](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#data-storage-and-restart).
 
 Accepted telemetry payloads stay in the local disk spool. RAM retains an offset/run index plus a forwarding window of at most **5,000 events / 1 MiB of serialized events**; one individually valid large event may exceed that window, up to the existing 10 MiB forwarding limit including the batch envelope. This is an encoded-data budget, not a Go heap limit. Recovery streams legacy spool arrays and loads only this window. Two requests may decode/admit telemetry concurrently. Up to 64 additional requests wait without decoding for at most one second to absorb short bursts. New batches receive `503` with `Retry-After` when the undecoded wait queue is full or expires or the pending backlog would exceed **50,000 events / 256 MiB**. Pending disk and in-flight events both count. A full backlog also pauses new Peer admission, preventing continued churn from accumulating unlimited termination records; already-running Peers retain their final evidence, so those records can temporarily exceed the normal cap. Existing oversized backlogs are preserved and drained. Run completion waits for that run's disk backlog as well as active delivery; retries preserve event identities and order.
+
+The Peer buffer before Agent admission has a separate limit of 10,000 queued events plus the current send batch. It has no queue-wide byte budget. Large control traces can therefore consume substantial Peer memory during sustained delivery failures even while the Agent's byte budget is respected. Compare Peers-only memory and delivery loss evidence with Agent backlog; the Agent spool budget is not a Peer heap limit. Do not infer host OOM from event count alone.
 
 Queuing termination evidence and waiting for telemetry backlog checks happen outside the Agent state lock. A slow spool write therefore leaves heartbeat snapshots and other Peers' lifetime cancellations available. Creation admission checks cancellation and run fences again before reserving capacity; see [admission and cleanup](https://github.com/k-p2p-lab/kpl-v3/wiki/agent_capacity#admission-cleanup-and-load).
 
@@ -169,6 +173,24 @@ An initial rise after the first experiment can include runtime stacks, connectio
 
 Compare **Agent only** working set against `process_resident_memory_bytes` and Go live heap. A low process RSS with a high container reading calls for inspecting the cgroup file/kernel counters; forcing Go GC cannot free other processes' memory or explain all kernel charges. The [memory regression](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_performance#agent-memory-retention-regression) checks queue recovery and delivery without relying on production GC forcing.
 
+### Repeated runs and resource pressure
+
+A `503` does not by itself identify file-descriptor exhaustion. Correlate the response body and endpoint with the Agent's existing resource and delivery metrics. Preserve the distinction between a process, its container and the whole Linux host.
+
+| Observation | Check | Interpretation |
+| --- | --- | --- |
+| New Peer admission says telemetry backlog is full | `kpl_local_telemetry_queue_events`, `kpl_local_telemetry_backlog_bytes`, and delivery/storage latency | The Agent is retaining accepted evidence and applying the [telemetry admission limits](https://github.com/k-p2p-lab/kpl-v3/wiki/api#internal-cluster-endpoints). Increasing FD limits does not drain it |
+| Admission says terminal evidence awaits delivery or local storage | `kpl_local_history_records`, `kpl_local_history_cleanup_errors_total`, local disk space and `kpl_local_cleanup_pending` | Confirm acknowledgement, history retirement and container removal separately |
+| Agent `/metrics` returns `503` while health/status still work | Concurrent scrapes and local spool I/O | Each metrics endpoint allows two in-flight collections, just like the Controller. The Agent's API and separate metrics listener have independent limits. A timed-out collection keeps its slot until it actually returns; excess scrapes are refused |
+| FD count grows with active Peers | `process_open_fds`, `process_max_fds`, and `kpl_local_peer_wait_connections` on the same Agent/process lifetime | Each active Docker exit wait normally holds one socket. Compare the baseline after Peer cleanup; `FDSize` is allocated table capacity, not an open-FD count |
+| Final collection reports remaining Run logs | The pending-log count, Agent queue and Controller ingest/storage progress | Container exit does not establish final log delivery. The [Run data-state contract](https://github.com/k-p2p-lab/kpl-v3/wiki/api#submit-stop-and-observe-runs) defines the persistent pending obligation |
+
+A ready-barrier message such as `7/10 ready, 0 failed` can include Node records marked ready whose owning Agent is offline. It can also include starting, stopping, stopped or unknown records. It is not evidence that all ten were successfully prepared. Timeout diagnostics identify bounded state counts, offline owners and representative unready Node IDs for that Run/generation/group. Check Agent heartbeat age and control-network reachability as well as Docker startup. Increasing a phase timeout cannot restore an unreachable Agent.
+
+When an Agent appears unresponsive, establish whether SSH/ping to its Linux host also fails or only the Agent API is unavailable. Correlate the timestamp with host OOM/cgroup memory events, CPU/IO pressure, disk space/inodes, Docker response latency, and Agent health/status/metrics separately. A metrics failure can be a blocked collector without implying host failure. Inspect the current process's `/proc/<pid>/fd` count and `limits`; record permission errors or missing samples as unavailable, rather than zero. Split observations at Agent/Controller process restarts and use `process_start_time_seconds` to avoid interpreting a restart as natural resource recovery.
+
+The pending-log flag is specific evidence, not a reinterpretation of every old incomplete result. Its successful drain clears the queue obligation while preserving the historical incomplete warning. Pending Runs retain their local payload; other sealed Runs remain eligible for archival so a stalled Agent does not prevent all local-space recovery. Keep accepted telemetry and generation/ownership history intact while investigating.
+
 ### Controller and supporting services
 
 **Controller & Services** is a separate Dashboard tab showing the Controller, Prometheus, Grafana, and resource collectors. The Agent fleet remains in **Agent Status**. Both tabs wrap resource values and use labelled row cards on narrow screens, without internal table scrolling. Each table row identifies the service and Docker host, container running state, host CPU percentage, working-set memory, and measured/expected container count. The Controller uptime is also displayed. Both **Controller & Services** and **Agents & Peers** start their tables with a **Total** row. Service memory is summed; service CPU divides the summed measured CPU usage by the combined CPU capacity of the measured hosts, counting each host only once. Coverage indicates missing or partial measurements. Agent totals retain the combined, Agent-only, and Peer-only scopes and exclude disabled Agents; Peer counts and capacity include enabled, online Agents only. Running means Docker observed a running container; it does not assert application readiness. A stopped service, unavailable inventory, or stale collector report does not produce a zero CPU/memory measurement. Partial samples retain available containers, and reports become stale after 30 seconds.
@@ -182,6 +204,51 @@ The Controller `/metrics` endpoint adds `kpl_service_cpu_usage_percent`, `kpl_se
 **Start measurement / Stop measurement** now includes these services in the same saved interval as all three Agent/Peer scopes. Current, recent-history, interval, and summary CSVs retain their existing columns and append `entity_type`, `service`, `node_id`, and `node_name`. Agent rows use `entity_type=agent` (current totals use `agent_total`); service rows use `service` and leave Agent identity columns empty. History uses stable node IDs and leaves `node_name` empty. Group by entity type, service, node and scope; do not merge two services because both have `scope=third_party`, sum percentages across hosts, or add the three overlapping Agent scopes. Running and report freshness are history metrics with unit `boolean`; their mean is the fraction of available scrape samples with value 1, not an exact uptime percentage. Gaps remain missing.
 
 Rebuild/publish the KPL image and redeploy the stack to install the new collector, service container labels, Controller gauges, and versioned Grafana config together. Existing intervals remain usable, but service history begins only after the upgraded Controller is scraped. The collector requires Swarm containers and the labels described above; standalone/custom deployments without it show unavailable service samples. Inspect it with `kpl swarm logs resource-monitor --tail 100`.
+
+## Runtime health logs and incident collection
+
+The Controller and Agent write a structured `runtime health` record to standard output immediately at startup and every 60 seconds, with no new configuration option. These snapshots sample the process's Go runtime and readable Linux process counters independently of the Dashboard, Prometheus scrapes, telemetry spool and application-state locks. They provide a second observation path when an HTTP collector is stalled. They share the service's existing logger and output sink, so blocked output, process failure or host failure can also interrupt these records. Unsupported or unreadable values are omitted and their field names appear in `unavailable`; a measured zero stays zero. Collection does not force GC, capture profiles, or dump environment variables and credentials; host cgroup/pressure diagnosis still requires separate host observations.
+
+| Fields | Interpretation |
+| --- | --- |
+| `role`, `pid`, `sampledAt`, `observerStartedAt`, `observerUptimeSeconds` | Role and process identity, UTC sample time, and the diagnostic loop's start/uptime. Observer uptime is not process uptime |
+| `version`, `sourceRevision`, `sourceModified`, `goVersion`, `binaryHash`, optional `buildTime` | Build identity; compare it across task and process changes |
+| `goHeapObjectsBytes`, `goHeapLiveBytes`, `goHeapGoalBytes`, `goHeapObjects`, `goAllocBytesTotal`, `goMemoryTotalBytes`, `goHeapReleasedBytes` | Current Go heap/runtime accounting and cumulative allocation. Cumulative allocation is not retained memory; live heap refers to the most recent GC |
+| `goGoroutines`, `goGCCycles`, `goGCCPUSeconds` | Goroutine count, completed GC cycles and cumulative GC CPU accounting |
+| Optional `rssBytes`, `rssAnonBytes`, `rssFileBytes`, `rssShmemBytes`, `openFDs`, `maxOpenFDs`, `hardMaxOpenFDs` | Linux process resident memory, actual open FD count and soft/hard FD limits. These describe the process, not the whole host or all Peer containers |
+| Optional `cpuUserTicks`, `cpuSystemTicks`, `clockTicksPerSecond`, `processStartedAt`, `processUptimeSeconds` | Linux CPU counters in ticks. Tick frequency and actual process start/uptime are included only when verified; do not assume a clock frequency or substitute observer uptime |
+
+These records start after deploying an image that contains this logger. They do not fill historical gaps, and an older image without these records does not by itself indicate a process failure.
+
+
+Collect the following from the Swarm manager soon after a failure, before restarting services when possible. Run the commands from the source checkout containing `bin/kpl`; they read deployment state and logs.
+
+```bash
+date -u '+%Y-%m-%dT%H:%M:%SZ' > collected_at_utc.txt
+bin/kpl version > version.txt 2>&1
+bin/kpl swarm status > swarm_status.txt 2>&1
+bin/kpl swarm logs controller --tail 3000 > controller.log 2>&1
+bin/kpl swarm logs agent --tail 3000 > agent.log 2>&1
+bin/kpl swarm logs resource-monitor --tail 3000 > resource_monitor.log 2>&1
+bin/kpl swarm access
+```
+
+The log command includes Docker timestamps and task identities; keep these prefixes so records from different hosts and process lifetimes remain distinguishable. `--tail` defaults to 100 and accepts a positive integer or `all`; bounded collection is preferable for the initial report. The command reads existing logs once and does not follow future output. `--context` applies only to the separate `access` and `auth` file-log commands, not service logs. The URLs from `swarm access` are configured addresses, not connectivity checks.
+
+Use **Agent Status → Resource history → Export → History CSV** and **Summary CSV** for a window covering the incident. Authenticated browser downloads are also available at `/api/v1/agents/resources/history?range=1h&format=csv` and the same URL with `&kind=summary`; `range` accepts 1 minute through 24 hours. These exports contain the existing CPU, memory, container and service resource history. They do not include process FD counts, goroutines or telemetry backlog. Preserve those time series separately from Prometheus, including `process_start_time_seconds`, `process_cpu_seconds_total`, `process_open_fds`, `process_max_fds`, `process_resident_memory_bytes`, `go_memstats_heap_alloc_bytes`, `go_goroutines`, `kpl_local_telemetry_queue_events`, `kpl_local_telemetry_backlog_bytes` and `kpl_local_cleanup_pending`, along with target scrape status. A current `/metrics` response is one sample, not the missing history. Do not replace failed downloads or scrape gaps with zeroes.
+
+For a host that stopped responding, also collect its kernel and Docker daemon journal around the incident. On that host, the following reads the preceding 30 minutes; adjust the window to include the failure and any restart.
+
+```bash
+sudo journalctl -k --since '-30min' --no-pager > kernel.log 2>&1
+sudo journalctl -u docker.service --since '-30min' --no-pager > docker_daemon.log 2>&1
+```
+
+Kernel journal collection defaults to the current boot. If the host rebooted after the failure, use `journalctl --list-boots` to select the incident's boot and repeat the kernel command with `-b -1` (or the matching boot ID) and an appropriate time window. An unavailable previous-boot journal is missing evidence, not evidence that no OOM or kernel failure occurred.
+
+Include the incident time and timezone, affected Agent/host and Run IDs, exact HTTP error, and process/host restart times with the files above. A host that is still unreachable cannot supply current process counters; keep its last observations and the missing interval. Share the relevant time window rather than configuration files, Docker environment dumps, credential files, raw experiment payloads or the whole Agent spool.
+
+Runtime health records use the service's Docker logging driver and its retention policy; they are not copied to the result archive or a dedicated KPL log file. Swarm service log retention is separate from the rotating [web access logs](#web-access-and-authentication-logs). The stack's Prometheus history resides in `prometheus-data` and is retained for 15 days or 5 GB, whichever is reached first; see [retention and operation](#retention-and-operation). Neither a restart nor collecting this bundle restores observations that were never recorded or already rotated out.
 
 ## Web access and authentication logs
 
