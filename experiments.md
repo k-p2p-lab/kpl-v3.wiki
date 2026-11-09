@@ -56,7 +56,7 @@ Initial submissions, retries, continuations and extensions all use a local `resu
 
 The browser retains an initial submission key until a successful response. Retrying the same input after a lost response reuses the accepted group rather than creating another one. For automation, supply and reuse `Idempotency-Key` as described in the API guide.
 
-Current-attempt ownership also survives individual result deletion. Deleting the newest retry leaves a missing iteration; an older failed attempt stays under **Previous attempts** and cannot silently become current again. Repair or restore the missing result before extending that group. A corrupt group journal makes that group unavailable and is reported in Controller logs, while other groups remain usable.
+Current-attempt ownership also survives individual result deletion. Deleting the newest retry leaves a missing iteration; an older failed attempt stays under **Previous attempts** and cannot silently become current again. **Retry from run** can run missing iterations from retained batch inputs, using new Run IDs and observations. This does not restore lost results. Finish missing iterations before extending the group. Back up `result-groups/<batch-id>/replay.json` with `batch.json`; it holds one saved scenario and its SHA-256 plus resolved iteration seeds. Legacy groups need matching saved input from surviving attempts. If no scenario remains or an automatically generated seed was not retained for a missing iteration, its row explains which input must be restored. The editable scenario library is never substituted. A corrupt group journal blocks that group and is reported in Controller logs while other groups remain usable.
 
 ## Stop a run or batch
 

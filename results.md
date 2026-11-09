@@ -40,7 +40,11 @@ The CSV and JSON exports reuse the latest available completed analysis for each 
 
 Check result sets or use the group checkboxes, then open **Actions**. **Start analysis** snapshots the selected Run IDs, expanding batches to their currently listed individual Runs and previous attempts without duplicates. Review the preview and choose **Queue analyses**. Existing queued/running jobs and valid completed analysis are reused; failed analysis can be requested again. Analysis of a queued/running experiment waits in the shared execution queue. Batch means remain a separate **Analyze batch mean** action, and a forced recomputation still uses **Reanalyze**.
 
-**Retry unfinished runs** targets current batches with a failed, canceled or interrupted attempt, including interrupted records that never started. A selected current unfinished Run refers to its batch: the preview includes that batch's unfinished failed/interrupted/canceled iterations, not just that one row. Completed iterations and previous attempts are preserved, and retries receive new Run IDs. Previous/superseded attempts, completed-only selections, active batches and incomplete or unreadable batch metadata are skipped. The action is available for a nonempty selection while the library is ready; the preview identifies eligible and skipped items. Review the scope and choose **Queue retries**. The server also refuses a retry while affected Run/batch analysis is active.
+**Retry unfinished runs** targets current failed, canceled, interrupted or missing iterations, including interrupted records that never started. Selecting one current unfinished Run refers to its batch; the preview includes all its unfinished iterations. Available completed results and previous attempts are preserved, and retries receive new Run IDs. Previous/superseded attempts, completed-only selections, active batches and inconsistent metadata are skipped. Review the scope and choose **Queue retries**. The preview explains why missing saved inputs cannot be replayed. Affected Run/batch analyses also block retries.
+
+Missing result directories or metadata appear as **missing**, including a batch whose individual results have all disappeared if its durable group record remains. Retry uses `result-groups/<batch-id>/replay.json`: one saved scenario, its SHA-256, and resolved seeds for each iteration. Existing groups can recover from matching scenarios and seeds in surviving current or previous attempts. A nonzero scenario seed can fill an unknown legacy seed. If the scenario is gone or a `seed: 0` generated seed was never retained for that iteration, the row names the missing input; the editable scenario library is never used as a substitute. Existing but unreadable metadata must be repaired before retrying.
+
+Retry creates new observations and does not restore missing logs or measurements. Missing rows are excluded from raw ZIP downloads, individual analysis and contributing sample counts. A retained completed batch analysis remains available as a saved chart preview and JSON download, even with no surviving raw results; these views do not enqueue analysis of missing data. Deleting the batch also removes replay inputs. Lost old Run IDs reject late telemetry and runtime writes; unlike explicit deletion, this write fence allows restored previous-attempt files to be read, downloaded and analyzed.
 
 Submissions use the existing authenticated per-Run analysis and batch retry APIs, in order. The dialog distinguishes confirmed admissions/reuse, skipped items, failures, uncertain outcomes and items not yet submitted. A full analysis queue can leave a partial submission; inspect the report and use **Retry remaining** after capacity is available. Confirmed items are not submitted again within that preview. **Stop submitting** affects browser requests and undispatched items only; accepted server work continues. A timeout, transport error or uncertain server response is not retried automatically: inspect **Exp Progress → Execution queue** and refresh results before making a new selection. Closing the page does not submit the remaining items. See the [background analysis API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#background-analysis) for admission limits.
 
@@ -205,17 +209,18 @@ Preserve the entire Controller data directory, including hidden entries:
 | `scenarios/` | Reusable scenario library |
 | `library-groups.json` | Shared groups and memberships for saved scenarios and result sets |
 | `library-group-admission.json` | Temporary local record for recovering an interrupted result group assignment; preserve when present |
-| `result-groups/` | Batch notes, committed totals, admission journals, current-attempt ownership and deleted-attempt outcomes |
+| `result-groups/` | Batch notes, committed totals, admission journals, current-attempt ownership, deleted-attempt outcomes and saved replay inputs |
 | `run-ownership/` | Durable Agent ownership used for Peer cleanup after restart or attempt deletion |
 | `runtime-retired/` | Confirmed runtime retirement and old Node identities used for late lifecycle fencing |
 | `cleanup-pending/` | Pending Peer cleanup obligations that survive result deletion; cleared only after confirmed cleanup |
 | `run-submissions/` | Initial submission receipts used to prevent duplicate execution |
 | `batch-analyses/` | Saved repetition means |
 | `agent-capacities.json` | Per-Agent capacity overrides keyed by Agent ID |
-| `host-availability.json` | Swarm host placement holds retained across Agent replacement and host reboot |
+| `host-availability.json` | Swarm host placement holds, reboot ownership and previous participation settings used for automatic restoration |
 | `host-reboot-fences.json` | Possible reboot dispatch identities that prevent old-boot reuse after cancellation or Controller restart |
 | `host-reboots/` | Saved host reboot requests, immutable targets and observed outcomes |
 | `.deleted-results/` | Deletion markers that prevent late telemetry recreating removed runs |
+| `.lost-result-writes/` | Runtime write fences for missing attempts; restored source files remain readable |
 | `logs/` | Rotating access and authentication history |
 
 If group assignment is interrupted, Controller startup checks the local batch commit record. It preserves the current membership of an accepted batch and rolls back the pending assignment of a batch that was not accepted. It then removes `library-group-admission.json`; later manual moves or group deletion are preserved. An unreadable recovery or batch record stops startup with an error so the Controller does not guess which assignment to keep.
