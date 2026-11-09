@@ -47,9 +47,9 @@ Race 검사는 `check`와 별도로 실행합니다.
 kpl dev test race
 ```
 
-Race 명령은 `GORACE=atexit_sleep_ms=0`을 설정합니다. Agent 검사는 Docker를 모의하려고 테스트 실행 파일을 반복 실행하므로 race 탐지를 유지하면서 자식 프로세스의 종료 지연을 줄입니다. 네이티브 Swarm과 Agent 부트스트랩 검사는 Docker 응답을 모의합니다.
+Race 명령은 `GORACE=atexit_sleep_ms=0`과 큰 상태·반복 하위 프로세스 회귀를 위한 패키지별 300초 제한을 설정합니다. 이는 검사 예산이며 실험 timeout이 아닙니다. Agent 검사는 Docker를 모의하려고 테스트 실행 파일을 반복 실행하므로 race 탐지를 유지하면서 자식 프로세스의 종료 지연을 줄입니다. 네이티브 Swarm과 Agent 부트스트랩 검사는 Docker 응답을 모의합니다.
 
-수명 관리 회귀 검사는 취소, 명령 출력 pipe를 보유한 자손, Peer 정리 실패 복구, Agent 데이터 디렉터리의 중복 소유와 프로세스 재시작 후 수락한 telemetry의 재전송을 다룹니다. Docker 응답을 모의하고 로컬 helper 프로세스를 사용하므로 통과가 실제 Swarm이나 NAS의 동작을 입증하지는 않습니다.
+수명 관리 회귀 검사는 취소, 명령 출력 pipe를 보유한 자손, Peer 정리 실패 복구, Agent 데이터 디렉터리의 중복 소유와 재시작 후 수락한 telemetry 재전송을 다룹니다. Run 워커 검사는 실제 OS 자식으로 매 Run 경계의 제거·최종 ACK·비공개 RPC 작업 종료·PID 교체·임시 상태 해제를 확인합니다. 생성 중 자식 종료, 큰 상태의 페이지 전달, 메모리 캐시 없는 과거 요약과 write-ahead journal 복구도 검사합니다. Linux의 `cmd/kpl-master` 통합 검사는 운영 실행 파일을 빌드하고 로컬 HTTP fixture로 기본 비공개 dispatcher를 실행합니다. Docker·저장소 응답은 모의하므로 통과가 실제 Swarm이나 NAS 동작을 입증하지는 않습니다. [초기화 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko#run별-프로세스-수명)을 참고하십시오.
 
 Linux에서 초기화된 `agent.Server`는 종료할 때까지 데이터 디렉터리를 단독 소유합니다. `Run`은 반환할 때 Server를 닫습니다. `Run` 없이 `agent.New`를 사용하는 호출자는 테스트를 포함하여 작업과 producer가 끝난 뒤 `Close`를 호출해야 하며, 독립 Server에는 서로 다른 임시 데이터 디렉터리를 사용하십시오. 잠금과 배포 순서는 [Agent 저장소 소유권](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#데이터-저장소와-재시작)에 정의합니다. 인스턴스를 겹쳐 실행하려고 `agent.lock`을 제거하지 마십시오.
 

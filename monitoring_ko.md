@@ -84,9 +84,9 @@ Grafana 세션 패널에는 Run 필터만 적용하고 백분율 평균이 아�
 
 전체 `deliver`에는 로컬 수신도 포함되므로 발행 수로 나누어 도달률을 구하지 않습니다. TCP 재전송은 패킷 손실을 지연으로 바꿀 수 있습니다. [지표 정의와 수식](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko)을 확인하십시오. 늦은 배치가 기간 gauge와 histogram 버킷을 정정할 수 있어 `rate`/`increase` 대신 직접 조회합니다. Grafana 지연은 실험 전체 누적 분위수이며 선택 시간 범위만의 분위수가 아닙니다.
 
-누적 카운터는 최근 300개 웹 이벤트 버퍼와 독립적입니다. Controller 프로세스가 재시작되면 카운터가 초기화되며 과거 `events.jsonl`을 자동 재생하지 않습니다. Prometheus에 이미 저장된 시계열은 유지되고 `rate`/`increase`는 관측된 카운터 재설정을 처리합니다. 단, scrape 전에 사라진 이벤트나 telemetry 전송 실패를 복구하는 기능은 아닙니다. `increase`는 scrape 표본으로 추정한 구간 증가량이므로 누적 정수 이벤트 수와 항상 정확히 일치하지는 않습니다.
+누적 카운터는 최근 300개 웹 이벤트 버퍼와 독립적입니다. 프로세스를 분리한 Run은 fsync한 봉인 카운터와 작은 과학적 요약을 Controller 재시작 후에도 유지하며 과거 원본을 메인 프로세스에 재생하지 않습니다. 봉인하지 않은 활성 상태를 자동 재개하지는 않습니다. 늦은 원본 변경은 보정 프로세스를 예약하고 게시 전까지 이전 요약을 유지합니다. Prometheus는 자신의 정책으로 이전 scrape 표본을 보존하며 `rate`/`increase`로 미수신 telemetry를 복구하거나 모든 구간의 정확한 정수 개수를 얻을 수는 없습니다. 과거 label을 읽는 비용은 개수에 비례하며 프로세스 초기화를 이유로 모니터링 보존 정책을 줄이지 않습니다.
 
-저장 Run을 삭제하면 Controller의 해당 이벤트 카운터, 지표 초기화 캐시, 상세 live 집계, phase 타이밍 이력과 최근 이벤트 참조를 해제합니다. 영속 삭제 표식은 재시작 후에도 늦은 telemetry나 heartbeat 초기화가 해당 카운터를 다시 만들지 못하게 합니다. 종료 Peer 인벤토리는 수명주기 차단을 위해 유지합니다. Prometheus가 이미 scrape한 표본은 자체 보존 정책에 따라 남습니다. 삭제하지 않은 완료 Run의 live 집계는 Run 삭제 또는 Controller 재시작까지 유지합니다.
+저장 Run을 삭제하면 Controller의 해당 이벤트 카운터, 지표 초기화 캐시, 상세 live 집계, phase 타이밍 이력과 최근 이벤트 참조를 해제합니다. 영속 삭제 표식은 재시작 후에도 늦은 telemetry나 heartbeat 초기화가 해당 카운터를 다시 만들지 못하게 합니다. 종료 Peer 신원은 수명 차단을 위해 디스크에 유지합니다. Prometheus가 이미 scrape한 표본은 자체 보존 정책에 따라 남습니다. 저장한 완료 Run의 영구 요약은 보존하며 초기화를 확인한 뒤 전체 live 집계와 임시 Node 상태는 해제합니다.
 
 ## KPL CPU와 메모리
 
@@ -122,9 +122,9 @@ Swarm은 `KPL_SWARM_TASK_NAME`의 task 이름으로 Agent 자신을 식별하고
 
 Controller는 본문 디코딩 전에 telemetry 수락 수를 제한합니다. 정확한 제한과 재시도 계약은 [API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#내부-cluster-endpoint)에 있습니다. `kpl_controller_telemetry_inflight_requests`는 디코딩·저장 중 요청, `kpl_controller_telemetry_waiting_requests`는 본문을 읽지 않은 대기 요청, `kpl_controller_telemetry_rejected_total`은 디코딩 전에 거절한 요청을 나타냅니다. 거절이 이미 수락한 telemetry의 폐기를 뜻하지는 않으므로 Agent spool 적체·저장 지연과 함께 해석하십시오. `/metrics`는 동시 수집 두 개를 허용하고 초과 요청에는 `503`을 반환합니다. 수집 클라이언트가 시간 초과되어도 수집과 응답이 끝날 때까지 해당 슬롯을 유지합니다.
 
-Live `session-window-v1` 지표는 세션 증거를 보존하면서 별도의 legacy 수신자·cohort 인덱스를 중복 보관하지 않습니다. 캐시는 전파 표본 전체의 복사본 대신 집계한 지연 histogram bucket을 유지합니다. 저장 분석은 원본 로그에서 수신 그룹·표본 상세를 계속 재구성합니다. 늦은 증거와 도달 기한 경과에도 같은 정확한 측정을 갱신합니다. 집계는 Run별 잠금을 사용하므로 느린 집계를 기다리는 동안 인벤토리·영구 저장 잠금을 점유하지 않습니다. [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#dashboard-sse)는 제한된 snapshot 계산을 공유하고 취소된 조회를 해제합니다.
+Live `session-window-v1`의 수신·세션 인덱스와 지연 집계는 Run별 프로세스가 소유합니다. 상주 Controller는 수신 journal·중복 근거를 영구 저장하고 작은 요약을 유지하며 HTTP·scrape handler에서 과거의 전체 accumulator를 재구축하지 않습니다. 늦은 증거와 도달 기한 경과는 공유 큐에 보정 프로세스를 예약하고 교체 성공까지 이전 요약을 유지합니다. 저장 분석도 별도 프로세스가 고정한 로그에서 수신 그룹·표본 상세를 재구성합니다. [Dashboard SSE](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#dashboard-sse)는 제한된 snapshot 계산을 공유하고 취소된 조회를 해제합니다.
 
-이 변경이 Controller 전체 heap의 상한을 정하지는 않습니다. Run 측정 증거는 결과 삭제 전까지 늦은 보정을 위해 보존하고, 종료 Peer 식별자는 생명주기 차단을 위해 유지하므로 보관한 Run·관측 수에 따라 메모리가 증가할 수 있습니다. **Controller 호스트**의 `MemAvailable`·파일/slab 캐시를 Controller 프로세스 RSS·Go heap·컨테이너 working set과 비교하고 Prometheus·Grafana도 별도로 확인하십시오. `MemFree`가 낮다는 사실만으로 Go 누수를 확정할 수는 없습니다. 정상 운영에 강제 GC나 커널 캐시 초기화를 사용하지 않습니다.
+Run 프로세스 교체는 정리 확인 후 해당 heap과 OS 소유 FD를 회수하지만 전체 서비스·컨테이너·호스트 메모리의 상한을 정하지는 않습니다. 늦은 보정과 수명 검사를 위한 영구 원본·신원 인덱스·간결한 결과·fence 이력은 보존합니다. **Controller 호스트**의 `MemAvailable`·파일/slab 캐시를 상주·자식 프로세스 RSS·Go heap 및 컨테이너 working set과 비교하고 Prometheus·Grafana도 별도로 확인하십시오. `MemFree`가 낮다는 사실만으로 Go 누수를 확정할 수는 없습니다. 정상 운영에 강제 GC나 커널 캐시 초기화를 사용하지 않습니다.
 
 ### 장기 실험 중 Agent 메모리
 
@@ -219,6 +219,8 @@ Controller와 Agent는 시작 직후와 60초마다 구조화된 `runtime health
 | 선택 필드 `cpuUserTicks`, `cpuSystemTicks`, `clockTicksPerSecond`, `processStartedAt`, `processUptimeSeconds` | Linux CPU 카운터 단위는 tick입니다. 검증한 경우에만 tick 주파수와 실제 프로세스 시작·경과 시간을 제공하므로 주파수를 가정하거나 observer uptime으로 대신하지 마십시오 |
 
 이 logger를 포함한 이미지를 배포한 시점부터 기록하며 이전의 관측 공백을 채우지는 않습니다. 구버전 이미지에 해당 기록이 없다는 사실만으로 프로세스 장애를 판단하지 마십시오.
+
+Run·계산 자식도 같은 상태 로그를 기록하며 `workerKind`, `runId`, `workerEpoch`를 포함합니다. FD·고루틴·heap의 초기 상태를 비교할 때 상주 Controller·Agent와 자식의 `pid`·role을 구분하십시오. Run마다 워커 PID가 바뀌는 것은 정상입니다. 표준 Go 프로세스 지표는 상주 프로세스 범위이며 컨테이너 자원 측정은 자식을 포함합니다. 부모 쪽 IPC callback이 실행 중이면 자식이 회수되어도 callback과 버퍼가 정리될 때까지 정리 장벽을 유지합니다. 영구 결과·소유권·간결한 이력은 보존하므로 RSS나 cgroup 캐시의 완전한 일치 대신 임시 실행 자원을 비교하십시오. [초기화 경계](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko#run별-프로세스-수명)를 참고하십시오.
 
 
 가능하면 서비스를 재시작하기 전, 장애 직후 Swarm manager에서 다음 자료를 수집하십시오. `bin/kpl`이 있는 소스 checkout에서 실행하며 배포 상태와 기존 로그를 읽는 명령입니다.

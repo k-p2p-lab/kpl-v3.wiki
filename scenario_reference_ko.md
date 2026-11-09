@@ -207,7 +207,7 @@ Profile을 덮어쓰면 `schedule` 전체를 교체하며 변경 목록을 이�
 
 Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설정을 바꾸면 이전 제한이 남지 않도록 KPL qdisc 구성을 다시 만들며, 이때 대기 패킷이 비워지거나 shaping이 잠시 끊길 수 있습니다. 성공 시 `network_config_applied`에 적용 조건·revision·지연 시간을 기록하고, 실행 중 `tc` 오류가 발생하면 `network_config_failed`를 기록한 뒤 해당 Peer를 실패 처리합니다. 적용 조건과 실제 트래픽 측정값의 차이는 [모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#지표의-의미)을 참고하십시오.
 
-타이머는 Peer 종료 시 함께 끝나며 취소·반복 실행 정리에도 동일하게 적용됩니다. 자연스럽게 완료된 단일 Run은 Peer를 유지할 수 있으므로 해당 Peer를 종료할 때까지 예약도 계속됩니다. 원하는 관측 구간까지 시나리오를 실행하고 `stop-all`로 명시적으로 종료하십시오. 전체 [`examples/network-schedule.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-schedule.yaml)은 두 기준, 조건 복원, 시간차 입장과 종료를 보여 줍니다. 이 문법을 사용하기 전에 Controller·Agent·Peer 이미지를 함께 업데이트하십시오.
+타이머는 Peer 종료 시 함께 끝나며 취소·Run 마무리에도 적용합니다. 모든 새 Run은 자연 완료 시 Peer를 제거합니다. 원하는 관측 구간까지 시나리오를 활성 상태로 유지하십시오. `stop-all`로 generation을 명시적으로 끝낼 수도 있습니다. 전체 [`examples/network-schedule.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-schedule.yaml)은 두 기준, 조건 복원, 시간차 입장과 종료를 보여 줍니다. 이 문법을 사용하기 전에 Controller·Agent·Peer 이미지를 함께 업데이트하십시오.
 
 ## 시나리오와 잡
 
@@ -269,7 +269,7 @@ Group/profile 선택은 validation에서 현재 세대의 이후 join을 포함�
 
 Controller는 기존 대상 전체를 검사하고 모든 prepare 응답을 받은 다음 같은 준비 값을 적용합니다. 동시 요청은 최대 16개입니다. 이 작업과 신규 입장을 조정하여 이미 접수한 Peer는 대상에 포함하고 이후 입장 Peer에는 성공한 패치를 적용합니다. 개별 요청 한도는 Peer 8초·Agent 10초·Controller 12초입니다. HTTP·OS 스케줄링과 네트워크 조건으로 적용이 늦어질 수 있으며 클러스터 전체의 동시 적용을 보장하지 않습니다. Apply가 시작된 후 실패하거나 응답이 누락되면 일부만 적용됐을 수 있습니다. 액션과 Run은 실패하며 자동 apply 재시도나 분산 롤백은 수행하지 않습니다. 적용 실패 Peer는 후속 profile 변경을 거부합니다. Agent가 네트워크 적용을 확인하지 못하면 다시 관측될 때까지 현재 조건을 pending으로 표시합니다.
 
-`stop-all`/`reset`은 schedule 잡을 취소하고 종료를 기다린 뒤 다음 세대의 상속 패치를 비웁니다. 중지·실패·자연 종료의 `onExit: cancel`은 남은 타이머를 취소합니다. 자연 완료 후 유지되는 Peer는 마지막 적용 설정을 유지하고 Controller 예약 잡은 남지 않습니다. 재시도·이어하기·반복 Run은 원래 profile과 새 예약 상태로 시작합니다. 여러 schedule은 적용 시 직렬화하며 같은 기한에 겹치는 선택자의 순서를 seed로 고정하지 않습니다. 순서가 중요하면 하나의 변경 목록이나 명시적 잡 장벽을 사용하십시오.
+`stop-all`/`reset`은 schedule 잡을 취소하고 종료를 기다린 뒤 다음 세대의 상속 패치를 비웁니다. 중지·실패·자연 종료의 `onExit: cancel`은 남은 타이머를 취소합니다. 자연 Run 완료 시 Peer를 제거하고 워커 프로세스도 회수합니다. 재시도·이어하기·반복 Run은 원래 profile과 새 예약 상태로 시작합니다. 여러 schedule은 적용 시 직렬화하며 같은 기한에 겹치는 선택자의 순서를 seed로 고정하지 않습니다. 순서가 중요하면 하나의 변경 목록이나 명시적 잡 장벽을 사용하십시오.
 
 Controller `schedule_change`는 요청 패치·revision·단계·응답 수·지연을 보존합니다. Peer `profile_config_applied`는 확인한 유효 설정을, `profile_config_failed`는 불완전 적용을 기록합니다. 이는 설정 관측이며 측정 지연이나 메시 수렴을 의미하지 않습니다. [내부 명령 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#profile-update-command)와 [전체 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-schedule.yaml)를 참고하십시오. Controller·Agent·Peer 이미지를 함께 재빌드·배포해야 합니다.
 
@@ -387,11 +387,11 @@ Peer 명령은 최대 16개를 동시에 실행하며 각 Peer의 동시 연결 
 | `schedule`, `group`, `profile`, `nodeIds`, `peerIds`, `type`, `role`, `timeout` | `schedule` | [Profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko#profile-schedules)를 참고하십시오. Timeout은 각 변경 시점부터 적용합니다. |
 | `duration`; `message` | `wait` / `sleep`; `log` | 양수 대기 시간과 Controller 로그 메시지입니다. |
 
-phase 목록이 자연스럽게 끝났을 때 background job을 처리하는 방식은 최상위 `onExit`으로 결정합니다. 기본값 `cancel`은 남은 job을 취소한 다음 종료될 때까지 기다립니다. `onExit: drain`은 job이 자연스럽게 완료될 때까지 기다립니다. 단일 실행의 자연스러운 성공에는 이 job 정책만 적용하며, 명시적인 `stop-all` phase가 없으면 Peer 컨테이너는 계속 실행됩니다. Dashboard/API에서 `repetitions > 1`로 제출한 배치는 마지막 iteration을 포함한 매 iteration 종료 때 Peer를 자동으로 fence하고 정리하여 다음 실행과 겹치지 않게 합니다. 이는 YAML phase의 `repeat`와 별개의 기능입니다.
+Phase 목록이 자연스럽게 끝났을 때 background job을 처리하는 방식은 최상위 `onExit`으로 결정합니다. 기본값 `cancel`은 남은 job을 취소하고 종료될 때까지 기다리며 `onExit: drain`은 자연 완료를 기다립니다. 이후 모든 Run은 Peer 생성 차단·제거, 최종 telemetry 수신 확인과 Run 프로세스 회수를 수행합니다. 자연 종료한 단일 Run과 배치 마지막 회차에도 적용합니다. `onExit`은 job 정책이며 Peer 유지 옵션이 아닙니다. 명시적인 `stop-all`은 Run 안에서 새 generation으로 진행할 때도 사용할 수 있습니다. 이는 YAML phase의 `repeat`와 별개입니다.
 
 `jobShutdownTimeout`의 기본값은 `3m`입니다. 사용자 또는 API 요청이 scenario를 취소하거나 phase 또는 background job이 실패하면 Controller는 남은 job을 취소하고 이 제한 안에서 종료를 기다린 뒤, 모든 Agent에 현재 generation까지 generation fence를 설정하고 Peer를 정리하도록 요청합니다. 명시적인 `stop-all`도 같은 제한 시간 내 job 종료를 적용하고 job 추적 상태를 초기화한 뒤 현재 run generation을 fence로 설정합니다. Agent는 일치하는 컨테이너를 종료하기 전에 단조 증가하는 fence를 기록합니다. 따라서 generation N의 늦은 create는 fence보다 먼저 완료되어 cleanup에 포함되거나, generation이 fence 이하이므로 거부됩니다. `stop-all`이 성공하면 scenario는 generation N+1로 진행하므로 이후 phase에서 같은 run ID로 새 노드를 만들고 job ID도 다시 사용할 수 있습니다.
 
-Peer 정리와 상태 갱신은 하나의 제한 시간을 사용하며, Peer 제거가 성공하면 같은 길이의 새 제한 시간 안에서 최종 telemetry를 수집합니다. Job 종료·Peer 정리·최종 수집에 각각 독립된 제한이 적용됩니다. 재시도·이어하기도 이전 시도의 정리와 로그 수집 제한을 분리하며 상위 호출자의 제한 시간이 있으면 함께 적용합니다. Peer를 유지한 성공 단일 Run은 계속 기록하고 명시적인 `stop-all`이 있는 성공 단일 Run은 최종 telemetry를 수집합니다. 재시도·전달 확인 규칙은 [Agent drain API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko)를 따릅니다.
+Peer 정리와 상태 갱신은 하나의 제한 시간을 사용하며 제거 성공 후 같은 길이의 새 제한 안에서 최종 telemetry를 수집합니다. Job 종료·Peer 정리·최종 수집은 별도 제한을 사용하고 상위 호출자의 기한도 적용합니다. 최종 계산과 워커 회수는 남은 마무리 예산을 사용하며 진행 보고가 기한을 연장하지 않습니다. 재시도·이어하기도 이전 시도의 정리와 로그 수집을 분리합니다. 제거·전달·프로세스 작업 종료 근거가 없으면 다음 작업을 막습니다. 수신 확인 규칙은 [Agent drain API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#내부-cluster-endpoint)를 따릅니다.
 
 `wait-ready`는 실패, 종료 중, 종료된 노드를 포함하여 현재 run generation에서 조건에 맞는 전체 cohort를 검사하며 이전 generation의 노드는 무시합니다. cohort에 실패한 노드가 하나라도 있으면 barrier는 성공하지 않으며, 준비 상태로 보고된 노드도 해당 Agent가 online일 때만 ready 수에 포함됩니다. 이 cohort 역시 지금까지 관측된 노드로만 구성되므로 `await: false` join 다음의 `wait-ready`에는 `jobs: [job-id]` 또는 `minCount` 중 하나가 필요합니다. `jobs`는 지정 producer job이 완료된 뒤 readiness를 검사합니다. `minCount`는 producer를 계속 실행하면서 일부만 생성된 그룹이 준비율을 너무 일찍 만족하지 못하게 합니다.
 
@@ -454,4 +454,4 @@ phases:
 
 Docker 런타임은 Peer마다 네트워크를 격리하고 노드별 P2P egress 조건을 지원합니다. `wait-ready`는 Peer 초기화와 API 준비 완료를 확인하며 mesh 수렴을 검증하지 않습니다. 주기적 topic discovery가 churn 중 transport 후보를 보강하지만 GossipSub heartbeat와 GRAFT 처리에는 여전히 수렴 시간이 필요합니다. 필요한 실험에는 별도 안정화 대기 단계를 추가하십시오. scenario seed는 앞서 설명한 조건에서 애플리케이션 sampling과 순서를 재현하지만, 커널의 packet impairment나 네트워크 타이밍까지 동일하게 재현하지는 않습니다. 선택적 [HopWave 전달](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko#hopwave)은 호환 빌드와 명시적 활성화가 필요합니다.
 
-Agent는 확인된 종료 이력을 제한된 메모리 캐시에 남기고 오래된 기록은 로컬에 보관하며, 재등록 시 제한된 페이지로 다시 전송합니다. 한도와 복구 규칙은 [Agent 이력 보존](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#kpl-cpu와-메모리)을 참고하십시오. Controller의 전체 snapshot에는 보존 중인 노드 이력이 계속 포함됩니다. 평상시 부분 heartbeat, discovery, dashboard SSE는 활성 노드와 전송할 변경 사항을 사용하여 전체 이력의 반복 처리를 피합니다. 대규모 parallel phase에는 `parallelism`을 명시하십시오. 생략하면 여전히 batch 전체의 동시 실행을 허용합니다.
+Agent는 확인된 종료 이력을 제한된 메모리 캐시에 남기고 오래된 기록은 로컬에 보관하며, 재등록 시 제한된 페이지로 다시 전송합니다. 한도와 복구 규칙은 [Agent 이력 보존](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#kpl-cpu와-메모리)을 참고하십시오. 완료 Run의 노드 신원은 수명 차단을 위해 로컬 디스크에 보존하며 초기화를 확인하면 Controller 전체 snapshot에서 큰 실행 이력을 해제합니다. 평상시 부분 heartbeat, discovery, dashboard SSE는 활성 노드와 전송할 변경 사항을 사용하여 전체 이력의 반복 처리를 피합니다. 대규모 parallel phase에는 `parallelism`을 명시하십시오. 생략하면 여전히 batch 전체의 동시 실행을 허용합니다.

@@ -446,9 +446,11 @@ Agent update/rollback은 `stop-first`입니다. `start-first`로 바꾸면 같�
 
 노드 drain은 Swarm 서비스 task에 적용됩니다. v3 Peer는 standalone 컨테이너이므로 Swarm이 직접 이전하지 않습니다. 정상 Agent 종료에서 Peer를 정리하고, 비정상 종료 후에는 동일 Agent ID·Peer network name으로 같은 노드에서 재시작할 때 잔존 컨테이너를 회수합니다. 노드 재가입, stack/service 이름 변경 또는 네트워크 이름 변경 시 이전 소유 범위의 잔존 Peer는 해당 서버에서 label을 확인해 별도로 정리해야 합니다. 전체 호스트 정지·네트워크 단절을 다른 서버의 Peer 재생성으로 숨기지 않습니다.
 
-Controller는 단일 인스턴스이며 공유 DB/leader election을 구현하지 않았습니다. `replicas: 1`을 유지하십시오. control 노드 장애 시 자동으로 빈 로컬 volume을 쓰는 다른 노드로 이동하지 않으며, 백업 복원과 새 Node ID 지정이 필요합니다. Controller는 실시간 실험 상태·counter를 시작 시 메모리에 복원하거나 실행 중 실험을 자동 재개하지 않습니다. 보존된 파일은 재시작 후에도 대시보드의 **Saved results**와 [결과 다운로드 API](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#실험-결과-다운로드)에서 받을 수 있습니다. 이전에 실행 중이었던 기록은 `interrupted`로 표시하지만 Peer 정리를 확인한 상태는 아닙니다.
+Controller는 공유 DB·leader election이 없는 단일 인스턴스입니다. `replicas: 1`을 유지하십시오. Control 노드 장애 시 빈 로컬 볼륨으로 실행하지 말고 백업을 복원하고 올바른 Node ID를 지정하십시오. 시작 시 시간에 민감한 실험을 자동 재개하거나 전체 실시간 인덱스를 복원하지 않습니다. 영구 봉인 요약은 과거 지표의 가시성을 유지하고 저장 원본·분석은 **Saved results**와 [다운로드 API](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#실험-결과-다운로드)에서 계속 제공합니다. 과거 실행 기록은 `interrupted`로 표시하며 실제 Peer 정리를 증명하지는 않습니다.
 
-Controller crash만으로 Agent의 Peer가 종료되지는 않습니다. 정상 Controller 종료는 활성 run을 취소한 뒤 등록된 Agent에 남은 Peer 제거를 요청하며, `stop-all`을 생략한 완료된 단일 run의 Peer도 포함합니다. 계획된 업데이트 전에는 활성 run을 완료하거나 취소하고 이 정리가 끝날 때까지 기다리십시오. Agent에 연결할 수 없거나 정리가 실패하면 종료 오류를 보고하므로 해당 호스트의 잔존 컨테이너를 확인해야 합니다.
+Controller crash만으로 Agent의 Peer가 종료되지는 않습니다. 정상 Controller 종료는 활성 run을 취소한 뒤 등록된 Agent에 남은 Peer 제거를 요청하며, 이전 버전이 완료 후 유지한 과거 Peer도 포함합니다. 계획된 업데이트 전에는 활성 run을 완료하거나 취소하고 이 정리가 끝날 때까지 기다리십시오. Agent에 연결할 수 없거나 정리가 실패하면 종료 오류를 보고하므로 해당 호스트의 잔존 컨테이너를 확인해야 합니다.
+
+단일 Run과 배치의 각 회차를 포함한 모든 새 Run은 새 Controller·Agent 자식 프로세스를 사용합니다. 상주 서비스는 인증·소유권·세대 fence·Docker intent·영구 telemetry를 유지하고, 자식은 Peer 정리와 최종 전달을 확인한 뒤 회수합니다. 제거 미확인·미전달 telemetry·실행 중 비공개 RPC가 있으면 다음 작업을 막습니다. [프로세스 수명 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko#run별-프로세스-수명)을 참고하십시오. 유휴 상태에서 새 Controller를 먼저 배포하고 Agent를 갱신한 뒤 일치하는 이미지로 실행하십시오. 과거 Controller는 새 Agent 기능 필드를 거부하며 미지원 Agent는 새 프로세스 분리 Run에 참여할 수 없습니다.
 
 Peer 프로세스의 결과와 컨테이너 정리는 별도로 취급합니다. 원래의 시작 실패나 비정상 종료는 이후 제거에 성공해도 오류와 함께 `failed`로 유지합니다. 정상 중지에서 컨테이너 제거만 실패했다면 제거 확인 후 `stopped`로 복구할 수 있습니다. 제거에 실패하면 사용 중 용량과 미완료 정리를 유지하며, 제거가 확인되어야 용량을 반환합니다. 따라서 정리 성공만으로 Peer 프로세스나 실험의 성공을 확정할 수는 없습니다.
 

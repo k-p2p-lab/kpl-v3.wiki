@@ -19,10 +19,16 @@ flowchart TB
     operator["운영자 브라우저 또는 REST client"]
     subgraph controllerContainer["Controller 컨테이너"]
         dashboard["내장 Dashboard 정적 파일"]
-        controller["Controller HTTP API, scenario scheduler와 분석 worker"]
+        controller["상주 Controller API, FIFO와 journal"]
+        runWorker["Run별 스케줄러·측정 프로세스"]
+        analysisWorker["예약 분석·보정·내보내기 프로세스"]
+        controller -->|"비공개 IPC"| runWorker
+        controller -->|"공유 FIFO와 비공개 IPC"| analysisWorker
     end
     subgraph agentHost["각 Agent 호스트: 노드 로컬 Docker Engine"]
-        agent["Agent 컨테이너"]
+        agent["상주 Agent 서비스와 Docker 중개"]
+        agentWorker["Run별 Peer 제어 프로세스"]
+        agent -->|"비공개 IPC"| agentWorker
         docker["Docker socket"]
         peer["Standalone Peer 컨테이너: libp2p와 선택적 tc"]
     end
@@ -65,8 +71,8 @@ flowchart TB
 | 컴포넌트 | v3 배치 | 역할 |
 |---|---|---|
 | **Dashboard** | Controller에 내장되어 Controller가 제공하는 정적 웹 애플리케이션 | 실행 시작과 중지, 저장 시나리오와 결과 관리, 실시간 Agent·Peer·토폴로지·이벤트·요약 표시, 결과별 그래프 이미지와 PNG 다운로드를 담당합니다. |
-| **Controller** | 컨테이너 하나. Swarm에서는 설정된 control 노드에 고정 | 시나리오 해석과 스케줄링, Agent 용량 예약, Peer 생명주기 및 publish 명령, bootstrap과 topic discovery registry, 토폴로지와 telemetry 집계, 실행 기록 보존, REST API와 Dashboard 제공, Controller metric 노출을 담당합니다. |
-| **Agent** | 선택한 Swarm 노드마다 global-service task 하나 | Controller 등록과 heartbeat, 로컬 수용 용량 적용, 노드 로컬 Docker socket을 통한 Peer 컨테이너 생성·삭제, publish 요청 중계, Peer telemetry 전달, 호스트 로컬 Agent metric 노출을 담당합니다. |
+| **Controller** | 상주 서비스와 단기 자식 프로세스를 포함한 컨테이너 하나. Control 노드에 고정 | 서비스는 API·FIFO·예약·소유권·영구 journal과 결과 게시를 담당합니다. Run마다 새 프로세스가 실행·측정을 담당하고 별도 예약 프로세스가 분석·늦은 보정·내보내기 지표를 계산합니다. |
+| **Agent** | 선택한 Swarm 노드마다 상주 서비스와 Run별 자식을 포함한 global-service task 하나 | 서비스는 안정적 신원·heartbeat·용량·Docker 작업·영구 telemetry를 담당합니다. 자식은 해당 Run의 Peer 제어·토폴로지·점수·임시 실행 상태를 소유합니다. |
 | **Peer** | 실험 Peer마다 독립된 standalone Docker 컨테이너 하나 | Kademlia와 GossipSub을 포함한 실제 libp2p 애플리케이션을 실행하고, topic 참여와 메시지 송수신, 프로토콜·전달 이벤트와 libp2p 스트림 누적 바이트 보고, 설정된 Linux traffic-control 규칙 적용을 담당합니다. |
 | **Network manager / gateway** | Control manager의 Manager 서비스와 standalone gateway | 매 Run 전에 빈 Peer overlay를 교체하고 허용된 Peer HTTP 요청을 고정 제어 서비스로 전달합니다. |
 | **Prometheus** | 설정된 Swarm control 노드에 컨테이너 하나 | Controller metric과 조건에 맞는 Agent가 알린 metrics endpoint를 수집하며 저장된 실험 결과와 별도로 시계열을 보존합니다. |
@@ -127,9 +133,11 @@ Controller의 백그라운드 분석은 저장한 이벤트·관측 파일의 �
 
 운영 대상은 Linux의 rootful Docker Engine입니다. Peer별 네트워크 조건은 Linux network namespace, `tc`, `NET_ADMIN`과 필요한 qdisc module에 의존합니다. 호스트 준비, 배치와 overlay 요구사항, Agent metric 접근, 저장소 및 cleanup은 [Swarm 배포 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)를 참고하십시오.
 
-## 제안하는 Run별 프로세스 수명
+<a id="제안하는-run별-프로세스-수명"></a>
 
-**아직 구현하지 않은 설계안입니다.** 초기화 단위는 배치의 각 회차를 포함한 개별 Run입니다. 새 Run은 Peer 정리와 수신 확인된 최종 telemetry 전달까지 끝낸 뒤 워커 프로세스를 종료합니다. 과거 `retained` 결과는 계속 읽고 복구하되, 새 Run은 자연 종료 후 Peer 네트워크를 유지하지 않는 방향입니다. 현재 단일 Run의 수명 계약이 바뀌므로 종료·복구 계약과 함께 구현해야 합니다.
+## Run별 프로세스 수명
+
+초기화 단위는 배치의 각 회차를 포함한 개별 Run입니다. 새 Run은 Peer 제거, 수신 확인된 최종 telemetry 전달, 워커 프로세스 회수까지 끝낸 뒤 다음 Run을 시작합니다. 자연 종료한 단일 Run에도 적용합니다. 과거 `retained` 결과는 계속 읽고 복구할 수 있습니다.
 
 ```mermaid
 flowchart TB
@@ -152,7 +160,7 @@ flowchart TB
     agent -->|"생성·제거 확인"| peers["Standalone Peer 컨테이너"]
 ```
 
-각 자식은 자기 부모가 현재 실행 중인 `bin/kpl` 빌드의 비공개 런타임 역할을 사용하며 부모·자식 사이의 빌드·프로토콜을 확인하고 별도 바이너리를 늘리지 않습니다. 이는 Controller–Agent HTTP 기능 협상과 구분합니다. 새 실험 시작 전 참여 Agent가 필요한 Run 워커 수명 지원을 알려야 하며, 미지원 Agent에서 초기화 없는 실행으로 조용히 대체하지 않습니다. 과거 결과 조회와 정리는 기존 호환 경로를 유지합니다. 새 OS 프로세스는 Go heap과 프로세스가 소유한 파일 디스크립터를 분리합니다. 상주 서비스 안에서 goroutine을 바꾸거나 map을 비우는 것만으로 이 수명 경계를 만들 수는 없습니다.
+각 자식은 부모가 현재 실행 중인 `bin/kpl` 빌드의 비공개 런타임 역할을 실행합니다. 상속한 pipe에서 버전·빌드와 새 워커 epoch를 확인합니다. Controller–Agent HTTP 기능 협상은 별개이며 참여 Agent는 `runProcesses: true`를 알립니다. 미지원 Agent에서는 새 실험을 시작하지 않습니다. 별도 바이너리, 공개 워커 endpoint나 로컬 실행 backend를 추가하지 않습니다. 각 OS 프로세스는 Go heap과 프로세스가 소유한 파일 디스크립터를 분리합니다.
 
 | 상주 프로세스가 소유할 상태 | Run 워커와 함께 폐기할 상태 |
 | --- | --- |
@@ -161,15 +169,19 @@ flowchart TB
 | Agent ID·`StartedAt`, 등록·heartbeat, 용량 설정, 영구 생성 intent·영수증, 컨테이너 소유권과 확인된 용량 반환 | Run별 Peer 제어, 토폴로지·점수 snapshot, 타이머, context와 transport |
 | Agent telemetry spool, 전송 중·종료 근거, Controller 수신 확인, 이력·fence, 인증과 호스트 reboot 상태 | 별도 워커 instance·epoch로 식별하는 임시 실행 상태 |
 
-현재 `runner.go`만 분리해서는 충분하지 않습니다. `state.appendRunEvents`도 `runMetrics`를 갱신하므로 큰 인덱스, 과거 metric label 등록부와 전체 종료 Node snapshot이 메인에 계속 쌓이지 않게 해야 합니다. `agent.New/Run`은 데이터 디렉터리 잠금과 Agent 전체 시작 복구를 소유하므로 Run마다 그대로 다시 호출할 수 없습니다. Docker 변경은 상주 소유자가 중개하여 생성 도중 중단되어도 실제 결과를 확인할 때까지 intent와 예약 용량을 유지해야 합니다.
+운영 telemetry 수신 경로는 메인 서비스에 과학적 수신 인덱스를 만들지 않고 journal을 저장하고 중복을 제거합니다. Run 프로세스가 저장 완료한 원본 구간을 읽고 작은 요약을 반환합니다. 전체 분석과 그래프 배열은 계산 프로세스에 두고 고정한 임시 파일로 나누어 전송합니다. Agent 메인 서비스는 간결한 소유권 영수증을 유지하며 큰 Peer snapshot은 자식이 소유합니다. Docker 변경은 상주 소유자가 중개하여 생성 도중 중단되어도 실제 결과를 확인할 때까지 intent와 예약 용량을 유지합니다. 데이터 디렉터리 잠금과 Agent 전체 시작 복구는 상주 서비스가 계속 소유합니다.
 
 부모는 마무리 과정 내내 telemetry 수신을 유지하고 수락한 batch마다 fsync한 뒤 수신 확인을 보냅니다. 정상 전환 순서는 발행·job 중지 → 추가 생성 차단 → 해당 Run의 모든 컨테이너 제거 확인 → Agent 최종 drain 확인 → 저장 완료한 journal 경계 고정 → 그 경계까지 계산하고 요약 원자 게시 → 모든 Run 워커 종료와 `Wait` 확인 → 다음 Run 실행입니다. 이 과정에서도 큐 예약 요청은 계속 접수합니다. 자식 종료만으로 컨테이너 제거나 로그 전달을 보증하지 않습니다. 실행 중인 실험·Agent Run 워커가 비정상 종료되면 해당 Run을 실패로 남기고 부모가 정리·전달 의무를 보존하며 이전 epoch의 명령을 거절합니다. 복구 확인 전까지 후속 실행을 막고, 시간에 민감한 실험을 자식 재생성만으로 투명하게 재실행하지 않습니다. 분석·보정 워커의 비정상 종료는 해당 계산을 실패로 남기되 원래 Run 상태와 이전 완료 산출물을 보존합니다. 최종 계산과 프로세스 종료는 진행 보고마다 기한을 연장하지 않고 남은 마무리 예산 안에서 수행합니다. 계산 시간 초과는 명시적인 미전달 이벤트 보고와 구분합니다.
 
-비공개 IPC에는 protocol version, 워커 instance, Run·execution·generation과 작업 식별자가 필요합니다. 부모의 수신 확인은 IPC 송신 성공이 아니라 영구 저장한 원본 위치를 기준으로 합니다. 요약에는 적용한 원본 revision·offset, 관측 시각과 신선도를 포함합니다. 읽기 API와 Prometheus는 바쁜 워커의 동기 응답을 기다리지 않고 작은 최신 캐시를 읽으며, 누락·오래된 관측을 0으로 표시하지 않습니다. 워커에 명령행 인자·상속 환경변수로 계정 자격 증명을 전달하거나 새 공개 제어 endpoint를 만들지 않습니다.
+비공개 IPC는 protocol·build·워커 epoch·Run과 작업 식별자를 확인하고 수명 관리 요청에는 기존 execution·generation fence도 적용합니다. 부모의 수신 확인은 영구 저장한 원본 위치를 기준으로 합니다. 요약에는 적용한 원본 revision·offset과 관측 시각을 포함합니다. Dashboard와 Prometheus는 Run을 동기 재계산하지 않고 작은 요약을 사용합니다. 큰 원본과 산출물은 제한된 크기로 나누어 전달합니다. 워커에 명령행 인자나 상속 환경변수로 계정 자격 증명을 전달하지 않습니다. 성공한 워커 `Wait`는 OS 회수와 비공개 RPC handler·reader·writer의 작업 종료를 모두 요구합니다. 부모 쪽 I/O callback이 멈춰 있으면 자식이 사라져도 정리 장벽을 유지합니다.
+
+Controller 인벤토리는 하나의 임시 snapshot lease와 바이트 크기를 제한한 페이지를 사용하므로 IPC frame보다 큰 Node·점수 상태도 전체 필드를 유지합니다. 직렬화한 관측은 512 KiB 청크로 보내며 Run·epoch·길이·SHA256을 확인합니다. 전체 전송 상한은 30초이고 더 짧은 호출자 기한을 우선합니다. 부모는 완료한 임시 파일을 저장 잠금 안에서 관측 로그로 나누어 복사합니다. 반환된 실패는 부분 append를 되돌리거나 rollback 오류를 보존합니다. 부모 프로세스·전원 손실까지 관측 append를 완전히 원자적으로 만드는 것으로 기존 보장 범위를 확대하지는 않습니다.
 
 늦게 도착한 유효 이벤트는 원래 Run에 계속 저장합니다. 봉인 원본이 바뀌거나 수신 기간의 시간 경과에 따른 재평가가 필요하면 부모가 공유 실행 큐에 보정 워커를 예약합니다. 새 결과가 완료될 때까지 이전 완료 결과를 유지하며 HTTP·metrics handler에서 과거의 큰 accumulator를 다시 만들지 않습니다. 중복 제거, 최종 지표 게시와 저장 요약의 신선도에도 영구 저장과 크기를 제한한 메모리 캐시가 필요합니다. phase 스케줄러만 옮기면 관측한 메모리 증가 경로가 남습니다.
 
-구현은 수명·저장·등록부 경계 추출, 분석·집계 분리, 시나리오·Agent 실행과 Run별 감독 순으로 진행하는 것이 적합합니다. 워커 PID가 매회 바뀌어도 부모 신원은 유지되는지, 워커 지연 중 부모 health가 응답하는지, 제거·drain·`Wait` 전에 다음 Run을 시작하지 않는지, Docker 생성 중 실패와 늦은 이벤트·원래 경고를 보존하는지, 반복·재시도·재시작·아카이브 호환성을 확인해야 합니다. 프로세스 지표에는 role·PID·Run·epoch를 구분합니다. 기존 컨테이너 자원 합계에는 메인과 워커가 함께 포함되며 프로세스 분리만으로 독립적인 CPU·메모리 예산이 생기지는 않습니다.
+실행 자원 초기화는 살아 있는 Run Peer, 생성 결과 미확인, 예약 용량, 미전달 Run telemetry, 미회수 워커, 실행 중 RPC callback과 전체 임시 계산 인덱스가 없는 상태입니다. 영구 결과·소유권·fence와 간결한 과거 요약은 보존합니다. Metrics 카드는 유지하며 실시간 실험 값은 초기화하고 완료 측정은 저장 결과와 모니터링 이력에 남깁니다. 근거가 없으면 실패나 정리 대기로 표시하며 초기화 성공으로 간주하지 않습니다. Go heap, RSS, cgroup·커널 캐시는 서로 다른 범위이므로 프로세스 교체가 호스트 메모리 수치의 완전한 일치를 뜻하지 않습니다. 기존 컨테이너 자원 합계와 제한은 메인과 자식 프로세스에 함께 적용합니다.
+
+활성·대기 Run이 없는 유휴 상태에서 갱신하십시오. 과거 Controller는 모르는 등록 필드를 거부하므로 새 Controller를 먼저 배포하고 새 Agent를 배포한 뒤 일치하는 이미지로 실험을 시작하십시오. 소스 수정만으로 운영 컨테이너가 바뀌지는 않습니다. [배포와 종료](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#장애업데이트종료) 및 [런타임 상태 로그](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#런타임-상태-로그와-장애-자료-수집)를 참고하십시오.
 
 ## 구현 대응표
 
