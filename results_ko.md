@@ -212,6 +212,7 @@ Swarm에서 `KPL_STACK_NAME=kpl`이면 control 노드의 `kpl_controller-data` v
 | `result-groups/` | 배치 메모, 확정 총합, 접수 예약, 최신 시도와 삭제한 시도의 결과 이력, 저장된 재실행 입력 |
 | `run-ownership/` | 재시작·시도 삭제 후 Peer 정리에 사용하는 Agent 소유 정보 |
 | `runtime-retired/` | 확인한 실행 자원 회수와 늦은 수명 요청 차단을 위한 과거 Node 신원 |
+| `node-history.db` | 비활성 과거 Run의 제거 확인 Peer 원문과 모니터링 라벨별 집계 |
 | `cleanup-pending/` | 결과 삭제 후에도 남는 미완료 Peer 정리 표식. 정리 확인 후에만 제거 |
 | `run-submissions/` | 최초 제출의 중복 실행을 막는 접수 기록 |
 | `batch-analyses/` | 저장된 반복 평균 |

@@ -222,6 +222,10 @@ Controller와 Agent는 시작 직후와 60초마다 구조화된 `runtime health
 
 Run·계산 자식도 같은 상태 로그를 기록하며 `workerKind`, `runId`, `workerEpoch`를 포함합니다. FD·고루틴·heap의 초기 상태를 비교할 때 상주 Controller·Agent와 자식의 `pid`·role을 구분하십시오. Run마다 워커 PID가 바뀌는 것은 정상입니다. 표준 Go 프로세스 지표는 상주 프로세스 범위이며 컨테이너 자원 측정은 자식을 포함합니다. 부모 쪽 IPC callback이 실행 중이면 자식이 회수되어도 callback과 버퍼가 정리될 때까지 정리 장벽을 유지합니다. 영구 결과·소유권·간결한 이력은 보존하므로 RSS나 cgroup 캐시의 완전한 일치 대신 임시 실행 자원을 비교하십시오. [초기화 경계](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko#run별-프로세스-수명)를 참고하십시오.
 
+Controller의 `experiment runtime reset verified`에는 공유 부모 상태를 기다리지 않고 측정한 `parentNodes`, `parentNodeReports`, `parentNodeVersions`, `parentReservations`, `parentUncertainCreates`, `agentsInAdmissionCooldown`도 포함합니다. `parentStateAvailable: true`일 때 이 필드를 제공하며 잠금이 바쁘면 해당 flag를 false로 표시하고 개수는 생략합니다. 연속 Run에서 프로세스 상태와 이 값을 함께 비교하십시오. Run 내부 자원이 0이라는 사실만으로 공유 서비스의 부하까지 이전 상태로 돌아왔음을 확인할 수는 없습니다. 과거 Node 기록은 `node-history.db`에 보관하며 이 실시간 맵 크기와 구분합니다.
+
+`Run worker create authorization rejected`는 `runId`, `executionId`, `nodeId`, `agentId`, `reason`, 요청·현재 세대와 예약 소유자, `canceled`, `deferred`, `uncertainAdmission`을 기록합니다. 전송 전 가용성 변경, 신원·fence 위반과 생성 결과 미확인을 구분합니다. 이전 `create outside the active Run reservation` 문구는 여러 조건을 합쳤으므로 해당 기록만으로 어느 분기가 실패했는지 확정할 수 없습니다.
+
 
 가능하면 서비스를 재시작하기 전, 장애 직후 Swarm manager에서 다음 자료를 수집하십시오. `bin/kpl`이 있는 소스 checkout에서 실행하며 배포 상태와 기존 로그를 읽는 명령입니다.
 

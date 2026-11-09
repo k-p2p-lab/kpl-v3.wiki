@@ -212,6 +212,7 @@ Preserve the entire Controller data directory, including hidden entries:
 | `result-groups/` | Batch notes, committed totals, admission journals, current-attempt ownership, deleted-attempt outcomes and saved replay inputs |
 | `run-ownership/` | Durable Agent ownership used for Peer cleanup after restart or attempt deletion |
 | `runtime-retired/` | Confirmed runtime retirement and old Node identities used for late lifecycle fencing |
+| `node-history.db` | Original confirmed terminal Peer reports from inactive historical Runs and their monitoring-label aggregates |
 | `cleanup-pending/` | Pending Peer cleanup obligations that survive result deletion; cleared only after confirmed cleanup |
 | `run-submissions/` | Initial submission receipts used to prevent duplicate execution |
 | `batch-analyses/` | Saved repetition means |
