@@ -127,6 +127,50 @@ Controller의 백그라운드 분석은 저장한 이벤트·관측 파일의 �
 
 운영 대상은 Linux의 rootful Docker Engine입니다. Peer별 네트워크 조건은 Linux network namespace, `tc`, `NET_ADMIN`과 필요한 qdisc module에 의존합니다. 호스트 준비, 배치와 overlay 요구사항, Agent metric 접근, 저장소 및 cleanup은 [Swarm 배포 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)를 참고하십시오.
 
+## 제안하는 Run별 프로세스 수명
+
+**아직 구현하지 않은 설계안입니다.** 초기화 단위는 배치의 각 회차를 포함한 개별 Run입니다. 새 Run은 Peer 정리와 수신 확인된 최종 telemetry 전달까지 끝낸 뒤 워커 프로세스를 종료합니다. 과거 `retained` 결과는 계속 읽고 복구하되, 새 Run은 자연 종료 후 Peer 네트워크를 유지하지 않는 방향입니다. 현재 단일 Run의 수명 계약이 바뀌므로 종료·복구 계약과 함께 구현해야 합니다.
+
+```mermaid
+flowchart TB
+    subgraph control["Controller 컨테이너"]
+        main["상주 서비스: API, 세션, 큐, journal, 아카이브"]
+        run["Run마다 새 OS 프로세스: 스케줄러와 측정 상태"]
+        analysis["예약된 분석·보정마다 새 OS 프로세스"]
+        main -->|"비공개 IPC와 저장 완료한 원본 위치"| run
+        main -->|"공유 FIFO 접수"| analysis
+        run -->|"제한된 크기의 진행·요약 snapshot"| main
+    end
+    subgraph host["참여하는 각 Agent 컨테이너"]
+        agent["상주 서비스: 신원, heartbeat, spool, fence, Docker 중개"]
+        worker["Run마다 새 OS 프로세스: Peer 제어와 임시 상태"]
+        agent -->|"비공개 IPC"| worker
+        worker -->|"검증할 작업 요청"| agent
+    end
+    main -->|"Run 소유권, 제어, 최종 drain"| agent
+    agent -->|"영구 저장하는 이벤트 전달"| main
+    agent -->|"생성·제거 확인"| peers["Standalone Peer 컨테이너"]
+```
+
+각 자식은 자기 부모가 현재 실행 중인 `bin/kpl` 빌드의 비공개 런타임 역할을 사용하며 부모·자식 사이의 빌드·프로토콜을 확인하고 별도 바이너리를 늘리지 않습니다. 이는 Controller–Agent HTTP 기능 협상과 구분합니다. 새 실험 시작 전 참여 Agent가 필요한 Run 워커 수명 지원을 알려야 하며, 미지원 Agent에서 초기화 없는 실행으로 조용히 대체하지 않습니다. 과거 결과 조회와 정리는 기존 호환 경로를 유지합니다. 새 OS 프로세스는 Go heap과 프로세스가 소유한 파일 디스크립터를 분리합니다. 상주 서비스 안에서 goroutine을 바꾸거나 map을 비우는 것만으로 이 수명 경계를 만들 수는 없습니다.
+
+| 상주 프로세스가 소유할 상태 | Run 워커와 함께 폐기할 상태 |
+| --- | --- |
+| Controller 인증, Dashboard/SSE, Agent 등록부, FIFO·배치 접수, 결과 소유권, 세대 fence와 정리 의무 | 시나리오 실행, phase/jobs, RNG 상태, 타이머, 전체 수신·세션·중복 인덱스와 실시간 측정 재구성 |
+| Controller 로컬 journal·영구 수신 확인, 원본 revision, 아카이브, 결과 원자 게시와 작은 요약 캐시 | Run별 계산 버퍼와 큰 관측·토폴로지 snapshot; 예약 분석은 별도 단기 워커 사용 |
+| Agent ID·`StartedAt`, 등록·heartbeat, 용량 설정, 영구 생성 intent·영수증, 컨테이너 소유권과 확인된 용량 반환 | Run별 Peer 제어, 토폴로지·점수 snapshot, 타이머, context와 transport |
+| Agent telemetry spool, 전송 중·종료 근거, Controller 수신 확인, 이력·fence, 인증과 호스트 reboot 상태 | 별도 워커 instance·epoch로 식별하는 임시 실행 상태 |
+
+현재 `runner.go`만 분리해서는 충분하지 않습니다. `state.appendRunEvents`도 `runMetrics`를 갱신하므로 큰 인덱스, 과거 metric label 등록부와 전체 종료 Node snapshot이 메인에 계속 쌓이지 않게 해야 합니다. `agent.New/Run`은 데이터 디렉터리 잠금과 Agent 전체 시작 복구를 소유하므로 Run마다 그대로 다시 호출할 수 없습니다. Docker 변경은 상주 소유자가 중개하여 생성 도중 중단되어도 실제 결과를 확인할 때까지 intent와 예약 용량을 유지해야 합니다.
+
+부모는 마무리 과정 내내 telemetry 수신을 유지하고 수락한 batch마다 fsync한 뒤 수신 확인을 보냅니다. 정상 전환 순서는 발행·job 중지 → 추가 생성 차단 → 해당 Run의 모든 컨테이너 제거 확인 → Agent 최종 drain 확인 → 저장 완료한 journal 경계 고정 → 그 경계까지 계산하고 요약 원자 게시 → 모든 Run 워커 종료와 `Wait` 확인 → 다음 Run 실행입니다. 이 과정에서도 큐 예약 요청은 계속 접수합니다. 자식 종료만으로 컨테이너 제거나 로그 전달을 보증하지 않습니다. 실행 중인 실험·Agent Run 워커가 비정상 종료되면 해당 Run을 실패로 남기고 부모가 정리·전달 의무를 보존하며 이전 epoch의 명령을 거절합니다. 복구 확인 전까지 후속 실행을 막고, 시간에 민감한 실험을 자식 재생성만으로 투명하게 재실행하지 않습니다. 분석·보정 워커의 비정상 종료는 해당 계산을 실패로 남기되 원래 Run 상태와 이전 완료 산출물을 보존합니다. 최종 계산과 프로세스 종료는 진행 보고마다 기한을 연장하지 않고 남은 마무리 예산 안에서 수행합니다. 계산 시간 초과는 명시적인 미전달 이벤트 보고와 구분합니다.
+
+비공개 IPC에는 protocol version, 워커 instance, Run·execution·generation과 작업 식별자가 필요합니다. 부모의 수신 확인은 IPC 송신 성공이 아니라 영구 저장한 원본 위치를 기준으로 합니다. 요약에는 적용한 원본 revision·offset, 관측 시각과 신선도를 포함합니다. 읽기 API와 Prometheus는 바쁜 워커의 동기 응답을 기다리지 않고 작은 최신 캐시를 읽으며, 누락·오래된 관측을 0으로 표시하지 않습니다. 워커에 명령행 인자·상속 환경변수로 계정 자격 증명을 전달하거나 새 공개 제어 endpoint를 만들지 않습니다.
+
+늦게 도착한 유효 이벤트는 원래 Run에 계속 저장합니다. 봉인 원본이 바뀌거나 수신 기간의 시간 경과에 따른 재평가가 필요하면 부모가 공유 실행 큐에 보정 워커를 예약합니다. 새 결과가 완료될 때까지 이전 완료 결과를 유지하며 HTTP·metrics handler에서 과거의 큰 accumulator를 다시 만들지 않습니다. 중복 제거, 최종 지표 게시와 저장 요약의 신선도에도 영구 저장과 크기를 제한한 메모리 캐시가 필요합니다. phase 스케줄러만 옮기면 관측한 메모리 증가 경로가 남습니다.
+
+구현은 수명·저장·등록부 경계 추출, 분석·집계 분리, 시나리오·Agent 실행과 Run별 감독 순으로 진행하는 것이 적합합니다. 워커 PID가 매회 바뀌어도 부모 신원은 유지되는지, 워커 지연 중 부모 health가 응답하는지, 제거·drain·`Wait` 전에 다음 Run을 시작하지 않는지, Docker 생성 중 실패와 늦은 이벤트·원래 경고를 보존하는지, 반복·재시도·재시작·아카이브 호환성을 확인해야 합니다. 프로세스 지표에는 role·PID·Run·epoch를 구분합니다. 기존 컨테이너 자원 합계에는 메인과 워커가 함께 포함되며 프로세스 분리만으로 독립적인 CPU·메모리 예산이 생기지는 않습니다.
+
 ## 구현 대응표
 
 | 동작 | 구현 근거 |

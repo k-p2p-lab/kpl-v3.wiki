@@ -127,6 +127,50 @@ The Controller background worker computes from a fixed boundary of saved event/o
 
 The production target is rootful Docker Engine on Linux. Per-Peer network conditions depend on Linux network namespaces, `tc`, `NET_ADMIN`, and the required qdisc modules. Host preparation, placement, overlay requirements, Agent metrics reachability, storage, and cleanup are covered by the [Swarm deployment guide](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment).
 
+## Proposed per-Run process lifetime
+
+**Design proposal, not implemented.** The agreed reset unit is one Run, including each iteration of a batch. Every new Run would finish Peer cleanup and acknowledged final telemetry delivery before its worker processes exit. Existing historical `retained` results remain readable and recoverable; new Runs would no longer retain their Peer network after natural completion. This changes the current single-Run lifecycle and must be implemented together with the shutdown and recovery contracts.
+
+```mermaid
+flowchart TB
+    subgraph control["Controller container"]
+        main["Persistent service: API, sessions, queue, journal, archive"]
+        run["Fresh OS process per Run: scheduler and measurement state"]
+        analysis["Fresh OS process per queued analysis or correction"]
+        main -->|"private IPC and committed source offsets"| run
+        main -->|"shared FIFO admission"| analysis
+        run -->|"bounded progress and summary snapshots"| main
+    end
+    subgraph host["Each participating Agent container"]
+        agent["Persistent service: identity, heartbeat, spool, fences, Docker broker"]
+        worker["Fresh OS process per Run: Peer control and temporary state"]
+        agent -->|"private IPC"| worker
+        worker -->|"validated operation requests"| agent
+    end
+    main -->|"Run ownership, control and final drain"| agent
+    agent -->|"durable event delivery"| main
+    agent -->|"confirmed create and removal"| peers["Standalone Peer containers"]
+```
+
+Each child would execute its own parent's currently running `bin/kpl` build, verifying the pair's private protocol and build identity rather than introducing additional binaries. This is separate from Controller–Agent HTTP capability negotiation. A participating Agent must advertise the required Run-worker lifecycle support before a new experiment starts; unsupported Agents must not silently fall back to execution without reset. Historical result access and cleanup retain their compatibility path. A new OS process provides a separate Go heap and process-owned file descriptors. Replacing a goroutine or clearing a map inside the persistent service does not establish this lifetime boundary.
+
+| Persistent owner | State discarded with a Run worker |
+| --- | --- |
+| Controller authentication, Dashboard/SSE, Agent registry, FIFO/batch admission, result ownership, generation fences and cleanup obligations | Scenario execution, phase/jobs, RNG state, timers, full receipt/session/duplicate indexes and live measurement reconstruction |
+| Controller local journal and durable acknowledgements, source revisions, archive, atomic result publication and small cached summaries | Run-specific calculation buffers and large observation/topology snapshots; queued analysis uses its own short-lived worker |
+| Agent ID and `StartedAt`, registration/heartbeat, capacity settings, durable create intents/receipts, container ownership and confirmed capacity release | Run-specific Peer control, topology/score snapshots, timers, contexts and transports |
+| Agent telemetry spool, in-flight/termination evidence, Controller acknowledgements, history/fences, authentication and host reboot state | Temporary execution state identified by a separate worker instance/epoch |
+
+The current `runner.go` alone is not the separation boundary. `state.appendRunEvents` also updates `runMetrics`; those large indexes, historical metric label registries and full terminal-node snapshots must not keep growing in the main service. `agent.New/Run` cannot simply be invoked again for each Run: it owns the data-directory lock and performs Agent-wide startup reconciliation. Docker mutations remain brokered by the persistent owner so an interrupted create retains its intent and reservation until its actual outcome is known.
+
+Throughout finalization, the parent keeps telemetry ingress available and fsyncs each accepted batch before acknowledging it. The normal transition is: stop producers/jobs → fence further creation → confirm every Run container is removed → confirm final Agent drain → fix the committed journal boundary → finish calculations through that boundary and atomically publish the summary → stop and `Wait` for all Run workers → start the next Run. Queue submissions remain available during this transition. Child exit alone proves neither container removal nor log delivery. A crash of an active experiment or Agent Run worker fails that Run; the parent preserves cleanup and delivery obligations, rejects old-epoch commands, and blocks subsequent execution until reconciliation succeeds. It must not transparently rerun timed experimental work after a crash. An analysis/correction worker crash fails that calculation while preserving the original Run state and previous completed artifacts. Final calculation and process shutdown use the remaining finalization budget rather than extending it whenever progress arrives; a calculation timeout is distinct from an explicit undelivered-event report.
+
+Private IPC needs a protocol version, worker instance, Run/execution/generation and operation identity. Parent acknowledgements refer to durable source offsets, not merely successful IPC sends. Summary messages include their processed source revision/offset, observation time and freshness. Read-only APIs and Prometheus use the latest small cached snapshot without waiting synchronously for a busy worker; unavailable or stale observations are not zeroes. Workers receive neither account credentials through arguments/inherited environment nor a new public control endpoint.
+
+Late valid events are still stored under their original Run. If they change a sealed source or a delivery window still needs time-based reevaluation, the parent reserves a correction worker in the shared execution queue. It preserves the previous completed result until replacement succeeds and never rebuilds the large old accumulator inside an HTTP or metrics handler. Deduplication, final metric publication and saved-summary freshness also need durable storage and bounded in-memory caches; moving only the phase scheduler would leave the measured memory growth in place.
+
+Implementation should extract the lifecycle/storage/inventory boundaries first, then separate analysis and aggregation, then scenario/Agent execution and per-Run supervision. Acceptance requires changing worker PIDs while keeping parent identity, responsive parent health during a blocked worker, no next-Run start before removal/drain/`Wait`, safe failure during Docker create, preservation of late events and original warnings, and repeat/retry/restart/archive compatibility. Process metrics need role/PID/Run/epoch identity. Existing container resource totals include both main and worker processes; separate processes alone do not establish independent CPU or memory budgets.
+
 ## Implementation map
 
 | Behavior | Source of truth |
