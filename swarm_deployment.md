@@ -423,7 +423,9 @@ Peers advertise only the overlay IPv4 address on their route to the Agent throug
 
 ## Optional analysis workers
 
-Set `KPL_ANALYSIS_NODE_IDS` to let consecutive result analyses use multiple hosts during the analysis phase of the execution queue. Specify distinct exact IDs of Ready, Active Linux Swarm nodes other than the Controller. An existing Agent host can also run an analysis worker. The queue finishes Peer cleanup and final telemetry before analysis starts.
+Standard Agent deployments provide analysis execution automatically after Controller and Agent images are updated. The Controller selects enabled, current Agents advertising `analysisProcesses: true`, excludes its own host and uses one executor per physical host. It freezes that pool for each analysis group. Consecutive individual and batch analyses at the queue head share the Controller slot and these Agent slots after Peer cleanup and final telemetry. Each Agent starts a fresh calculation process and receives captured source bytes over its control connection. Login configuration supplies the analysis-specific internal credential. This automatic mode needs no dedicated worker secret or node list.
+
+`KPL_ANALYSIS_NODE_IDS` overrides automatic Agent selection with an explicit dedicated worker pool. Specify distinct exact IDs of Ready, Active Linux Swarm nodes other than the Controller. An existing Agent host can also host a dedicated worker. Use this override when separate worker services and resource limits are needed.
 
 Create a dedicated Docker secret on the manager, then configure and deploy the stack. Replace `ANALYSIS_NODE_1` and `ANALYSIS_NODE_2` with the selected node IDs.
 
@@ -439,13 +441,13 @@ The generated Compose override pins one unprivileged worker per configured node,
 
 | Setting | Effect |
 | --- | --- |
-| `KPL_ANALYSIS_NODE_IDS` | Up to 16 distinct exact Swarm node IDs separated by spaces. An unset or empty value uses only the Controller's local analysis subprocess. |
-| `KPL_ANALYSIS_SECRET` | Name of an existing Docker secret containing the shared analysis token. Store the name in KPL configuration. |
+| `KPL_ANALYSIS_NODE_IDS` | Up to 16 distinct exact Swarm node IDs separated by spaces. An unset or empty value selects eligible Agent hosts automatically. |
+| `KPL_ANALYSIS_SECRET` | Existing Docker secret for an explicit dedicated pool. Store its name in KPL configuration. |
 | `KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND` | Source and artifact transfer limit per remote job in MiB/s, from 1 to 1024. Default 32. |
-| `KPL_ANALYSIS_CPUS` | Worker CPU limit in whole cores. Default 2. |
-| `KPL_ANALYSIS_MEMORY_MIB` | Worker memory limit in MiB. Default 4096. |
+| `KPL_ANALYSIS_CPUS` | Dedicated worker service CPU limit in whole cores. Default 2. |
+| `KPL_ANALYSIS_MEMORY_MIB` | Dedicated worker service memory limit in MiB. Default 4096. |
 
-Apply resource limits or append nodes with `kpl swarm deploy`. To move or remove a worker, update the node list and use `kpl swarm restart` for verified shutdown before replacing placement. Clear `KPL_ANALYSIS_NODE_IDS` to remove all remote workers. Before changing placement or rotating the secret, finish or cancel outstanding analyses and verify that their workers are idle. If the queue is waiting for an interrupted worker to confirm cleanup, restore its existing endpoint and matching secret first.
+Apply dedicated resource limits or append nodes with `kpl swarm deploy`. To move or remove a dedicated worker, update the node list and use `kpl swarm restart` for verified shutdown before replacing placement. Clear `KPL_ANALYSIS_NODE_IDS` to restore automatic Agent selection. Before changing placement or rotating the dedicated secret, finish or cancel outstanding analyses and verify that their workers are idle. If the queue is waiting for an interrupted worker to confirm cleanup, restore its existing endpoint and matching credential first.
 
 Validate actual network and storage throughput before raising the transfer limit or adding workers. Compare sequential and concurrent analysis of the same saved inputs, including total analysis time, Controller resource use and aggregate NAS traffic. Verify that a subsequent experiment starts after all analyses in the active group finish and release their resources. Remote calculation still uses Controller storage reads and network bandwidth. [Docker overlay encryption](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
 

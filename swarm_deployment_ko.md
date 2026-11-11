@@ -427,7 +427,9 @@ Peer는 Agent로 향하는 경로의 overlay IPv4만 libp2p에 광고합니다. 
 
 ## 선택적 분석 워커
 
-`KPL_ANALYSIS_NODE_IDS`를 설정하면 실행 큐의 분석 단계에서 연속된 결과 분석을 여러 호스트에 배분합니다. Controller와 다른 Ready, Active Linux Swarm 노드의 정확한 ID를 중복 없이 지정하십시오. 기존 Agent 호스트에도 분석 워커를 실행할 수 있습니다. 큐는 Peer 정리와 최종 telemetry를 완료한 뒤 분석을 시작합니다.
+기본 Agent 배포는 Controller와 Agent 이미지를 갱신하면 분석 실행 기능을 자동으로 제공합니다. Controller는 `analysisProcesses: true`를 알리는 활성·최신 Agent를 선택하고 자신의 호스트를 제외하며 물리 호스트마다 실행기 하나를 사용합니다. 분석 묶음마다 이 풀을 고정합니다. Peer 정리와 최종 telemetry를 마친 뒤 큐 앞부분의 연속 개별·배치 분석을 Controller 슬롯과 Agent 슬롯에 배분합니다. Agent는 계산마다 새 프로세스를 실행하고 제어 연결을 통해 고정된 원본 바이트를 받습니다. 로그인 설정에서 분석 전용 내부 자격 증명을 유도합니다. 자동 모드에는 전용 워커 secret이나 노드 목록이 필요하지 않습니다.
+
+`KPL_ANALYSIS_NODE_IDS`는 자동 Agent 선정을 명시적인 전용 워커 풀로 재정의합니다. Controller와 다른 Ready, Active Linux Swarm 노드의 정확한 ID를 중복 없이 지정하십시오. 기존 Agent 호스트에도 전용 워커를 배치할 수 있습니다. 별도의 워커 서비스와 자원 제한이 필요할 때 이 설정을 사용합니다.
 
 manager에서 분석 전용 Docker secret을 생성한 뒤 스택을 설정하고 배포합니다. `ANALYSIS_NODE_1`과 `ANALYSIS_NODE_2`는 선택한 노드의 ID로 바꾸십시오.
 
@@ -443,13 +445,13 @@ CLI가 생성하는 Compose override는 Controller와 동일한 이미지의 비
 
 | 설정 | 동작 |
 | --- | --- |
-| `KPL_ANALYSIS_NODE_IDS` | 정확한 Swarm 노드 ID를 공백으로 구분해 최대 16개 지정합니다. 비워 두면 Controller의 로컬 분석 자식 프로세스만 사용합니다. |
-| `KPL_ANALYSIS_SECRET` | 공유 분석 토큰을 담은 기존 Docker secret의 이름. KPL 설정에는 이름을 저장합니다. |
+| `KPL_ANALYSIS_NODE_IDS` | 정확한 Swarm 노드 ID를 공백으로 구분해 최대 16개 지정합니다. 비워 두면 사용 가능한 Agent 호스트를 자동으로 선택합니다. |
+| `KPL_ANALYSIS_SECRET` | 명시적인 전용 풀에서 사용하는 기존 Docker secret입니다. KPL 설정에는 이름을 저장합니다. |
 | `KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND` | 원격 작업별 원본·결과물 전송 속도 상한(MiB/s). 범위 1~1024, 기본값 32. |
-| `KPL_ANALYSIS_CPUS` | 워커 CPU 제한(정수 코어). 기본값 2. |
-| `KPL_ANALYSIS_MEMORY_MIB` | 워커 메모리 제한(MiB). 기본값 4096. |
+| `KPL_ANALYSIS_CPUS` | 전용 워커 서비스의 CPU 제한(정수 코어). 기본값 2. |
+| `KPL_ANALYSIS_MEMORY_MIB` | 전용 워커 서비스의 메모리 제한(MiB). 기본값 4096. |
 
-자원 제한 변경이나 목록 끝의 노드 추가는 `kpl swarm deploy`로 적용합니다. 워커를 옮기거나 제거하려면 노드 목록을 갱신한 뒤 `kpl swarm restart`로 종료를 확인하고 배치를 교체합니다. 모든 원격 워커를 제거하려면 `KPL_ANALYSIS_NODE_IDS`를 비웁니다. 배치를 바꾸거나 secret을 교체하기 전에 진행 중인 분석을 마치거나 취소하고 워커가 유휴 상태인지 확인하십시오. 큐가 중단된 워커의 정리 확인을 기다리면 기존 연결 주소와 해당 secret을 먼저 복구하십시오.
+전용 자원 제한 변경이나 목록 끝의 노드 추가는 `kpl swarm deploy`로 적용합니다. 전용 워커를 옮기거나 제거하려면 노드 목록을 갱신한 뒤 `kpl swarm restart`로 종료를 확인하고 배치를 교체합니다. `KPL_ANALYSIS_NODE_IDS`를 비우면 자동 Agent 선정으로 돌아갑니다. 배치를 바꾸거나 전용 secret을 교체하기 전에 진행 중인 분석을 마치거나 취소하고 워커가 유휴 상태인지 확인하십시오. 큐가 중단된 워커의 정리 확인을 기다리면 기존 연결 주소와 해당 자격 증명을 먼저 복구하십시오.
 
 전송 상한을 높이거나 워커를 추가하기 전에 실제 네트워크와 저장소의 처리량을 확인하십시오. 동일한 저장 입력을 순차·병렬로 분석해 전체 분석 시간, Controller 자원 사용량과 NAS 총 트래픽을 비교합니다. 실행 중인 분석 묶음이 모두 끝나고 자원을 정리한 뒤 다음 실험이 시작되는지 확인합니다. 원격 계산도 Controller의 저장소 읽기와 네트워크 대역폭을 사용합니다. [Docker 오버레이 암호화](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
 

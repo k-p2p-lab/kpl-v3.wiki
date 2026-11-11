@@ -129,7 +129,7 @@ Controller는 실행 중 그룹별 토폴로지·점수 요약을 `observations.
 
 Controller의 백그라운드 분석은 저장한 이벤트·관측 파일의 경계를 잡아 계산하고 작업 상태·완료 분석·비교용 요약을 같은 데이터 디렉터리에 보존합니다. 재시작은 완료 분석을 유지하지만 실험 실행이나 미완료 계산을 자동 재개하지 않습니다. 브라우저는 완료 JSON에서 PNG·CSV와 비교 그림을 생성하며 창을 닫아도 접수된 서버 계산은 계속됩니다. [API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#백그라운드-분석), [보존 파일](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#분석-파일과-이미지-보존), [시각화 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko)에서 각각의 계약을 설명합니다.
 
-분석 워커를 설정하면 공통 FIFO의 맨 앞에 도달한 연속 개별·배치 분석을 병렬로 실행합니다. 각 워커는 서로 다른 Swarm 호스트에서 실행하며 Controller도 로컬 분석 슬롯 하나를 제공합니다. Controller가 원본 경계를 고정하고 분석 네트워크로 파일을 스트리밍한 뒤 검증한 산출물을 게시합니다. 워커는 전달받은 바이트로 계산하며 Controller 데이터와 아카이브를 마운트하지 않습니다. 후속 실험이나 호스트 작업은 실행 중인 분석 묶음과 자원 정리가 끝나기를 기다립니다. Run 실행·최종 telemetry·자동 지표 계산은 실험 수명에 포함합니다. [분석 워커 배포](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#선택적-분석-워커)를 참고하십시오.
+분석 기능을 알리는 활성 Agent가 자동으로 결과 계산 슬롯을 제공합니다. 공통 FIFO의 맨 앞에 도달한 연속 개별·배치 분석을 Agent의 물리 호스트별 하나와 Controller의 로컬 슬롯 하나에서 병렬로 실행합니다. Controller가 원본 경계를 고정하고 각 단기 분석 프로세스로 파일을 스트리밍한 뒤 검증한 산출물을 게시합니다. 후속 실험이나 호스트 작업은 실행 중인 분석 묶음과 자원 정리가 끝나기를 기다립니다. Run 실행·최종 telemetry·자동 지표 계산은 실험 수명에 포함합니다. [분석 워커 배포](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#선택적-분석-워커)를 참고하십시오.
 
 ## 지원 배포 경계
 
