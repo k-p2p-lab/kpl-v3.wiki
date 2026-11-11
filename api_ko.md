@@ -235,9 +235,9 @@ JSON
 
 ## 실행 제출, 중지와 관측
 
-신규 제출·재시도·이어하기·추가 실행과 새 개별·배치 분석 계산은 Controller의 단일 FIFO를 공유합니다. `202`는 접수 완료이며 즉시 실행을 뜻하지 않습니다. 차례가 오기 전에는 Run이 `state: "queued"`와 0인 `startedAt`을 유지합니다. 실시간 `queuePosition`은 앞선 작업 수이며 전체 반복 배치를 하나로 셉니다. 0이면 생략하고 결과 manifest에는 저장하지 않습니다. 실패·취소는 해당 제출의 남은 반복에만 적용합니다. 다음 실험·분석 전에는 Peer 정리와 최종 telemetry 장벽을 통과해야 합니다. 대기는 phase·schedule 시간을 소모하지 않습니다. 재시작 후 미완료 예약은 `interrupted`로 표시하며 수동 복구합니다. [실행 대기열](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)을 참고하십시오.
+신규 제출·재시도·이어하기·추가 실행과 결과 분석은 Controller의 FIFO를 공유합니다. `202`는 접수 완료이며 즉시 실행을 뜻하지 않습니다. 차례가 오기 전에는 Run이 `state: "queued"`와 0인 `startedAt`을 유지합니다. 실시간 `queuePosition`은 앞선 작업 수이며 전체 반복 배치를 하나로 셉니다. 0이면 생략하고 결과 manifest에는 저장하지 않습니다. 실패·취소는 해당 제출의 남은 반복에만 적용합니다. 공통 FIFO의 다음 작업 전에는 Peer 정리와 최종 telemetry 장벽을 통과해야 합니다. 대기는 phase·schedule 시간을 소모하지 않습니다. 재시작 후 미완료 예약은 `interrupted`로 표시하며 수동 복구합니다. [실행 대기열](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)을 참고하십시오.
 
-Snapshot의 `workQueue`는 실시간 `{id, kind, name, runId?, batchId?, operationId?, state, position, createdAt, startedAt?, phase?, progress?}` 배열입니다. `kind`는 `experiment`·`analysis`·`batch-analysis`·`host-reboot`이며 `position`은 0부터 시작하고 `state`는 `queued`·`running`입니다. 실행 중에는 준비·정리도 포함합니다. Dashboard delta는 빈 배열로 지우는 경우까지 이 필드 전체를 교체합니다. `POST /api/v1/work-queue/{id}/cancel`은 이 고유 작업 ID·로그인 세션·기존 mutation CSRF 헤더를 사용합니다. 취소를 접수하면 `202`, 알 수 없거나 종료된 ID는 `404`, 취소 가능 시점이 지난 실험은 `409`입니다. 최근 같은 ID의 취소 재요청은 안전합니다. 실행 슬롯은 정리와 최종 상태 저장이 끝날 때까지 유지합니다. 취소한 분석 시도는 기존 종료 상태인 `interrupted`를 사용하며 이전 완료 artifact는 계속 사용할 수 있습니다.
+Snapshot의 `workQueue`는 실시간 `{id, kind, worker?, name, runId?, batchId?, operationId?, state, position, createdAt, startedAt?, phase?, progress?}` 배열입니다. `kind`는 `experiment`·`analysis`·`batch-analysis`·`host-reboot`이며 `position`은 공통 큐에서 0부터 시작합니다. 병렬 분석 묶음의 `worker`는 배정된 `Controller` 또는 `Analysis worker N`을 나타냅니다. `state`는 `queued`·`running`입니다. 실행 중에는 준비·정리도 포함합니다. Dashboard delta는 빈 배열로 지우는 경우까지 이 필드 전체를 교체합니다. `POST /api/v1/work-queue/{id}/cancel`은 이 고유 작업 ID·로그인 세션·기존 mutation CSRF 헤더를 사용합니다. 취소를 접수하면 `202`, 알 수 없거나 종료된 ID는 `404`, 취소 가능 시점이 지난 실험은 `409`입니다. 최근 같은 ID의 취소 재요청은 안전합니다. 실행 슬롯은 정리와 최종 상태 저장이 끝날 때까지 유지합니다. 취소한 분석 시도는 기존 종료 상태인 `interrupted`를 사용하며 이전 완료 artifact는 계속 사용할 수 있습니다.
 
 `POST /api/v1/experiments`는 첫 run의 experiment 객체와 `202`를 반환합니다. `{scenario, repetitions, scenarioId?}`를 제출하려면 `Content-Type: application/json`을 사용하십시오. `scenario`는 YAML 문자열이며 `repetitions`를 생략하면 기본값은 `1`입니다. 선택적인 `scenarioId`는 그룹을 상속할 저장 시나리오를 식별합니다. 다른 content type은 원시 YAML로 처리합니다. 원시 YAML과 JSON에서 해석한 `scenario` 문자열의 한도는 각각 1 MiB입니다. JSON 요청 본문은 escape를 고려해 `6 * 1 MiB + 64 KiB`까지 허용합니다. 요청 본문 자체가 한도를 넘으면 `413`, 해석한 YAML 문자열이 한도를 넘거나 scenario/repetition이 유효하지 않으면 `400`입니다.
 
@@ -364,7 +364,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 ## 백그라운드 분석
 
-저장 Run 하나의 분석을 예약하려면 `POST /api/v1/analysis-jobs/{id}`로 접수하고 같은 경로의 `GET`으로 상태를 확인합니다. 모두 로그인 세션이 필요합니다. 접수된 대기·실행 작업은 `202`, 현재 완료 결과 재사용은 `200`입니다. Controller 전체의 대기·실행 분석 한도는 32개이며 가득 차면 `503`입니다. 새 계산과 원본 검증은 실험과 같은 FIFO에서 한 작업씩 수행합니다. 원본이 대기·실행 중인 Run도 예약할 수 있으며, 선행 실험 정리 후 worker가 시작할 때 상태·삭제 fence·파일 경계를 다시 확인합니다. 클라이언트를 닫아도 접수한 작업은 유지하며 기존 완료 캐시·artifact 조회는 슬롯을 만들지 않습니다.
+저장 Run 하나의 분석을 예약하려면 `POST /api/v1/analysis-jobs/{id}`로 접수하고 같은 경로의 `GET`으로 상태를 확인합니다. 모두 로그인 세션이 필요합니다. 접수된 대기·실행 작업은 `202`, 현재 완료 결과 재사용은 `200`입니다. Controller 전체의 대기·실행 분석 한도는 32개이며 가득 차면 `503`입니다. 새 계산과 원본 검증은 실험과 같은 FIFO를 사용합니다. [분석 워커](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#선택적-분석-워커)를 설정하면 큐 맨 앞에 도달한 연속 개별·배치 분석을 병렬로 실행할 수 있습니다. Controller의 로컬 프로세스와 각 워커는 분석 하나씩 처리합니다. 후속 실험이나 호스트 재부팅은 실행 중인 분석 묶음과 자원 정리가 끝난 뒤 시작합니다. 원본이 대기·실행 중인 Run도 예약할 수 있으며, 선행 실험 정리 후 worker가 시작할 때 상태·삭제 fence·파일 경계를 다시 확인합니다. 클라이언트를 닫아도 접수한 작업은 유지하며 기존 완료 캐시·artifact 조회는 슬롯을 만들지 않습니다.
 
 새 분석 접수에는 선택적으로 `{"expectedAnalysis":{"id":"job-id","state":"failed"}}` 본문을 보낼 수 있습니다. 마지막 GET에서 확인한 분석 ID·상태를 사용하며 이전 분석이 없으면 `{"id":"","state":"idle"}`입니다. 접수 잠금 안에서 기존 진행 작업이나 유효 완료 캐시를 재사용한 뒤, 새 작업을 생성하기 전에 조건을 비교합니다. 시도·상태가 달라졌으면 `{error, code: "analysis-attempt-changed"}`와 `409`를 반환합니다. 두 필드를 함께 고정하여 관측 당시 실행 중이던 작업이 실패한 뒤 재전송으로 재시작되거나, 방금 실패한 새 시도가 반복 생성되는 것을 막습니다. Dashboard의 분석 접수·일괄 작업·분석 내보내기는 이 조건을 전송하며, 결과가 불확실하면 읽기 전용 상태 갱신 후 다시 명시적으로 제출합니다.
 
@@ -410,9 +410,11 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 ## 반복 실험 통합 분석
 
-`POST /api/v1/batch-analysis-jobs/{batchId}`는 추가 Run을 포함한 배치 평균을 예약합니다. 대기·실행 배치도 `202`로 접수할 수 있으며, worker는 선행 작업과 정리가 끝난 뒤 최신 완료·제외 구성원을 선택합니다. 실제 계산 시 완료 Run이 2개 미만이면 작업이 `failed`가 됩니다. 없는 배치는 `404`, 잘못되거나 불일치하는 메타데이터와 이미 종료된 배치의 성공 Run 부족은 `422`입니다. 인증·중복 제거·재시작·32개 한도는 개별 분석과 같습니다. 배치 분석 하나가 FIFO 슬롯 하나를 유지하고 선택 Run을 내부에서 순차 계산하며 자식 작업을 큐에 다시 넣지 않습니다.
+`POST /api/v1/batch-analysis-jobs/{batchId}`는 추가 Run을 포함한 배치 평균을 예약합니다. 대기·실행 배치도 `202`로 접수할 수 있으며, worker는 선행 작업과 정리가 끝난 뒤 최신 완료·제외 구성원을 선택합니다. 실제 계산 시 완료 Run이 2개 미만이면 작업이 `failed`가 됩니다. 없는 배치는 `404`, 잘못되거나 불일치하는 메타데이터와 이미 종료된 배치의 성공 Run 부족은 `422`입니다. 인증·중복 제거·재시작·32개 한도는 개별 분석과 같습니다. 배치 분석 하나는 공통 FIFO의 슬롯 하나를 점유하고 선택 Run을 한 작업에서 처리합니다.
 
-상태의 배치 식별자는 `batchId`이며 `runId`는 비어 있습니다. 선택한 `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, 구성원 서명 `membership`도 제공합니다. 공통 작업 슬롯에서 run을 하나씩 캡처해 원본 해시를 먼저 확인하며, 바이트 필드는 현재 단계와 run을 나타냅니다. 계산 진행률은 run별 동일 가중치입니다. `snapshotAt`은 가장 최근에 분석한 run의 경계이며 `runs[].asOf`는 개별 경계입니다. 구성원·상태·원본 revision 변경 시 이전 완료 캐시를 `idle`, `stale: true`로 표시합니다. 일반 POST는 완료 run의 표본 해시, 구성원 식별자·결과, 과거 시도 집계를 반영한 배치 `sourceHash`를 비교합니다. 같으면 원래 배치 분석 파일과 ID를 재사용하고 다르면 다시 계산합니다. 제외된 이벤트 로그와 메모는 통계 입력이 아닙니다. 로컬 revision은 제공되는 파일 식별자·변경 시각도 반영하므로 크기·mtime을 유지한 재작성도 해시 확인을 요청합니다. 아카이브 revision은 NAS 본문 대신 manifest 메타데이터를 사용합니다. NAS 객체는 불변으로 취급하며 저장 워크플로를 통해 변경해야 합니다. `?refresh=1`은 강제로 다시 계산합니다. 해시 확인·계산·저장 중 구성원이나 원본 revision이 바뀌면 작업을 실패 처리하므로 현재 원본으로 재시도하십시오.
+원격 계산을 시작할 때 Controller가 파일 경계를 고정하고 로컬 또는 아카이브 저장소에서 원본을 스트리밍합니다. 결과 게시 전에 원본 리비전과 배치 구성을 다시 확인합니다. 워커 오류는 해당 시도의 실패로 기록하며 이전 완료 분석은 계속 다운로드할 수 있습니다. 워커 정리가 확인되지 않으면 Controller가 유휴 상태를 확인할 때까지 큐에서 기다립니다.
+
+상태의 배치 식별자는 `batchId`이며 `runId`는 비어 있습니다. 선택한 `runIds`, `completedRuns`, `totalRuns`, `expectedRuns`, 구성원 서명 `membership`도 제공합니다. 확보한 Run을 순서대로 읽어 원본 해시를 먼저 확인하며, 바이트 필드는 현재 단계와 run을 나타냅니다. 계산 진행률은 run별 동일 가중치입니다. `snapshotAt`은 가장 최근에 분석한 run의 경계이며 `runs[].asOf`는 개별 경계입니다. 구성원·상태·원본 revision 변경 시 이전 완료 캐시를 `idle`, `stale: true`로 표시합니다. 일반 POST는 완료 run의 표본 해시, 구성원 식별자·결과, 과거 시도 집계를 반영한 배치 `sourceHash`를 비교합니다. 같으면 원래 배치 분석 파일과 ID를 재사용하고 다르면 다시 계산합니다. 제외된 이벤트 로그와 메모는 통계 입력이 아닙니다. 로컬 revision은 제공되는 파일 식별자·변경 시각도 반영하므로 크기·mtime을 유지한 재작성도 해시 확인을 요청합니다. 아카이브 revision은 NAS 본문 대신 manifest 메타데이터를 사용합니다. NAS 객체는 불변으로 취급하며 저장 워크플로를 통해 변경해야 합니다. `?refresh=1`은 강제로 다시 계산합니다. 해시 확인·계산·저장 중 구성원이나 원본 revision이 바뀌면 작업을 실패 처리하므로 현재 원본으로 재시도하십시오.
 
 구성원 서명에는 현재 완료 기여 Run의 원본 revision만 반영합니다. 제외된 시도와 이전 시도의 식별자·결과는 계속 반영하지만, 통계에 사용하지 않는 로그 변경으로 배치 평균의 원본 검증을 예약하지 않습니다.
 

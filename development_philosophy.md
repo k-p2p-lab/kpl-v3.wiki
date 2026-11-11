@@ -52,7 +52,7 @@ Report unknown, incomplete and unavailable measurements honestly. Distinguish di
 
 ## Keep work scheduling and maintenance coherent
 
-Protect experiments from overlapping analysis and maintenance load. Preserve the accepted order of submitted work. Run automatic metric maintenance within the owning Run's lifecycle and expose its progress through the execution status. Keep cleanup and worker-reclamation barriers effective during cancellation and failure.
+Keep analysis and maintenance outside active experiments. Preserve accepted work order when consecutive analyses run in parallel. Run automatic metric maintenance within the owning Run's lifecycle and expose its progress through the execution status. Keep cleanup and worker-reclamation barriers effective during cancellation and failure.
 
 Base finish estimates on known work, predecessors and observed timing. Retain uncertainty while cleanup or processing duration is unknown. Use the [execution guide](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments) and [architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture) for current scheduling and automatic-correction behavior.
 

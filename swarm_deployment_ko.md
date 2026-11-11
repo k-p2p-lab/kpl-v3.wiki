@@ -425,6 +425,34 @@ Docker는 일반적인 overlay에 `/24` 규모를 권장합니다. 주소에는 
 
 Peer는 Agent로 향하는 경로의 overlay IPv4만 libp2p에 광고합니다. 다른 서버에서 접근할 수 없는 `docker_gwbridge` 주소가 bootstrap/Identify에 섞이지 않게 합니다. tc 지연·손실은 Peer namespace의 송신에 적용되며, 실제 NIC·VXLAN·서버 부하의 추가 지연은 그대로 존재합니다. 호스트 간 one-way latency 비교에는 시계 동기화도 필요합니다.
 
+## 선택적 분석 워커
+
+`KPL_ANALYSIS_NODE_IDS`를 설정하면 실행 큐의 분석 단계에서 연속된 결과 분석을 여러 호스트에 배분합니다. Controller와 다른 Ready, Active Linux Swarm 노드의 정확한 ID를 중복 없이 지정하십시오. 기존 Agent 호스트에도 분석 워커를 실행할 수 있습니다. 큐는 Peer 정리와 최종 telemetry를 완료한 뒤 분석을 시작합니다.
+
+manager에서 분석 전용 Docker secret을 생성한 뒤 스택을 설정하고 배포합니다. `ANALYSIS_NODE_1`과 `ANALYSIS_NODE_2`는 선택한 노드의 ID로 바꾸십시오.
+
+```sh
+openssl rand -hex 32 | docker secret create kpl-analysis-v1 -
+kpl config set 'KPL_ANALYSIS_NODE_IDS=ANALYSIS_NODE_1 ANALYSIS_NODE_2' KPL_ANALYSIS_SECRET=kpl-analysis-v1
+kpl swarm deploy --workers
+kpl swarm status
+kpl swarm logs analysis-worker-1
+```
+
+CLI가 생성하는 Compose override는 Controller와 동일한 이미지의 비특권 워커를 지정 노드마다 하나씩 배치합니다. 두 서비스는 `KPL_RUNTIME_IMAGE`로 확정한 불변 이미지 참조를 전달받습니다. 분석 연결에서는 프로토콜과 분석 버전을 확인하고 실행 파일 해시 또는 불변 이미지 참조가 일치하면 계산을 허용합니다. 따라서 같은 멀티플랫폼 배포의 서로 다른 CPU 아키텍처를 지원합니다. 서비스 이름은 노드 목록 순서에 따라 `analysis-worker-1`부터 부여합니다. Controller와 워커는 분석 전용 secret 파일을 읽고 암호화된 오버레이로 통신합니다. Controller가 로컬 또는 아카이브 저장소에서 고정한 입력을 스트리밍하고 결과물을 게시합니다. Controller의 로컬 분석 자식 프로세스도 같은 분석 단계에서 슬롯 하나를 제공합니다. [분석 예약](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)을 참고하십시오.
+
+| 설정 | 동작 |
+| --- | --- |
+| `KPL_ANALYSIS_NODE_IDS` | 정확한 Swarm 노드 ID를 공백으로 구분해 최대 16개 지정합니다. 비워 두면 Controller의 로컬 분석 자식 프로세스만 사용합니다. |
+| `KPL_ANALYSIS_SECRET` | 공유 분석 토큰을 담은 기존 Docker secret의 이름. KPL 설정에는 이름을 저장합니다. |
+| `KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND` | 원격 작업별 원본·결과물 전송 속도 상한(MiB/s). 범위 1~1024, 기본값 32. |
+| `KPL_ANALYSIS_CPUS` | 워커 CPU 제한(정수 코어). 기본값 2. |
+| `KPL_ANALYSIS_MEMORY_MIB` | 워커 메모리 제한(MiB). 기본값 4096. |
+
+자원 제한 변경이나 목록 끝의 노드 추가는 `kpl swarm deploy`로 적용합니다. 워커를 옮기거나 제거하려면 노드 목록을 갱신한 뒤 `kpl swarm restart`로 종료를 확인하고 배치를 교체합니다. 모든 원격 워커를 제거하려면 `KPL_ANALYSIS_NODE_IDS`를 비웁니다. 배치를 바꾸거나 secret을 교체하기 전에 진행 중인 분석을 마치거나 취소하고 워커가 유휴 상태인지 확인하십시오. 큐가 중단된 워커의 정리 확인을 기다리면 기존 연결 주소와 해당 secret을 먼저 복구하십시오.
+
+전송 상한을 높이거나 워커를 추가하기 전에 실제 네트워크와 저장소의 처리량을 확인하십시오. 동일한 저장 입력을 순차·병렬로 분석해 전체 분석 시간, Controller 자원 사용량과 NAS 총 트래픽을 비교합니다. 실행 중인 분석 묶음이 모두 끝나고 자원을 정리한 뒤 다음 실험이 시작되는지 확인합니다. 원격 계산도 Controller의 저장소 읽기와 네트워크 대역폭을 사용합니다. [Docker 오버레이 암호화](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
+
 ## 분석과 운영
 
 Prometheus는 5초마다 Controller의 HTTP service-discovery endpoint에 등록된 Agent metrics URL을 요청합니다. 각 Agent는 자신의 Swarm node 주소와 설정된 host-mode metrics 포트를 알리므로 수집이 service VIP를 통과하지 않습니다. task가 Controller에 등록된 뒤에만 target이 됩니다. Grafana는 KP2PLab 대시보드를 자동 구성합니다. 다음 항목을 함께 확인하십시오.

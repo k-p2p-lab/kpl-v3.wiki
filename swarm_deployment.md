@@ -44,7 +44,7 @@ The setting accepts the literal values `true` and `false`. The stack passes it a
 
 The initial support scope is a Linux worker with rootful Docker, no userns-remap, and a systemd host. Every manager and the configured control node is excluded. The Agent verifies the actual Docker Swarm node ID and host boot ID. A fixed helper from the Agent's current immutable local image enters the host namespaces with `nsenter` and requests a normal systemd reboot. It does not accept a command, image or host path from the browser, and it has no forced-reboot fallback. The updated runtime image includes the helper utilities; enabling only an old stack environment is insufficient.
 
-Use the host checkboxes in **Agent Status**, choose **Reboot selected…**, and confirm **Queue reboot**. The Controller places the operation in the shared execution queue, after earlier experiment and analysis work. Before dispatch, it finishes retained Peer cleanup and excludes the target Agents from new placement. An Agent also closes its own admission and refuses reboot if Peer removal or pending telemetry cannot be confirmed. Peers owned by another Agent or stack on the same Docker daemon can prevent the operation; disabling an Agent alone does not stop those Peers.
+Use the host checkboxes in **Agent Status**, choose **Reboot selected…**, and confirm **Queue reboot**. The Controller places the operation in the shared execution queue, after earlier work in that queue. Before dispatch, it finishes retained Peer cleanup and excludes the target Agents from new placement. An Agent also closes its own admission and refuses reboot if Peer removal or pending telemetry cannot be confirmed. Peers owned by another Agent or stack on the same Docker daemon can prevent the operation; disabling an Agent alone does not stop those Peers.
 
 **Reboot requested** means the host command was accepted, not that the host completed a reboot. Completion requires a fresh nonce-bound signed host proof of a changed boot ID and a ready Agent; ordinary heartbeat claims alone are insufficient. An interrupted connection can leave the outcome **Unknown**; do not automatically send a new operation. Operation IDs and the expected boot ID prevent retries from rebooting a newly returned host again. New reboot operations automatically restore the host participation state saved before dispatch after a fresh signed proof confirms a new boot and a ready Agent. Individual Agent disables and a pre-existing host hold stay in effect. Verification and restoration continue after a timeout or Controller restart without replaying the reboot. An offline/unready return or an ambiguous replacement of a previously disabled Agent stays excluded with an explanation. Older persisted holds lack the previous-state evidence required for automatic restoration; inspect the host and choose **Settings (⚙️) → Enable Agent** to release those holds explicitly. Canceling queue work stops undispatched requests and the Controller's waiting only; it cannot cancel a reboot already accepted by a host. See the [host reboot API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#agent-host-reboot) for request identity and status semantics.
 
@@ -420,6 +420,34 @@ Set startup defaults and per-Agent UI overrides using [Agent capacity and placem
 Docker recommends `/24` addressing for ordinary overlay networks. Service tasks and endpoints consume addresses in addition to Peers, so do not set `server count × capacity` equal to the full address count. The default capacity of 20 is a starting point, not a performance guarantee. Extending v2's `/16` configuration or merely increasing capacity does not establish support for thousands of Peers. The current configuration uses a single shared Peer overlay; hundreds or thousands of Peers require a design for reachability across multiple networks and separate load testing. [Swarm overlay size limitations](https://docs.docker.com/engine/swarm/networking/#overlay-network-size-limitations)
 
 Peers advertise only the overlay IPv4 address on their route to the Agent through libp2p. This keeps `docker_gwbridge` addresses that are unreachable from other servers out of bootstrap and Identify data. tc delay and loss apply to outbound traffic in the Peer namespace; extra latency from physical NICs, VXLAN, and server load remains. Comparing one-way latency between hosts also requires synchronized clocks.
+
+## Optional analysis workers
+
+Set `KPL_ANALYSIS_NODE_IDS` to let consecutive result analyses use multiple hosts during the analysis phase of the execution queue. Specify distinct exact IDs of Ready, Active Linux Swarm nodes other than the Controller. An existing Agent host can also run an analysis worker. The queue finishes Peer cleanup and final telemetry before analysis starts.
+
+Create a dedicated Docker secret on the manager, then configure and deploy the stack. Replace `ANALYSIS_NODE_1` and `ANALYSIS_NODE_2` with the selected node IDs.
+
+```sh
+openssl rand -hex 32 | docker secret create kpl-analysis-v1 -
+kpl config set 'KPL_ANALYSIS_NODE_IDS=ANALYSIS_NODE_1 ANALYSIS_NODE_2' KPL_ANALYSIS_SECRET=kpl-analysis-v1
+kpl swarm deploy --workers
+kpl swarm status
+kpl swarm logs analysis-worker-1
+```
+
+The generated Compose override pins one unprivileged worker per configured node, using the same image as the Controller. Both services receive the resolved immutable image reference through `KPL_RUNTIME_IMAGE`. The analysis handshake verifies protocol and analysis versions, then accepts matching executable hashes or matching immutable image references. This supports nodes with different CPU architectures in the same multi-platform deployment. Services are numbered in node list order, starting with `analysis-worker-1`. The Controller and workers read the dedicated secret from a file and communicate over an encrypted overlay. The Controller streams captured inputs from local or archived storage and publishes the resulting artifacts. Its local analysis subprocess provides one more analysis slot in the same phase. See [analysis scheduling](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments#queue-the-next-experiments).
+
+| Setting | Effect |
+| --- | --- |
+| `KPL_ANALYSIS_NODE_IDS` | Up to 16 distinct exact Swarm node IDs separated by spaces. An unset or empty value uses only the Controller's local analysis subprocess. |
+| `KPL_ANALYSIS_SECRET` | Name of an existing Docker secret containing the shared analysis token. Store the name in KPL configuration. |
+| `KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND` | Source and artifact transfer limit per remote job in MiB/s, from 1 to 1024. Default 32. |
+| `KPL_ANALYSIS_CPUS` | Worker CPU limit in whole cores. Default 2. |
+| `KPL_ANALYSIS_MEMORY_MIB` | Worker memory limit in MiB. Default 4096. |
+
+Apply resource limits or append nodes with `kpl swarm deploy`. To move or remove a worker, update the node list and use `kpl swarm restart` for verified shutdown before replacing placement. Clear `KPL_ANALYSIS_NODE_IDS` to remove all remote workers. Before changing placement or rotating the secret, finish or cancel outstanding analyses and verify that their workers are idle. If the queue is waiting for an interrupted worker to confirm cleanup, restore its existing endpoint and matching secret first.
+
+Validate actual network and storage throughput before raising the transfer limit or adding workers. Compare sequential and concurrent analysis of the same saved inputs, including total analysis time, Controller resource use and aggregate NAS traffic. Verify that a subsequent experiment starts after all analyses in the active group finish and release their resources. Remote calculation still uses Controller storage reads and network bandwidth. [Docker overlay encryption](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
 
 ## Monitoring and Operations
 
