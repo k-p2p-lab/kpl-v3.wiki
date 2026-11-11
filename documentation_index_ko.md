@@ -12,7 +12,7 @@
 - **실험 설계:** [시나리오 라이브러리](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library_ko) → [시나리오 참조](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko) → [프로토콜 옵션](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko) → [실험 예제](#실험-예제).
 - **실패·중단 복구:** [복구 방식](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#저장된-실험-복구) → [Agent 정리와 용량](https://github.com/k-p2p-lab/kpl-v3/wiki/agent_capacity_ko) → [로그와 연결 진단](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko).
 - **해석과 보고:** [지표 정의](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko) → [대역폭 범위](https://github.com/k-p2p-lab/kpl-v3/wiki/bandwidth_ko) → [결과 이미지](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko) → [보고 원칙](https://github.com/k-p2p-lab/kpl-v3/wiki/research_ko).
-- **구현 변경:** [아키텍처](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko) → [개발](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko) → 아래의 해당 참조 문서.
+- **구현 변경:** [개발·검토 철학](https://github.com/k-p2p-lab/kpl-v3/wiki/development_philosophy_ko) → [아키텍처](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko) → [개발](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko) → 아래의 해당 참조 문서.
 
 ## 배포와 운영
 
@@ -56,6 +56,7 @@
 | 문서 | 담당 내용 |
 | --- | --- |
 | [구현 아키텍처](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko) | 구성 요소, 통신, 네트워크, 격리와 소스 연결 |
+| [개발·검토 철학](https://github.com/k-p2p-lab/kpl-v3/wiki/development_philosophy_ko) | 원인 조사·독립 검토·Run 격리·회귀 테스트·검증 기록에 적용하는 원칙 |
 | [개발 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko) | 빌드·테스트·검증, 개발 이미지 배포와 문서 유지보수 |
 | [성능 조사](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_performance_ko) | 과거 churn·SSE 근거, 벤치마크 입력과 검증 범위 |
 | [v2 재현 매핑](https://github.com/k-p2p-lab/kpl-v3/wiki/v2_reproduction_ko) | 실행·네트워크 대응, 의도적인 차이와 과거 검증 |

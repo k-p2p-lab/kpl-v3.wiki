@@ -6,6 +6,8 @@
 
 The canonical Go module path is `github.com/k-p2p-lab/kpl-v3`, and [`go.mod`](https://github.com/k-p2p-lab/kpl-v3/blob/master/go.mod) requires Go 1.25 or later. This guide covers the v3 development workflow; [project overview](https://github.com/k-p2p-lab/kpl-v3/wiki/project_overview) and [concepts](https://github.com/k-p2p-lab/kpl-v3/wiki/concepts) describe the project goals and design.
 
+Read the [development and review philosophy](https://github.com/k-p2p-lab/kpl-v3/wiki/development_philosophy) for the project's investigation, review and acceptance principles. This guide owns the executable development workflow.
+
 ## Build and Validate on Linux
 
 The single Go entrypoint is `cmd/kpl-master`, built as `bin/kpl`. The same executable handles development, Swarm operations and the `controller`, `agent`, `swarm-agent`, `peer`, `resource-monitor`, `network-manager` and `network-gateway` container roles. Use `kpl run ROLE --help` for role-specific flags. Container roles accept flags only and reject unexpected positional arguments before startup. Help remains available when a numeric or boolean environment default is invalid; an explicit flag can override that default. Container roles run without a source checkout.

@@ -12,7 +12,7 @@ This is the task map for v3 within the unified wiki. Project concepts, research 
 - **Design an experiment:** [scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library) → [scenario reference](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference) → [protocol options](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options) → [worked examples](#worked-experiments).
 - **Failed or interrupted run:** [recovery choices](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments#recover-saved-work) → [Agent cleanup and capacity](https://github.com/k-p2p-lab/kpl-v3/wiki/agent_capacity) → [logs and connection diagnosis](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring).
 - **Interpret and report:** [metric definitions](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics) → [bandwidth scope](https://github.com/k-p2p-lab/kpl-v3/wiki/bandwidth) → [result images](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization) → [Reporting principles](https://github.com/k-p2p-lab/kpl-v3/wiki/research).
-- **Change the implementation:** [architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture) → [development](https://github.com/k-p2p-lab/kpl-v3/wiki/development) → the relevant reference below.
+- **Change the implementation:** [development and review philosophy](https://github.com/k-p2p-lab/kpl-v3/wiki/development_philosophy) → [architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture) → [development](https://github.com/k-p2p-lab/kpl-v3/wiki/development) → the relevant reference below.
 
 ## Deployment and operation
 
@@ -56,6 +56,7 @@ This is the task map for v3 within the unified wiki. Project concepts, research 
 | Guide | Owns |
 | --- | --- |
 | [Implementation architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture) | Components, communication, networks, isolation, and source map |
+| [Development and review philosophy](https://github.com/k-p2p-lab/kpl-v3/wiki/development_philosophy) | Principles for investigation, independent review, Run isolation, regression coverage and verification records |
 | [Development guide](https://github.com/k-p2p-lab/kpl-v3/wiki/development) | Build, test, validate, deploy development images, and maintain documentation |
 | [Performance investigation](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_performance) | Historical churn/SSE evidence, benchmark inputs, and validation limits |
 | [v2 reproduction mapping](https://github.com/k-p2p-lab/kpl-v3/wiki/v2_reproduction) | Execution/network mappings, intentional differences, and historical validation |

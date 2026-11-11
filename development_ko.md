@@ -6,6 +6,8 @@
 
 정식 Go 모듈 경로는 `github.com/k-p2p-lab/kpl-v3`이며 [`go.mod`](https://github.com/k-p2p-lab/kpl-v3/blob/master/go.mod)는 소스 저장소 루트에서 Go 1.25 이상으로 실행 파일을 준비합니다. `make`와 `make build`는 `bin/kpl`만 빌드하며 이후 작업은 이 바이너리로 실행합니다:
 
+조사·검토·완료 판단의 프로젝트 원칙은 [개발·검토 철학](https://github.com/k-p2p-lab/kpl-v3/wiki/development_philosophy_ko)을 따릅니다. 이 가이드는 실제 개발 명령과 검증 절차를 관리합니다.
+
 ## Linux 빌드와 검증
 
 단일 Go 진입점은 `cmd/kpl-master`이며 `bin/kpl`로 빌드합니다. 같은 실행 파일이 개발·Swarm 운영 명령과 컨테이너 역할인 `controller`, `agent`, `swarm-agent`, `peer`, `resource-monitor`, `network-manager`, `network-gateway`를 처리합니다. 역할별 옵션은 `kpl run ROLE --help`로 확인하십시오. 컨테이너 역할은 플래그만 받으며 예상하지 않은 위치 인자는 시작 전에 거부합니다. 숫자·불리언 환경 기본값이 잘못되어도 도움말은 사용할 수 있으며 명시적 플래그로 해당 기본값을 덮어쓸 수 있습니다. 컨테이너 역할은 소스 checkout 없이 실행합니다.

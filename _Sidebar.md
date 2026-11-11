@@ -44,6 +44,7 @@
 
 ## Development and compatibility
 
+- [Development and review philosophy](https://github.com/k-p2p-lab/kpl-v3/wiki/development_philosophy)
 - [Implementation architecture](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture)
 - [Development](https://github.com/k-p2p-lab/kpl-v3/wiki/development)
 - [Performance evidence](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_performance)
@@ -103,6 +104,7 @@
 
 ## 개발과 호환성
 
+- [개발·검토 철학](https://github.com/k-p2p-lab/kpl-v3/wiki/development_philosophy_ko)
 - [구현 아키텍처](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko)
 - [개발](https://github.com/k-p2p-lab/kpl-v3/wiki/development_ko)
 - [성능 근거](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_performance_ko)

@@ -30,7 +30,7 @@ A v2 compatibility table for v3 belongs with v3 compatibility pages. A publicati
 
 ## Project pages
 
-Project purpose, concepts, research, and publications are maintained directly in these wiki pages.
+Project purpose, concepts, research, publications and development principles are maintained directly in these wiki pages.
 
 | Document | Responsibility |
 | --- | --- |
@@ -38,6 +38,7 @@ Project purpose, concepts, research, and publications are maintained directly in
 | [CONCEPTS](https://github.com/k-p2p-lab/kpl-v3/wiki/concepts) | Design principles, logical architecture, capacity and workload concepts |
 | [RESEARCH](https://github.com/k-p2p-lab/kpl-v3/wiki/research) | Research questions, experiment cycle, reporting rules, and measurement background |
 | [PUBLICATIONS](https://github.com/k-p2p-lab/kpl-v3/wiki/publications) | Platform publications, studies using K-P2PLab, and citation guidance |
+| [Development and review philosophy](https://github.com/k-p2p-lab/kpl-v3/wiki/development_philosophy) | Principles for implementation, independent review, regression testing and verification records |
 | This document | Ownership, splitting, navigation, and maintenance rules for the unified wiki |
 
 Keep operational examples and current capabilities in v3 pages. The `kpl-v3` README provides a short entry point to this wiki. Research-method explanations and publications remain separate because they serve different readers and change for different reasons.
@@ -72,7 +73,7 @@ Split when the reader's task or the content's owner changes. Do not split solely
 
 English is the primary documentation: `Home.md` is the main entry point, and the default sidebar, index, and footer use English. `_Sidebar.md` keeps Korean navigation in a collapsed **한국어 문서** section. `home_ko.md` is the landing page for those translations. English pages link to their Korean translation at the bottom; Korean pages link back to their section and the corresponding English original at the top.
 
-Use a concise, neutral technical tone throughout the wiki. In English, describe behavior with declarative sentences and address the reader with direct imperatives such as “Use”, “Run”, and “See”. Avoid conversational asides, unnecessary politeness markers, and first-person narration. Identify interpretations as interpretations and preserve the distinction between requirements, recommendations, observations, and uncertainty.
+Use a concise, neutral technical tone throughout the wiki. State design decisions and development practices directly in terms of the project. In English, describe behavior with declarative sentences and address the reader with direct imperatives such as “Use”, “Run”, and “See”. Avoid conversational asides, unnecessary politeness markers, and first-person narration. Identify interpretations as interpretations and preserve the distinction between requirements, recommendations, observations, and uncertainty.
 
 In Korean, use formal polite declarative endings such as “합니다”, “됩니다”, and “입니다” for explanations, and “하십시오” or “하지 마십시오” for direct instructions. Keep workflow descriptions declarative where appropriate. Avoid mixing plain declarative endings or conversational polite endings into the prose. Headings, navigation labels, and concise table or list entries may remain noun phrases. Style edits must preserve technical meaning, UI labels, identifiers, numbers, formulas, code examples, quotations, links, and section anchors.
 
