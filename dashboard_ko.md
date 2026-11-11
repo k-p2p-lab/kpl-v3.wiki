@@ -49,7 +49,7 @@ URL의 `#network`, `#experiments`, `#agents`, `#services`, `#events`, `#results`
 
 **Agent Status → Refresh**는 Offline을 포함한 등록 Agent를 다시 조회하여 Agent·Peer 상태를 갱신합니다. 버튼에 진행 상태를 표시하고, 갱신 수와 조회에 실패한 Agent를 알려주면서 기존 목록을 유지합니다. 실행 중인 Peer를 재시작하지 않고 현재 상태를 확인합니다. **More → Discover Agents**는 누락된 Swarm Agent도 찾아 재등록을 시도합니다.
 
-Agent Status·설정·서비스 호스트 참조·호스트 재부팅 대화상자·분석 카드의 Agent 표시는 기존 **Agent Status → No.** 번호를 사용하는 **Agent N**으로 통일합니다. 번호는 브라우저가 Agent ID별로 보존합니다. 실제 호스트명은 호스트 세부 정보와 툴팁에 표시하며, 등록된 Agent가 없는 서비스 호스트는 호스트명을 유지합니다.
+Agent Status·설정·서비스 호스트 참조·호스트 재부팅 대화상자·분석 카드의 Agent 표시는 기존 **Agent Status → No.** 번호를 사용하는 **Agent N**으로 통일합니다. 번호는 브라우저가 Agent ID별로 보존합니다. Agent 칼럼은 Agent 번호·Agent ID·호스트명을 세 줄로 표시하며 별도의 Host 칼럼은 두지 않습니다. Swarm 노드 ID는 호스트명 툴팁에서 확인합니다. Controller & Services에서는 설정된 컨트롤러 호스트의 모든 서비스에 Host를 **Controller**로 표시합니다. 나머지 서비스 호스트는 Agent 번호를 사용하며, 등록된 Agent가 없으면 호스트명을 표시합니다.
 
 **Agent Status**는 Agent 번호 옆에 호스트 체크박스도 제공합니다. **Select hosts**는 Agent·boot 식별자가 확인된 online 호스트를 선택하며, 같은 Swarm 노드의 여러 Agent는 선택 상태를 공유하고 호스트 하나로 셉니다. 재부팅 opt-in이 꺼진 호스트도 검토를 위해 선택할 수 있으며 화면과 대화상자에 차단 사유·활성화 안내를 표시합니다. **Queue reboot**는 선택한 모든 호스트가 기존 실행 조건을 만족할 때까지 비활성화합니다. 지원 불가가 확인됐거나 식별자를 확인하지 못한 호스트, offline 또는 재부팅 대기 호스트는 새로 선택할 수 없습니다. 선택 뒤 사용할 수 없게 된 호스트도 체크를 해제할 수 있으며 **Clear**는 선택을 지웁니다. **Reboot selected…**를 누르고 **Reboot Linux hosts**에서 호스트 이름·노드 ID·준비 상태를 확인한 뒤 활성화된 **Queue reboot**를 누릅니다. 기본 초점은 Cancel이며 대화상자를 여는 것만으로 재부팅 요청을 보내지 않습니다. **Reboot status**는 접수한 작업을 다시 엽니다.
 

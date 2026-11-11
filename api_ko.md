@@ -174,7 +174,7 @@ v4 공격 registry를 사용하는 Controller·Peer 이미지는 함께 갱신�
 
 ### 서비스 자원 텔레메트리
 
-`GET /api/v1/services/resources`는 Dashboard 로그인이 필요하며 `{generatedAt, controllerUptimeSeconds, services}`를 반환합니다. 서비스 항목은 `service`, `scope`, `nodeId`, `nodeName`, `reportedAt` (Controller 수신 시각), `state`, 선택적 `resources`와 `error`를 포함합니다. 상태는 `running`, `not_running`, `unknown`, `stale`, `awaiting`이며 컨테이너 실행 상태와 자원 표본 유효성은 별개입니다. 자원 필드는 기존 Agent 합계와 같은 시각·호스트 CPU 수·메모리·커버리지 형식이며 Agent/Peer 하위 범위는 없습니다. `/api/v1/agents/resources`도 `services`를 추가하며 기존 Agent 합계는 바꾸지 않습니다.
+`GET /api/v1/services/resources`는 Dashboard 로그인이 필요하며 `{generatedAt, controllerUptimeSeconds, controllerNodeId?, services}`를 반환합니다. 설정된 경우 `controllerNodeId`는 컨트롤러 호스트의 Swarm 노드 ID이며 대시보드 호스트 표시에 사용합니다. 서비스 항목은 `service`, `scope`, `nodeId`, `nodeName`, `reportedAt` (Controller 수신 시각), `state`, 선택적 `resources`와 `error`를 포함합니다. 상태는 `running`, `not_running`, `unknown`, `stale`, `awaiting`이며 컨테이너 실행 상태와 자원 표본 유효성은 별개입니다. 자원 필드는 기존 Agent 합계와 같은 시각·호스트 CPU 수·메모리·커버리지 형식이며 Agent/Peer 하위 범위는 없습니다. `/api/v1/agents/resources`도 `services`를 추가하며 기존 Agent 합계는 바꾸지 않습니다.
 
 `POST /api/v1/services/resources/report`는 내부 Bearer 인증만 허용합니다. 본문은 `{nodeId, nodeName, reportedAt, services: [{service, state, resources?}], error?}`이며 보고 상태는 `running`, `not_running`, `unknown`입니다. 요청 128 KiB, 노드당 중복 없는 서비스 64개, 서비스당 컨테이너 512개로 제한합니다. ID는 길이가 제한된 단순 식별자입니다. 표본 시각은 Controller 시계로 정규화하고 순서가 뒤늦은 보고는 무시합니다. 캐시는 노드 최대 512개이며 30초 뒤 stale, 10분 동안 미수신하면 만료됩니다. 정상 보고는 `204`, 잘못된 보고 `400`, 인증 실패 `401`, 캐시 한도 초과 `503`입니다. 브라우저 세션으로 텔레메트리를 제출할 수 없습니다.
 
