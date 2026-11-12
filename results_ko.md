@@ -92,9 +92,9 @@ curl --fail -b "${KPL_COOKIE_JAR:?Log in first}" --output run-results.zip \
 
 내보내는 내용은 구독 세션 start/checkpoint/stop과 기록된 Agent 종료 확인을 포함한 수집 telemetry입니다. Peer 재시도, Agent 큐 backpressure, 정상 종료 drain은 유실을 줄이지만 한도가 있으며 강제 종료는 Peer를 drain하지 않습니다. 원본 sequence 간격이 있으면 미수신은 unknown입니다. 다운로드로 누락을 복구하거나 아예 보이지 않은 세션을 발견할 수는 없습니다. `/api/v1/events`는 여전히 최근 300개만 반환하고 웹 이벤트 화면은 그중 최신 40개를 표시하지만 ZIP은 저장된 전체 로그를 읽습니다.
 
-원본 ZIP의 지표는 공유 실행 큐에서 단기 프로세스로 계산합니다. 대기 중에도 고정한 이벤트 로그 구간과 내보내기 시각을 유지하므로 뒤늦은 이벤트가 해당 다운로드를 바꾸지 않습니다. 계산 실패를 부분 성공 ZIP으로 게시하지 않습니다. 로컬 분석 프로세스는 게시 전에 회수합니다. Controller는 [분석 워커](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#선택적-분석-워커)의 출력도 임시 파일에 저장하고 배치 구성과 원본 리비전을 확인한 뒤 원자적으로 게시합니다. 교체 대기 중에는 이전 완료 다운로드를 유지합니다.
+원본 ZIP의 지표는 공유 실행 큐에서 단기 프로세스로 계산합니다. 대기 중에도 고정한 이벤트 로그 구간과 내보내기 시각을 유지하므로 뒤늦은 이벤트가 해당 다운로드를 바꾸지 않습니다. 계산 실패를 부분 성공 ZIP으로 게시하지 않습니다. 로컬 분석 프로세스는 게시 전에 회수합니다. Controller는 [분석 워커](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#agent-분석)의 출력도 임시 파일에 저장하고 배치 구성과 원본 리비전을 확인한 뒤 원자적으로 게시합니다. 교체 대기 중에는 이전 완료 다운로드를 유지합니다.
 
-Controller는 원격 계산을 배정하기 전에 `<data-dir>/.analysis-worker-cleanup.json`에 워커 소유권을 기록합니다. 종료 응답이나 인증된 유휴 상태 확인을 받으면 해당 기록을 지웁니다. 연결이 끊기거나 Controller가 재시작하면 기록된 워커의 정리를 확인한 뒤 다음 실험을 시작합니다. Controller 백업에 이 로컬 파일을 포함하십시오. 연결 주소나 자격 증명을 바꿀 때의 절차는 [워커 복구](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#선택적-분석-워커)를 참고하십시오.
+Controller는 원격 계산을 배정하기 전에 `<data-dir>/.analysis-worker-cleanup.json`에 워커 소유권을 기록합니다. 종료 응답이나 인증된 유휴 상태 확인을 받으면 해당 기록을 지웁니다. 연결이 끊기거나 Controller가 재시작하면 기록된 워커의 정리를 확인한 뒤 다음 실험을 시작합니다. Controller 백업에 이 로컬 파일을 포함하십시오. 연결 주소나 자격 증명을 바꿀 때의 절차는 [워커 복구](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#agent-분석)를 참고하십시오.
 
 ## 저장 결과 삭제
 

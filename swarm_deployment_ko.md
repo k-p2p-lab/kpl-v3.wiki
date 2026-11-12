@@ -425,54 +425,40 @@ Docker는 일반적인 overlay에 `/24` 규모를 권장합니다. 주소에는 
 
 Peer는 Agent로 향하는 경로의 overlay IPv4만 libp2p에 광고합니다. 다른 서버에서 접근할 수 없는 `docker_gwbridge` 주소가 bootstrap/Identify에 섞이지 않게 합니다. tc 지연·손실은 Peer namespace의 송신에 적용되며, 실제 NIC·VXLAN·서버 부하의 추가 지연은 그대로 존재합니다. 호스트 간 one-way latency 비교에는 시계 동기화도 필요합니다.
 
-## 선택적 분석 워커
+## Agent 분석
 
-기본 Agent 배포는 Controller와 Agent 이미지를 갱신하면 분석 실행 기능을 자동으로 제공합니다. Controller는 `analysisProcesses: true`를 알리는 활성·최신 Agent를 선택하고 자신의 호스트를 제외하며 물리 호스트마다 실행기 하나를 사용합니다. 분석 묶음마다 이 풀을 고정합니다. Peer 정리와 최종 telemetry를 마친 뒤 큐 앞부분의 연속 개별·배치 분석을 Controller 슬롯과 Agent 슬롯에 배분합니다. Agent는 계산마다 새 프로세스를 실행하고 제어 연결을 통해 고정된 원본 바이트를 받습니다. 로그인 설정에서 분석 전용 내부 자격 증명을 유도합니다. 자동 모드에는 전용 워커 secret이나 노드 목록이 필요하지 않습니다.
+원격 분석은 일반 Agent 서비스를 통해 실행합니다. Controller는 `analysisProcesses: true`를 알리는 활성·최신 Agent를 선택하고 자신의 호스트를 제외하며 물리 호스트마다 실행기 하나를 사용합니다. 분석 묶음마다 이 풀을 고정합니다. Peer 정리와 최종 telemetry를 마친 뒤 큐 앞부분의 연속 개별·배치 분석을 Controller 슬롯과 Agent 슬롯에 배분합니다. Agent는 계산마다 새 프로세스를 실행하고 제어 연결을 통해 고정된 원본 바이트를 받습니다. 로그인 설정에서 분석 전용 내부 자격 증명을 유도합니다. Controller의 로컬 계산도 새 자식 프로세스로 실행합니다. [분석 예약](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)을 참고하십시오.
 
-`KPL_ANALYSIS_NODE_IDS`는 자동 Agent 선정을 명시적인 전용 워커 풀로 재정의합니다. Controller와 다른 Ready, Active Linux Swarm 노드의 정확한 ID를 중복 없이 지정하십시오. 기존 Agent 호스트에도 전용 워커를 배치할 수 있습니다. 별도의 워커 서비스와 자원 제한이 필요할 때 이 설정을 사용합니다.
-
-manager에서 분석 전용 Docker secret을 생성한 뒤 스택을 설정하고 배포합니다. `ANALYSIS_NODE_1`과 `ANALYSIS_NODE_2`는 선택한 노드의 ID로 바꾸십시오.
-
-```sh
-openssl rand -hex 32 | docker secret create kpl-analysis-v1 -
-kpl config set 'KPL_ANALYSIS_NODE_IDS=ANALYSIS_NODE_1 ANALYSIS_NODE_2' KPL_ANALYSIS_SECRET=kpl-analysis-v1
-kpl swarm deploy --workers
-kpl swarm status
-kpl swarm logs analysis-worker-1
-```
-
-CLI가 생성하는 Compose override는 Controller와 동일한 이미지의 비특권 워커를 지정 노드마다 하나씩 배치합니다. 두 서비스는 `KPL_RUNTIME_IMAGE`로 확정한 불변 이미지 참조를 전달받습니다. 분석 연결에서는 프로토콜과 분석 버전을 확인하고 실행 파일 해시 또는 불변 이미지 참조가 일치하면 계산을 허용합니다. 따라서 같은 멀티플랫폼 배포의 서로 다른 CPU 아키텍처를 지원합니다. 서비스 이름은 노드 목록 순서에 따라 `analysis-worker-1`부터 부여합니다. Controller와 워커는 분석 전용 secret 파일을 읽고 암호화된 오버레이로 통신합니다. Controller가 로컬 또는 아카이브 저장소에서 고정한 입력을 스트리밍하고 결과물을 게시합니다. Controller의 로컬 분석 자식 프로세스도 같은 분석 단계에서 슬롯 하나를 제공합니다. [분석 예약](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)을 참고하십시오.
+Controller와 Agent에 일치하는 이미지를 배포하십시오. 분석 연결에서는 프로토콜과 분석 버전을 확인하고 실행 파일 해시 또는 `KPL_RUNTIME_IMAGE`의 불변 이미지 참조가 일치하면 계산을 허용합니다. 따라서 같은 멀티플랫폼 배포의 서로 다른 CPU 아키텍처를 지원합니다. Agent는 Controller를 통해 저장 입력을 받으므로 NAS 마운트가 필요하지 않습니다.
 
 | 설정 | 동작 |
 | --- | --- |
-| `KPL_ANALYSIS_NODE_IDS` | 정확한 Swarm 노드 ID를 공백으로 구분해 최대 16개 지정합니다. 비워 두면 사용 가능한 Agent 호스트를 자동으로 선택합니다. |
-| `KPL_ANALYSIS_SECRET` | 명시적인 전용 풀에서 사용하는 기존 Docker secret입니다. KPL 설정에는 이름을 저장합니다. |
+| `KPL_ANALYSIS_CPUS` | 계산 자식 프로세스마다 사용하는 최대 Go 실행 수. 범위 1~4096, 기본값 4이며 실제 프로세스에서 사용 가능한 CPU 용량으로 제한합니다. Agent와 Controller 계산에 공통 적용합니다. |
+| `KPL_ANALYSIS_MEMORY_MIB` | 계산 자식 프로세스마다 적용하는 Go GC 메모리 목표(MiB). 기본값 4096. 컨테이너 RSS 제한은 아닙니다. |
 | `KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND` | 원격 작업별 원본·결과물 전송 속도 상한(MiB/s). 범위 1~1024, 기본값 32. |
-| `KPL_ANALYSIS_PREFETCH_MIB` | 원격 작업별 Agent의 순차 원본 앞읽기 큐 크기(MiB). 범위 1~1024, 기본값 64. 전체 분석 메모리 제한과는 별도입니다. |
-| `KPL_ANALYSIS_CPUS` | 전용 워커 서비스의 CPU 제한(정수 코어). 기본값 2. |
-| `KPL_ANALYSIS_MEMORY_MIB` | 전용 워커 서비스의 메모리 제한(MiB). 기본값 4096. |
+| `KPL_ANALYSIS_PREFETCH_MIB` | 원격 작업별 Agent의 순차 원본 앞읽기 큐 크기(MiB). 범위 1~1024, 기본값 64. 계산 자식 프로세스의 메모리 목표와는 별도입니다. |
 
-자동 Agent 모드와 명시적인 전용 풀 모두 다음과 같이 작업별 전송 상한을 변경합니다.
+분석 설정을 설정 파일에 저장한 뒤 실행 중인 실험과 분석을 마치고 배포합니다.
 
 ```sh
-kpl config set KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND=64
+kpl config set KPL_ANALYSIS_CPUS=64 KPL_ANALYSIS_MEMORY_MIB=4096
+kpl config set KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND=32 KPL_ANALYSIS_PREFETCH_MIB=64
 kpl swarm deploy
 ```
 
-이 예시는 원격 작업당 64 MiB/s를 설정합니다. Controller 시작 때 값을 읽으므로 설정만 저장하면 현재 전송에는 적용되지 않습니다. 실행 중인 실험과 분석을 마친 뒤 배포합니다. 범위는 1~1024이며 0으로 제한을 해제할 수는 없습니다.
+Controller는 시작 때 값을 읽고 로컬·Agent 계산을 시작할 때 CPU·메모리 설정을 전달합니다. 일시적인 계산 프로세스에 적용하며 상주 Controller·Agent 컨테이너의 CPU·메모리 제한은 바꾸지 않습니다. 이벤트·관측 JSON 해석과 그래프 계산은 사용 가능한 실행 수에 맞춰 병렬 수행하고, 해석한 행은 원래 파일 순서대로 집계합니다. 작은 입력은 순차 경로를 사용합니다. 입력 해석 배치는 바이트·행 수 제한을 유지하며 집계·그래프 데이터는 추가 메모리를 사용합니다. GC 메모리 목표를 초과할 수 있으며 고정 메모리를 예약하는 설정은 아닙니다.
 
-앞읽기 큐는 다음과 같이 설정 파일에 저장합니다. Agent는 현재 블록을 해석하는 동안 같은 파일의 다음 순차 블록을 받아두고 큐가 가득 차면 추가 읽기를 멈춥니다. 기본값은 원격 작업당 64 MiB이며, 아직 소비하지 않은 현재 블록과 수신 중인 블록도 한도에 포함합니다. 여러 작업의 큐 메모리는 각각 적용되며 해석한 JSON·집계·그래프의 메모리는 별도입니다. 기존 전송 속도 상한과 분석 큐 순서를 유지하고, 취소 시 앞읽기도 종료합니다. 분석 작업이 큐에서 시작되기 전에는 앞읽기하지 않습니다.
+Controller를 직접 실행할 때는 `kpl run controller --analysis-cpus=64 --analysis-memory-mib=4096 --analysis-prefetch-mib=64`를 사용합니다. 설정 저장만으로 실행 중인 Controller나 활성 계산의 설정을 바꾸지는 않습니다.
 
-```sh
-kpl config set KPL_ANALYSIS_PREFETCH_MIB=64
-kpl swarm deploy
-```
+Agent는 현재 블록을 해석하는 동안 같은 파일의 다음 순차 블록을 받아두고 큐가 가득 차면 추가 읽기를 멈춥니다. 기본값은 원격 작업당 64 MiB이며, 보관 중인 현재 블록과 수신 중인 블록도 한도에 포함합니다. 여러 원격 작업의 큐는 각각 적용합니다. 큐는 Agent supervisor에 있으며 계산 자식 프로세스의 JSON·집계·그래프 메모리는 별도입니다. 분석 작업이 공통 큐에서 시작된 뒤 앞읽기를 시작합니다. 취소 시 앞읽기도 종료하고 자원을 회수한 뒤 다음 실험을 시작합니다. 원본·산출물 전송 상한은 원격 작업마다 적용하며 0으로 해제할 수는 없습니다.
 
-Controller 실행 인수로 직접 지정할 때는 `kpl run controller --analysis-prefetch-mib=64`를 사용합니다. 설정 파일과 배포는 Controller 시작 때 적용하며, 진행 중인 작업의 버퍼 크기는 바꾸지 않습니다.
+기존 전용 분석 서비스가 남은 스택을 갱신할 때는 `kpl swarm restart --republish`로 정지 확인 후 통합 Controller·Agent 이미지를 빌드·배포합니다. 배포 작업은 스택 소유권을 검증하고 이전 Controller와 분석 서비스를 정지한 뒤 task 종료를 확인하여 폐기 서비스를 제거하고 Agent 기반 스택을 배포합니다. 과거 전용 분석의 정리 기록은 이 종료 증거가 있는 연결 주소에 한해서 해제하며, 접속 불가나 주소 부재만으로 정리 완료를 판단하지 않습니다. 외부 Docker secret은 운영자가 관리하며 자동 삭제하지 않습니다. 이전 설정의 `KPL_ANALYSIS_NODE_IDS`, `KPL_ANALYSIS_SECRET` 및 외부 워커 연결 설정은 읽을 때 무시하고 다음 설정 저장 때 제거하며, 새 설정에 추가하는 것은 거부합니다.
 
-전용 자원 제한 변경이나 목록 끝의 노드 추가는 `kpl swarm deploy`로 적용합니다. 전용 워커를 옮기거나 제거하려면 노드 목록을 갱신한 뒤 `kpl swarm restart`로 종료를 확인하고 배치를 교체합니다. `KPL_ANALYSIS_NODE_IDS`를 비우면 자동 Agent 선정으로 돌아갑니다. 배치를 바꾸거나 전용 secret을 교체하기 전에 진행 중인 분석을 마치거나 취소하고 워커가 유휴 상태인지 확인하십시오. 큐가 중단된 워커의 정리 확인을 기다리면 기존 연결 주소와 해당 자격 증명을 먼저 복구하십시오.
+검증한 종료 증거는 선택한 설정 파일 옆의 `<config-file>.analysis-retirement.json`에도 보존합니다. 예를 들어 `.env.swarm.analysis-retirement.json`입니다. 비밀 정보를 포함하지 않는 이 저널은 스택·제어 노드·Swarm 클러스터 범위를 고정하고 폐기 서비스 제거 전에 기록합니다. 설정을 백업하거나 이미지 게시·배포 실패 후 재시도할 때 함께 보존하십시오. 저널이 손상됐거나 범위가 일치하지 않으면 배포를 중단하며, 서비스 부재로 누락된 증거를 대신하지 않습니다. 마이그레이션과 종료 증거 갱신은 Linux 호스트에서 CLI를 실행해 수행합니다. CLI가 비정상 종료되어도 커널이 관리하는 저널 잠금은 자동으로 해제됩니다.
 
-전송 상한을 높이거나 워커를 추가하기 전에 실제 네트워크와 저장소의 처리량을 확인하십시오. 동일한 저장 입력을 순차·병렬로 분석해 전체 분석 시간, Controller 자원 사용량과 NAS 총 트래픽을 비교합니다. 실행 중인 분석 묶음이 모두 끝나고 자원을 정리한 뒤 다음 실험이 시작되는지 확인합니다. 원격 계산도 Controller의 저장소 읽기와 네트워크 대역폭을 사용합니다. [Docker 오버레이 암호화](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
+Agent 주소나 로그인 자격 증명을 바꾸기 전에 분석을 마치거나 취소하고 Agent 정리를 확인하십시오. 큐가 중단된 계산의 정리 확인을 기다리면 해당 Agent에 대한 접근을 복구하여 인증된 유휴 상태 확인을 마쳐야 합니다. `<data-dir>/.analysis-worker-cleanup.json`은 Controller 재시작 때 보존하십시오. 기록을 지우는 것으로 계산 종료를 입증할 수는 없습니다.
+
+자원 설정을 높이거나 Agent 호스트를 추가하기 전에 실제 CPU·네트워크·저장소 처리량을 확인하십시오. 동일한 저장 입력을 분석해 전체 분석 시간, Controller 자원 사용량과 NAS 총 트래픽을 비교합니다. 실행 중인 분석 묶음이 모두 끝나고 자원을 정리한 뒤 다음 실험이 시작되는지 확인합니다. 원격 계산도 Controller의 저장소 읽기와 네트워크 대역폭을 사용합니다. [Docker 오버레이 암호화](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
 
 ## 분석과 운영
 

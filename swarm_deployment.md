@@ -421,54 +421,40 @@ Docker recommends `/24` addressing for ordinary overlay networks. Service tasks 
 
 Peers advertise only the overlay IPv4 address on their route to the Agent through libp2p. This keeps `docker_gwbridge` addresses that are unreachable from other servers out of bootstrap and Identify data. tc delay and loss apply to outbound traffic in the Peer namespace; extra latency from physical NICs, VXLAN, and server load remains. Comparing one-way latency between hosts also requires synchronized clocks.
 
-## Optional analysis workers
+## Agent analysis
 
-Standard Agent deployments provide analysis execution automatically after Controller and Agent images are updated. The Controller selects enabled, current Agents advertising `analysisProcesses: true`, excludes its own host and uses one executor per physical host. It freezes that pool for each analysis group. Consecutive individual and batch analyses at the queue head share the Controller slot and these Agent slots after Peer cleanup and final telemetry. Each Agent starts a fresh calculation process and receives captured source bytes over its control connection. Login configuration supplies the analysis-specific internal credential. This automatic mode needs no dedicated worker secret or node list.
+Remote analysis runs through the standard Agent services. The Controller selects enabled, current Agents advertising `analysisProcesses: true`, excludes its own host and uses one executor per physical host. It freezes that pool for each analysis group. Consecutive individual and batch analyses at the queue head share the Controller slot and these Agent slots after Peer cleanup and final telemetry. Each Agent starts a fresh calculation process and receives captured source bytes over its control connection. Login configuration supplies the analysis-specific internal credential. The Controller's local calculation also runs in a fresh child process. See [analysis scheduling](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments#queue-the-next-experiments).
 
-`KPL_ANALYSIS_NODE_IDS` overrides automatic Agent selection with an explicit dedicated worker pool. Specify distinct exact IDs of Ready, Active Linux Swarm nodes other than the Controller. An existing Agent host can also host a dedicated worker. Use this override when separate worker services and resource limits are needed.
-
-Create a dedicated Docker secret on the manager, then configure and deploy the stack. Replace `ANALYSIS_NODE_1` and `ANALYSIS_NODE_2` with the selected node IDs.
-
-```sh
-openssl rand -hex 32 | docker secret create kpl-analysis-v1 -
-kpl config set 'KPL_ANALYSIS_NODE_IDS=ANALYSIS_NODE_1 ANALYSIS_NODE_2' KPL_ANALYSIS_SECRET=kpl-analysis-v1
-kpl swarm deploy --workers
-kpl swarm status
-kpl swarm logs analysis-worker-1
-```
-
-The generated Compose override pins one unprivileged worker per configured node, using the same image as the Controller. Both services receive the resolved immutable image reference through `KPL_RUNTIME_IMAGE`. The analysis handshake verifies protocol and analysis versions, then accepts matching executable hashes or matching immutable image references. This supports nodes with different CPU architectures in the same multi-platform deployment. Services are numbered in node list order, starting with `analysis-worker-1`. The Controller and workers read the dedicated secret from a file and communicate over an encrypted overlay. The Controller streams captured inputs from local or archived storage and publishes the resulting artifacts. Its local analysis subprocess provides one more analysis slot in the same phase. See [analysis scheduling](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments#queue-the-next-experiments).
+Deploy matching Controller and Agent images. The analysis handshake verifies protocol and analysis versions, then accepts matching executable hashes or matching immutable image references supplied through `KPL_RUNTIME_IMAGE`. This supports nodes with different CPU architectures in the same multi-platform deployment. Agents receive saved inputs through the Controller and do not need NAS mounts.
 
 | Setting | Effect |
 | --- | --- |
-| `KPL_ANALYSIS_NODE_IDS` | Up to 16 distinct exact Swarm node IDs separated by spaces. An unset or empty value selects eligible Agent hosts automatically. |
-| `KPL_ANALYSIS_SECRET` | Existing Docker secret for an explicit dedicated pool. Store its name in KPL configuration. |
+| `KPL_ANALYSIS_CPUS` | Maximum Go execution lanes per calculation child, from 1 to 4096. Default 4; clamped to CPU capacity available to that process. Applies to Agent and Controller calculations. |
+| `KPL_ANALYSIS_MEMORY_MIB` | Go GC soft memory target per calculation child in MiB. Default 4096. This is not a container RSS limit. |
 | `KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND` | Source and artifact transfer limit per remote job in MiB/s, from 1 to 1024. Default 32. |
-| `KPL_ANALYSIS_PREFETCH_MIB` | Agent sequential source read-ahead queue per remote job in MiB, from 1 to 1024. Default 64. Separate from the full analysis memory limit. |
-| `KPL_ANALYSIS_CPUS` | Dedicated worker service CPU limit in whole cores. Default 2. |
-| `KPL_ANALYSIS_MEMORY_MIB` | Dedicated worker service memory limit in MiB. Default 4096. |
+| `KPL_ANALYSIS_PREFETCH_MIB` | Agent sequential source read-ahead queue per remote job in MiB, from 1 to 1024. Default 64. Separate from the calculation child's memory target. |
 
-Change the per-job transfer limit in automatic Agent mode or an explicit dedicated pool with:
+Store analysis settings in the configuration file, then deploy after active experiments and analyses finish:
 
 ```sh
-kpl config set KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND=64
+kpl config set KPL_ANALYSIS_CPUS=64 KPL_ANALYSIS_MEMORY_MIB=4096
+kpl config set KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND=32 KPL_ANALYSIS_PREFETCH_MIB=64
 kpl swarm deploy
 ```
 
-This example sets 64 MiB/s per remote job. The Controller reads the value at startup, so saving configuration alone does not change running transfers. Deploy after active experiments and analyses finish. The supported range is 1–1024; zero does not disable the limit.
+The Controller reads these values at startup and sends the CPU and memory settings when it starts each local or Agent calculation. They apply to the temporary calculation process; they do not change the long-lived Controller or Agent container's CPU or memory limits. Event/observation JSON decoding and graph calculations scale with the available execution lanes, while rows enter the accumulator in their original file order. Small inputs use the serial path. Input decoding batches retain byte and row bounds; aggregate and graph data use additional memory. The GC memory target can be exceeded and is not a hard memory reservation.
 
-Store the read-ahead queue size in the configuration file as follows. The Agent receives upcoming sequential blocks from the current file while decoding the current block and stops fetching when the queue is full. The default is 64 MiB per remote job, including the unread current block and an in-flight block. Concurrent jobs have separate queues; decoded JSON, accumulators and graphs use additional memory. Existing transfer limits and analysis queue ordering still apply, and cancellation stops read-ahead too. Prefetch does not start before the analysis job is admitted from the queue.
+For direct Controller execution, use `kpl run controller --analysis-cpus=64 --analysis-memory-mib=4096 --analysis-prefetch-mib=64`. Saving configuration alone does not change a running Controller or resize an active calculation's settings.
 
-```sh
-kpl config set KPL_ANALYSIS_PREFETCH_MIB=64
-kpl swarm deploy
-```
+The Agent receives upcoming sequential blocks from the current file while decoding the current block and stops fetching when the queue is full. The default is 64 MiB per remote job, including the retained current block and an in-flight block. Concurrent remote jobs have separate queues. The queue belongs to the Agent supervisor; decoded JSON, accumulators and graphs in the calculation child use separate memory. Prefetch starts after the analysis job is admitted from the shared queue. Cancellation stops read-ahead and waits for resource cleanup before another experiment can start. The source and output transfer limits remain per remote job; zero does not disable them.
 
-For direct Controller execution, use `kpl run controller --analysis-prefetch-mib=64`. Configuration and deployment values take effect when the Controller starts; they do not resize a running job's queue.
+When upgrading a stack that still has dedicated analysis services, `kpl swarm restart --republish` rebuilds and deploys the unified Controller/Agent image after verified shutdown of the retired analysis services. Deployment operations verify stack ownership, stop the old Controller and analysis services, confirm their tasks have terminated and remove the retired services before deploying the Agent-based stack. Historical dedicated cleanup entries are released only for endpoints with that termination proof; an unreachable or absent endpoint alone is not proof. External Docker secrets remain under operator management. `KPL_ANALYSIS_NODE_IDS`, `KPL_ANALYSIS_SECRET` and the old external-worker connection settings are ignored when loading an older configuration and removed on its next configuration save; adding them to a new configuration is rejected.
 
-Apply dedicated resource limits or append nodes with `kpl swarm deploy`. To move or remove a dedicated worker, update the node list and use `kpl swarm restart` for verified shutdown before replacing placement. Clear `KPL_ANALYSIS_NODE_IDS` to restore automatic Agent selection. Before changing placement or rotating the dedicated secret, finish or cancel outstanding analyses and verify that their workers are idle. If the queue is waiting for an interrupted worker to confirm cleanup, restore its existing endpoint and matching credential first.
+Verified shutdown evidence is also retained beside the selected configuration as `<config-file>.analysis-retirement.json`, such as `.env.swarm.analysis-retirement.json`. This non-secret journal is scoped to the stack, control node and Swarm cluster and is written before retired services are removed. Keep it with the configuration, including when backing up or retrying after a failed image publish or deployment. A corrupt or mismatched journal stops deployment; service absence is not substituted for missing evidence. Run migration and retirement-proof updates from a Linux CLI host. Its kernel-managed journal lock is released automatically if the CLI exits, including after a crash.
 
-Validate actual network and storage throughput before raising the transfer limit or adding workers. Compare sequential and concurrent analysis of the same saved inputs, including total analysis time, Controller resource use and aggregate NAS traffic. Verify that a subsequent experiment starts after all analyses in the active group finish and release their resources. Remote calculation still uses Controller storage reads and network bandwidth. [Docker overlay encryption](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
+Finish or cancel analyses and verify Agent cleanup before changing Agent addresses or login credentials. If the queue is waiting for an interrupted calculation to confirm cleanup, restore access to that Agent and let the authenticated idle check finish. Preserve `<data-dir>/.analysis-worker-cleanup.json` across Controller restarts; deleting the record does not prove that its calculation stopped.
+
+Validate actual CPU, network and storage throughput before raising resource settings or adding Agent hosts. Compare analysis of the same saved inputs, including total analysis time, Controller resource use and aggregate NAS traffic. Verify that a subsequent experiment starts after all analyses in the active group finish and release their resources. Remote calculation still uses Controller storage reads and network bandwidth. [Docker overlay encryption](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
 
 ## Monitoring and Operations
 
