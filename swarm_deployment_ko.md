@@ -451,6 +451,15 @@ CLI가 생성하는 Compose override는 Controller와 동일한 이미지의 비
 | `KPL_ANALYSIS_CPUS` | 전용 워커 서비스의 CPU 제한(정수 코어). 기본값 2. |
 | `KPL_ANALYSIS_MEMORY_MIB` | 전용 워커 서비스의 메모리 제한(MiB). 기본값 4096. |
 
+자동 Agent 모드와 명시적인 전용 풀 모두 다음과 같이 작업별 전송 상한을 변경합니다.
+
+```sh
+kpl config set KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND=64
+kpl swarm deploy
+```
+
+이 예시는 원격 작업당 64 MiB/s를 설정합니다. Controller 시작 때 값을 읽으므로 설정만 저장하면 현재 전송에는 적용되지 않습니다. 실행 중인 실험과 분석을 마친 뒤 배포합니다. 범위는 1~1024이며 0으로 제한을 해제할 수는 없습니다.
+
 전용 자원 제한 변경이나 목록 끝의 노드 추가는 `kpl swarm deploy`로 적용합니다. 전용 워커를 옮기거나 제거하려면 노드 목록을 갱신한 뒤 `kpl swarm restart`로 종료를 확인하고 배치를 교체합니다. `KPL_ANALYSIS_NODE_IDS`를 비우면 자동 Agent 선정으로 돌아갑니다. 배치를 바꾸거나 전용 secret을 교체하기 전에 진행 중인 분석을 마치거나 취소하고 워커가 유휴 상태인지 확인하십시오. 큐가 중단된 워커의 정리 확인을 기다리면 기존 연결 주소와 해당 자격 증명을 먼저 복구하십시오.
 
 전송 상한을 높이거나 워커를 추가하기 전에 실제 네트워크와 저장소의 처리량을 확인하십시오. 동일한 저장 입력을 순차·병렬로 분석해 전체 분석 시간, Controller 자원 사용량과 NAS 총 트래픽을 비교합니다. 실행 중인 분석 묶음이 모두 끝나고 자원을 정리한 뒤 다음 실험이 시작되는지 확인합니다. 원격 계산도 Controller의 저장소 읽기와 네트워크 대역폭을 사용합니다. [Docker 오버레이 암호화](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)

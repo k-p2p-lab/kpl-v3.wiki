@@ -447,6 +447,15 @@ The generated Compose override pins one unprivileged worker per configured node,
 | `KPL_ANALYSIS_CPUS` | Dedicated worker service CPU limit in whole cores. Default 2. |
 | `KPL_ANALYSIS_MEMORY_MIB` | Dedicated worker service memory limit in MiB. Default 4096. |
 
+Change the per-job transfer limit in automatic Agent mode or an explicit dedicated pool with:
+
+```sh
+kpl config set KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND=64
+kpl swarm deploy
+```
+
+This example sets 64 MiB/s per remote job. The Controller reads the value at startup, so saving configuration alone does not change running transfers. Deploy after active experiments and analyses finish. The supported range is 1–1024; zero does not disable the limit.
+
 Apply dedicated resource limits or append nodes with `kpl swarm deploy`. To move or remove a dedicated worker, update the node list and use `kpl swarm restart` for verified shutdown before replacing placement. Clear `KPL_ANALYSIS_NODE_IDS` to restore automatic Agent selection. Before changing placement or rotating the dedicated secret, finish or cancel outstanding analyses and verify that their workers are idle. If the queue is waiting for an interrupted worker to confirm cleanup, restore its existing endpoint and matching credential first.
 
 Validate actual network and storage throughput before raising the transfer limit or adding workers. Compare sequential and concurrent analysis of the same saved inputs, including total analysis time, Controller resource use and aggregate NAS traffic. Verify that a subsequent experiment starts after all analyses in the active group finish and release their resources. Remote calculation still uses Controller storage reads and network bandwidth. [Docker overlay encryption](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
