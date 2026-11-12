@@ -6,7 +6,7 @@
 
 Choose **Saved results → Images** to submit background analysis. The server reads logs, calculates graph and propagation metrics, fits distributions, and saves the result. The browser renders white-background, 1,600px PNGs. **Graph images** starts with a collapsed list of chart titles; expand a title to see its image and **PNG ↓ / CSV ↓** links. **Analysis tools → Download analysis JSON** downloads the full server artifact; the same menu contains **Reanalyze**.
 
-For CSVs from several saved Runs without preparing PNGs, use **Saved results → Actions → CSV ZIP**. See [selection exports](https://github.com/k-p2p-lab/kpl-v3/wiki/results#download-selected-results) for nested ZIP contents, completed-analysis reuse, progress and cancellation.
+For CSVs from several saved result sets without preparing PNGs, use **Saved results → Actions → CSV ZIP**. Repetition batches reuse their saved batch mean without separate member analyses; standalone Runs retain individual CSVs. See [selection exports](https://github.com/k-p2p-lab/kpl-v3/wiki/results#download-selected-results) for nested ZIP contents, snapshot metadata, progress and cancellation.
 
 **Metrics** separates **Common** (the default), **GossipSub**, **Kademlia**, and **Transport**. Common contains **Node Count**, reporting peers, peer lifecycle and total/per-stream traffic. Node Count compares each protocol's fresh participating-node count on one chart; protocol activation and overlay-report requirements can make the values differ, so they are not combined into one total. GossipSub contains delivery, propagation, score, control and mesh metrics; Kademlia and Transport contain their respective graph metrics.
 

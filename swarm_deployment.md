@@ -425,7 +425,7 @@ Peers advertise only the overlay IPv4 address on their route to the Agent throug
 
 Remote analysis runs through the standard Agent services. The Controller selects enabled, current Agents advertising `analysisProcesses: true`, excludes its own host and uses one executor per physical host. It freezes that pool for each analysis group. Consecutive individual and batch analyses at the queue head share the Controller slot and these Agent slots after Peer cleanup and final telemetry. Each Agent starts a fresh calculation process and receives captured source bytes over its control connection. Login configuration supplies the analysis-specific internal credential. The Controller's local calculation also runs in a fresh child process. See [analysis scheduling](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments#queue-the-next-experiments).
 
-Deploy matching Controller and Agent images. The analysis handshake verifies protocol and analysis versions, then accepts matching executable hashes or matching immutable image references supplied through `KPL_RUNTIME_IMAGE`. This supports nodes with different CPU architectures in the same multi-platform deployment. Agents receive saved inputs through the Controller and do not need NAS mounts.
+Deploy matching Controller and Agent images. The analysis handshake verifies protocol and analysis versions, then accepts matching executable hashes or matching immutable image references supplied through `KPL_RUNTIME_IMAGE`. This supports nodes with different CPU architectures in the same multi-platform deployment. Agents receive saved inputs through the Controller and do not need NAS mounts. Source and artifact blocks use raw binary payloads in private child-process protocol 2, with JSON retained for control metadata; remote analysis transport remains protocol 2 and the scientific analysis definition remains version 9.
 
 | Setting | Effect |
 | --- | --- |
@@ -442,7 +442,7 @@ kpl config set KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND=32 KPL_ANALYSIS_PREFETCH_MIB
 kpl swarm deploy
 ```
 
-The Controller reads these values at startup and sends the CPU and memory settings when it starts each local or Agent calculation. They apply to the temporary calculation process; they do not change the long-lived Controller or Agent container's CPU or memory limits. Event/observation JSON decoding and graph calculations scale with the available execution lanes, while rows enter the accumulator in their original file order. Small inputs use the serial path. Input decoding batches retain byte and row bounds; aggregate and graph data use additional memory. The GC memory target can be exceeded and is not a hard memory reservation.
+The Controller reads these values at startup and sends the CPU and memory settings when it starts each local or Agent calculation. They apply to the temporary calculation process; they do not change the long-lived Controller or Agent container's CPU or memory limits. Event/observation JSON decoding, graph calculations and independent message research projections use the available execution lanes, while rows and message reductions retain their original order. Membership and incident-edge indexes avoid repeated full history scans during churn analysis. Small inputs use the serial path. Input decoding and research batches retain their bounds; aggregate and graph data use additional memory. The GC memory target can be exceeded and is not a hard memory reservation. Order-dependent reduction and final serialization still contain sequential work, so configured CPU capacity is an upper bound rather than a guarantee of full CPU utilization.
 
 For direct Controller execution, use `kpl run controller --analysis-cpus=64 --analysis-memory-mib=4096 --analysis-prefetch-mib=64`. Saving configuration alone does not change a running Controller or resize an active calculation's settings.
 
@@ -455,6 +455,14 @@ Verified shutdown evidence is also retained beside the selected configuration as
 Finish or cancel analyses and verify Agent cleanup before changing Agent addresses or login credentials. If the queue is waiting for an interrupted calculation to confirm cleanup, restore access to that Agent and let the authenticated idle check finish. Preserve `<data-dir>/.analysis-worker-cleanup.json` across Controller restarts; deleting the record does not prove that its calculation stopped.
 
 Validate actual CPU, network and storage throughput before raising resource settings or adding Agent hosts. Compare analysis of the same saved inputs, including total analysis time, Controller resource use and aggregate NAS traffic. Verify that a subsequent experiment starts after all analyses in the active group finish and release their resources. Remote calculation still uses Controller storage reads and network bandwidth. [Docker overlay encryption](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
+
+The version 9 reference tests compare complete child-produced analysis JSON and churn research JSON against checksums captured before these optimizations, using execution budgets of 1 and 16. The following benchmarks separate the in-process calculation engine, the actual child/IPC/output path and churn-heavy research projection. Use the same Go toolchain and CPU budget for both revisions, and compare completed JSON as well as elapsed time and allocation counts. Their captured inputs are synthetic and held in memory; NAS and external network throughput require separate measurement.
+
+```sh
+go test ./internal/controller -run '^(TestAnalysis|TestResearch)PerformancePreservesVersion9Reference$' -count=1
+GOMAXPROCS=16 go test ./internal/controller -run '^$' -bench '^BenchmarkAnalysisPipeline(ChildCPU|CPU)$' -benchtime=2x -count=3
+GOMAXPROCS=16 go test ./internal/controller -run '^$' -bench '^BenchmarkResearchMessageProjection$' -benchtime=1x -count=3
+```
 
 ## Monitoring and Operations
 
