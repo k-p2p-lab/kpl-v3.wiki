@@ -448,6 +448,7 @@ CLI가 생성하는 Compose override는 Controller와 동일한 이미지의 비
 | `KPL_ANALYSIS_NODE_IDS` | 정확한 Swarm 노드 ID를 공백으로 구분해 최대 16개 지정합니다. 비워 두면 사용 가능한 Agent 호스트를 자동으로 선택합니다. |
 | `KPL_ANALYSIS_SECRET` | 명시적인 전용 풀에서 사용하는 기존 Docker secret입니다. KPL 설정에는 이름을 저장합니다. |
 | `KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND` | 원격 작업별 원본·결과물 전송 속도 상한(MiB/s). 범위 1~1024, 기본값 32. |
+| `KPL_ANALYSIS_PREFETCH_MIB` | 원격 작업별 Agent의 순차 원본 앞읽기 큐 크기(MiB). 범위 1~1024, 기본값 64. 전체 분석 메모리 제한과는 별도입니다. |
 | `KPL_ANALYSIS_CPUS` | 전용 워커 서비스의 CPU 제한(정수 코어). 기본값 2. |
 | `KPL_ANALYSIS_MEMORY_MIB` | 전용 워커 서비스의 메모리 제한(MiB). 기본값 4096. |
 
@@ -459,6 +460,15 @@ kpl swarm deploy
 ```
 
 이 예시는 원격 작업당 64 MiB/s를 설정합니다. Controller 시작 때 값을 읽으므로 설정만 저장하면 현재 전송에는 적용되지 않습니다. 실행 중인 실험과 분석을 마친 뒤 배포합니다. 범위는 1~1024이며 0으로 제한을 해제할 수는 없습니다.
+
+앞읽기 큐는 다음과 같이 설정 파일에 저장합니다. Agent는 현재 블록을 해석하는 동안 같은 파일의 다음 순차 블록을 받아두고 큐가 가득 차면 추가 읽기를 멈춥니다. 기본값은 원격 작업당 64 MiB이며, 아직 소비하지 않은 현재 블록과 수신 중인 블록도 한도에 포함합니다. 여러 작업의 큐 메모리는 각각 적용되며 해석한 JSON·집계·그래프의 메모리는 별도입니다. 기존 전송 속도 상한과 분석 큐 순서를 유지하고, 취소 시 앞읽기도 종료합니다. 분석 작업이 큐에서 시작되기 전에는 앞읽기하지 않습니다.
+
+```sh
+kpl config set KPL_ANALYSIS_PREFETCH_MIB=64
+kpl swarm deploy
+```
+
+Controller 실행 인수로 직접 지정할 때는 `kpl run controller --analysis-prefetch-mib=64`를 사용합니다. 설정 파일과 배포는 Controller 시작 때 적용하며, 진행 중인 작업의 버퍼 크기는 바꾸지 않습니다.
 
 전용 자원 제한 변경이나 목록 끝의 노드 추가는 `kpl swarm deploy`로 적용합니다. 전용 워커를 옮기거나 제거하려면 노드 목록을 갱신한 뒤 `kpl swarm restart`로 종료를 확인하고 배치를 교체합니다. `KPL_ANALYSIS_NODE_IDS`를 비우면 자동 Agent 선정으로 돌아갑니다. 배치를 바꾸거나 전용 secret을 교체하기 전에 진행 중인 분석을 마치거나 취소하고 워커가 유휴 상태인지 확인하십시오. 큐가 중단된 워커의 정리 확인을 기다리면 기존 연결 주소와 해당 자격 증명을 먼저 복구하십시오.
 

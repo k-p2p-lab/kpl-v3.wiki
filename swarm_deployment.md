@@ -444,6 +444,7 @@ The generated Compose override pins one unprivileged worker per configured node,
 | `KPL_ANALYSIS_NODE_IDS` | Up to 16 distinct exact Swarm node IDs separated by spaces. An unset or empty value selects eligible Agent hosts automatically. |
 | `KPL_ANALYSIS_SECRET` | Existing Docker secret for an explicit dedicated pool. Store its name in KPL configuration. |
 | `KPL_ANALYSIS_TRANSFER_MIB_PER_SECOND` | Source and artifact transfer limit per remote job in MiB/s, from 1 to 1024. Default 32. |
+| `KPL_ANALYSIS_PREFETCH_MIB` | Agent sequential source read-ahead queue per remote job in MiB, from 1 to 1024. Default 64. Separate from the full analysis memory limit. |
 | `KPL_ANALYSIS_CPUS` | Dedicated worker service CPU limit in whole cores. Default 2. |
 | `KPL_ANALYSIS_MEMORY_MIB` | Dedicated worker service memory limit in MiB. Default 4096. |
 
@@ -455,6 +456,15 @@ kpl swarm deploy
 ```
 
 This example sets 64 MiB/s per remote job. The Controller reads the value at startup, so saving configuration alone does not change running transfers. Deploy after active experiments and analyses finish. The supported range is 1–1024; zero does not disable the limit.
+
+Store the read-ahead queue size in the configuration file as follows. The Agent receives upcoming sequential blocks from the current file while decoding the current block and stops fetching when the queue is full. The default is 64 MiB per remote job, including the unread current block and an in-flight block. Concurrent jobs have separate queues; decoded JSON, accumulators and graphs use additional memory. Existing transfer limits and analysis queue ordering still apply, and cancellation stops read-ahead too. Prefetch does not start before the analysis job is admitted from the queue.
+
+```sh
+kpl config set KPL_ANALYSIS_PREFETCH_MIB=64
+kpl swarm deploy
+```
+
+For direct Controller execution, use `kpl run controller --analysis-prefetch-mib=64`. Configuration and deployment values take effect when the Controller starts; they do not resize a running job's queue.
 
 Apply dedicated resource limits or append nodes with `kpl swarm deploy`. To move or remove a dedicated worker, update the node list and use `kpl swarm restart` for verified shutdown before replacing placement. Clear `KPL_ANALYSIS_NODE_IDS` to restore automatic Agent selection. Before changing placement or rotating the dedicated secret, finish or cancel outstanding analyses and verify that their workers are idle. If the queue is waiting for an interrupted worker to confirm cleanup, restore its existing endpoint and matching credential first.
 
