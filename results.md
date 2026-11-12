@@ -134,6 +134,16 @@ Completed analysis survives Controller restart in the data volume. A new attempt
 
 Repetition **Analyze batch mean** jobs are stored separately in `<data-dir>/batch-analyses/{batchId}/job.json` with `result.json` and `result-next.json` as publication slots. Their artifacts contain equal-run means, sample SDs, valid counts and compact inputs for reproducing overview charts. Individual-source deletion leaves an existing batch snapshot on disk; reanalysis after membership changes replaces the current batch files. Download analysis JSON or the mean PNG/CSV ZIP, and include `current-run`, `runs`, `batch-analyses`, and `result-groups` in server backups. See [batch means](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization#batch-mean-for-repetitions-of-one-experiment) for eligibility, exclusions and sample-count semantics. Backups must preserve both slots and their job metadata.
 
+### Incremental batch analysis
+
+A completed batch retains compact per-Run contributions in the Controller-local `analysis-run-cache/<run-id>/` directory. Each entry has an `index.json` and two alternating result slots; the checksummed inactive payload is synchronized before the index is published atomically. This derived cache is independent of the raw result directory and NAS archive. It does not rewrite original logs, manifests or recorded source hashes.
+
+A normal batch analysis can seed these entries from a previously completed batch artifact, then reuse eligible contributions and analyze only new or changed Runs. For example, extending 20 analyzed Runs with 2 new Runs normally reuses the first 20 and reads the original logs for the new 2. For each new aggregate, batch mean, dispersion, membership and attempt/reliability accounting are rebuilt from the complete current contributor set; cached Run `asOf` values keep their original observation boundaries. Existing individual full-analysis artifacts are not automatically converted into this cache.
+
+Per-Run reuse requires the current analysis definition, the exact current source revision and hash, a complete stored projection and no pending publication windows or live collection/cleanup debt. A revision change is a per-Run cache miss for a new aggregate; the separate whole-batch sampled-hash reuse contract below remains available for an unchanged saved snapshot. **Reanalyze** / `?refresh=1` bypasses per-Run reuse. Invalid, corrupt, incompatible or larger-than-64-MiB entries fall back to source analysis. Missing derived cache data affects reuse efficiency, not the meaning of the result. A Run deletion also cleans up its entry; these files cannot restore deleted raw measurements.
+
+The analysis view reports **Reusing saved Run analysis** while using an entry and completed batch status can show the reused/calculated Run counts. Keep `analysis-run-cache/` in Controller backups to retain this optimization across restoration. Without it, original inputs can reconstruct the contributions. Remote cache inputs use analysis transport protocol **2**, so deploy matching Controller and Agent images before resuming analysis; the scientific `analysisVersion` remains **9**.
+
 ### Source changes and reliability
 
 Individual and batch analyses write replacements into the inactive slot and synchronize each file and its directory before atomically publishing the completed job metadata. The previous saved-analysis reference remains readable if artifact publication fails, including when the full analysis was written but its compact summary failed. Job metadata selects one matching full/summary pair; interrupted replacement files cannot be served under the previous analysis ID. Legacy metadata selects the original filenames. On recovery, job metadata must contain exactly one JSON document and a valid slot; trailing non-whitespace data or an invalid slot is a storage error and cannot authorize serving a cached artifact.
@@ -218,6 +228,7 @@ Preserve the entire Controller data directory, including hidden entries:
 | `cleanup-pending/` | Pending Peer cleanup obligations that survive result deletion; cleared only after confirmed cleanup |
 | `run-submissions/` | Initial submission receipts used to prevent duplicate execution |
 | `batch-analyses/` | Saved repetition means |
+| `analysis-run-cache/` | Controller-local derived Run contributions used for incremental batch analysis; reconstructible from original inputs |
 | `agent-capacities.json` | Per-Agent capacity overrides keyed by Agent ID |
 | `host-availability.json` | Swarm host placement holds, reboot ownership and previous participation settings used for automatic restoration |
 | `host-reboot-fences.json` | Possible reboot dispatch identities that prevent old-boot reuse after cancellation or Controller restart |
