@@ -58,7 +58,7 @@ Choose **Add batch note** or **Edit batch note** in a batch header to annotate t
 
 If another window changes the note, saving reports a conflict and keeps your draft. Choose **Review latest note** to display the current saved version alongside your draft, then edit and save again if you want to replace it. Storage errors also keep the draft open. Lists carry only a bounded preview; full notes load when the editor opens and are not added to the dashboard SSE stream. See the [note API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#result-notes).
 
-Completed batches expose **More → Add runs** to append more repetitions to the same batch. For example, 10 completed + 10 additional runs becomes a 20-run batch, and **Analyze batch mean** recomputes statistics over all 20 after completion. See [adding runs](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments#add-runs-to-a-completed-group) for eligibility, limits, and recovery.
+Every saved experiment is displayed as a result group, including a single Run. Expand the group to access individual Images, notes and downloads; a one-Run group shows **Run 1 of 1**. Completed groups expose **More → Add runs** to append repetitions while preserving the first Run. Existing standalone results use their own Run ID as the group identity without rewriting the original metadata. Existing library group assignments remain available. For example, 10 completed + 10 additional runs becomes a 20-run batch, and **Analyze batch mean** recomputes statistics over all 20 after completion. See [adding runs](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments#add-runs-to-a-completed-group) for eligibility, limits, and recovery.
 
 ## Download experiment results
 

@@ -131,6 +131,10 @@ Controller의 백그라운드 분석은 저장한 이벤트·관측 파일의 �
 
 분석 기능을 알리는 활성 Agent가 자동으로 결과 계산 슬롯을 제공합니다. 공통 FIFO의 맨 앞에 도달한 연속 개별·배치 분석을 Agent의 물리 호스트별 하나와 Controller의 로컬 슬롯 하나에서 병렬로 실행합니다. Controller가 원본 경계를 고정하고 각 단기 분석 프로세스로 파일을 스트리밍한 뒤 검증한 산출물을 게시합니다. 후속 실험이나 호스트 작업은 실행 중인 분석 묶음과 자원 정리가 끝나기를 기다립니다. Run 실행·최종 telemetry·자동 지표 계산은 실험 수명에 포함합니다. [분석 워커 배포](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#선택적-분석-워커)를 참고하십시오.
 
+원격 분석은 필요한 원본 블록을 읽으며 Agent supervisor가 최대 1 MiB를 앞읽기합니다. 계산 전에 원본 파일 전체를 Agent에 복사하지 않습니다. 원본·산출물 전송 상한의 기본값인 32 MiB/s는 풀 전체가 아니라 원격 작업별로 적용합니다. 워커의 원본 블록 읽기는 Controller의 저장소 슬롯 두 개를 공유하며, 전송 속도 제한으로 기다리기 전에 슬롯을 반환합니다. Agent는 NAS 결과를 Controller를 통해 읽으므로 병렬 워커도 NAS와 Controller 네트워크 용량을 공유합니다.
+
+설계 검토에서는 계산 병렬성을 유지하면서 전역 전송 예산과 청크 간 공정 배분을 추가하는 방안을 고려할 수 있습니다. 작업 하나에 전송을 독점시키면 원본에 의존하는 계산도 직렬화되고 다른 워커가 대기할 수 있습니다. 처리량 비교를 실측하지 않았으므로 성능 향상을 보장하지 않습니다. 전송 동시성을 바꾸기 전에 전체 완료 시간과 NAS·Controller 네트워크·CPU 사용량을 함께 평가해야 합니다.
+
 ## 지원 배포 경계
 
 운영 대상은 Linux의 rootful Docker Engine입니다. Peer별 네트워크 조건은 Linux network namespace, `tc`, `NET_ADMIN`과 필요한 qdisc module에 의존합니다. 호스트 준비, 배치와 overlay 요구사항, Agent metric 접근, 저장소 및 cleanup은 [Swarm 배포 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko)를 참고하십시오.

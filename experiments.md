@@ -40,7 +40,7 @@ The [experiment network preparation API](https://github.com/k-p2p-lab/kpl-v3/wik
 
 ## Run the same scenario several times
 
-In **Run experiment**, paste the YAML and set **Runs** beside **Run** to an integer from 1 to 100. The Controller queues all iterations and executes them sequentially, even if you close the browser. Each iteration gets a unique run ID, a separate result directory, and `batchId`, `iteration`, and `repetitions` in its metadata.
+In **Run experiment**, paste the YAML and set **Runs** beside **Run** to an integer from 1 to 100. The Controller queues all iterations and executes them sequentially, even if you close the browser. Each iteration gets a unique run ID, a separate result directory, and `batchId`, `iteration`, and `repetitions` in its metadata. **Runs = 1** is a one-Run group too: its batch ID is its Run ID and it starts at `iteration: 1`, `repetitions: 1`. Saved Results uses the same expandable group layout for one or many Runs.
 
 For more than one iteration, the Controller cancels or drains background jobs according to the scenario's exit policy, fences and removes that iteration's Peers, and refreshes Agent state before starting the next iteration. An execution or cleanup failure cancels all remaining iterations of that batch. **Stop batch** on any running or queued member cancels that submission's active iteration and remaining repetitions. Other submissions keep their place in the queue.
 
@@ -50,7 +50,7 @@ For automation, see [run submission](https://github.com/k-p2p-lab/kpl-v3/wiki/ap
 
 ## Add runs to a completed group
 
-In **Saved results**, choose **Add runs** on a completed group, enter **Additional runs**, review the new total, then select **Add and start**. A group with 10 completed runs plus 10 additions keeps its batch ID and starts **Run 11 of 20** through **Run 20 of 20**. The saved YAML and seed policy are reused; original results, individual notes and the group note remain available. A completed single run can also be expanded into a group. The total group limit remains **100 runs**.
+In **Saved results**, choose **Add runs** on a completed group, enter **Additional runs**, review the new total, then select **Add and start**. A group with 10 completed runs plus 10 additions keeps its batch ID and starts **Run 11 of 20** through **Run 20 of 20**. The saved YAML and seed policy are reused; original results, individual notes and the group note remain available. A completed one-Run group can use the same control: 1 completed Run plus 2 additions becomes a 3-Run group, starting at Run 2. Older standalone results without group metadata are presented as one-Run groups using their existing Run ID; their original result files are not rewritten. The total group limit remains **100 runs**.
 
 Every current iteration must be present and completed. Active execution/finalization, downloads, and run/batch analysis involving this group block admission; unrelated submissions may keep running while the extension waits in the FIFO queue. Unfinished groups should use the existing retry/continuation controls first. The Controller cleans up previous Peers before the new sequence and applies the local free-space guard. Stop or failure cancels the new remainder; **Retry from run** retries unfinished additions without repeating completed iterations. Closing the browser does not stop accepted work.
 
