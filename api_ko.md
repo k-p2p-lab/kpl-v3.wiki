@@ -460,6 +460,7 @@ Docker 삭제 성공 응답 이후 Manager는 통합 network 목록에서 정확
 | Agent → Controller | `POST` | `/api/v1/agents/heartbeat` | Agent와 Peer snapshot 보고 |
 | Agent → Controller | `POST` | `/api/v1/events/batch` | batch당 최대 5000개 event 전달 |
 | Controller → Agent | `GET` | `/api/v1/status` | Agent와 Peer 상태 갱신 |
+| Controller → Agent | `GET` | `/api/v1/status?view=agent` | Peer snapshot 없이 현재 Agent 인스턴스와 기능 지원 조회 |
 | Controller → Agent | `POST` | `/api/v1/registration/refresh` | 설정된 Controller에 인증된 재등록 후 Agent·Peer 상태 반환; Peer 재시작 없음 |
 | Controller → Agent | `POST` | `/api/v1/nodes` | `CreateNodeRequest`로 Peer 생성 |
 | Controller → Agent | `DELETE` | `/api/v1/nodes` | 기존 run을 fence 처리하고 남은 Peer와 대기 telemetry를 모두 정리한 뒤 `204` 반환. Controller 종료 시 사용 |
@@ -484,6 +485,8 @@ Docker 삭제 성공 응답 이후 Manager는 통합 network 목록에서 정확
 Run 프로세스를 사용하면 Controller는 비활성 과거 Run의 종료·제거 확인 보고를 로컬 `node-history.db`에 저장한 뒤 수신 확인합니다. 과거 Peer 전체를 실시간 제어 상태에 누적하지 않고 이전 이력 재전송을 보존합니다. 현재 Run과 정리를 확인하지 못한 기록은 실시간 상태에 유지합니다. `GET /api/v1/nodes`, `/api/v1/snapshot`, `/api/v1/network`는 정렬된 제한 크기 스트리밍 조회로 과거 Node 값을 유지하며 Dashboard 토폴로지는 계속 살아 있는 Peer를 사용합니다. 과거 기록과 겹치면 현재 인벤토리를 우선합니다. 전체 배치의 Agent·Run 소유권을 게시 전에 확인하고, 과거 기록 저장에 실패하면 배치를 수신 확인하지 않습니다. 이 기록은 개별 종료 상태의 근거이며 Run 전체 정리나 최종 telemetry 전달의 근거가 아닙니다.
 
 Controller 확인 이후 백그라운드 작업은 최근 종료 기록 64개만 남기고 오래된 축약 기록을 로컬 bbolt 파일 하나인 `<agent-data-dir>/peer-history/nodes`에 제한된 트랜잭션으로 저장한 후 메모리에서 제거합니다. 주기 heartbeat는 확인된 종료 기록을 생략합니다. `GET /api/v1/status`와 `GET /api/v1/nodes`는 현재 inventory와 최근/미확인 기록을 반환하며 과거 모든 Peer를 반환하지 않습니다. full status는 누락된 활성 노드를 계속 정리하지만 제거가 확인된 실패 기록을 성공 상태로 바꾸지 않습니다. 과거 기록은 Controller 결과와 Agent 로컬 이력에 남습니다.
+
+`GET /api/v1/status?view=agent`는 같은 heartbeat 형식으로 현재 `agent`, 빈 `nodes` 배열과 `partial: true`를 반환합니다. 식별자·인스턴스 시작 시각·용량·기능 지원을 유지하면서 보존된 Peer 기록을 복사하거나 Run worker snapshot·이력 저장소를 조회하지 않습니다. Drain 확인은 인스턴스와 기능 지원을 직접 확인할 때 이 모드를 사용하며 별도의 Peer 종료 증거 검사를 대신하지 않습니다.
 
 재등록하면 메모리의 최근 기록을 다시 전달하고, 매 활성 heartbeat **뒤에** 디스크 이력을 제한된 페이지로 복구합니다. 페이지는 최대 128개·통상 1MiB이며 큰 단일 기록은 기존 heartbeat 상한까지 허용합니다. 실패한 페이지는 재시도하고 전체 이력을 프로세스 맵에 다시 적재하지 않습니다. 일시적인 통신 실패만으로 전체 재전송을 시작하지 않습니다. 복사한 DB 키를 기준으로 재전송을 이어가며 네트워크 전송 중 읽기 트랜잭션을 유지하지 않습니다. 제거된 노드 ID는 디스크 인덱스 조회로 계속 중복 생성을 거부하며 Agent 재시작 뒤에도 유지됩니다. 기존 JSON 이력은 시작 시 컨테이너 정리 전에 자동 변환하고 대조가 끝난 백업 파일을 점진적으로 정리합니다. 변환된 이력에는 호환되는 Agent 버전이 필요합니다. [이력 이전 설명](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#장기-실험-중-agent-메모리)을 참고하십시오. 실행 세대 차단 정보는 메모리에 128개를 캐시하고 나머지는 `peer-history/fences/`에 보관합니다. 오래된 stop 요청이 저장된 차단 세대를 낮출 수 없으며 전체 정지도 이미 메모리에서 제거한 run까지 차단합니다.
 

@@ -75,7 +75,7 @@ selector는 선택적 `groups`, `nodeIds`, `peerIds` 배열을 가집니다. 배
 - 발행자 그룹과 Node ID는 Controller의 설정된 서명 ID registry로 해석합니다. 발행자 선택은 기본값을 포함한 strict-sign을 요구합니다. 대상 익명 발행자나 같은 서명 ID를 공유하는 노드 중 일부만 선택하는 경우는 해석 시 거부합니다. runtime prepare도 활성화 전에 해석된 ID를 검사하며, 이후 모호한 ID가 생기면 해당 Peer를 오류로 종료합니다.
 - 그룹 이름은 이후 join을 포함해 같은 시나리오 generation의 선언을 가리켜야 합니다. 선언된 집단이 아직 없으면 후보를 기다립니다. ID selector는 runtime에 해석할 수 있습니다.
 
-[내부 registry API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#공격-대상-registry)는 살아 있는 요청자의 Run·generation으로 제한합니다. 보존된 종료 ID는 늦은 메시지 선택에 쓰되, 실제 연결은 ready 상태의 유효 후보만 시도합니다. 응답 캐시는 하나이며 최대 50,000개 ID·8 MiB로 제한하고 최소 1초 간격으로 재생성합니다. 공격 Peer는 1초마다 조회하고 받은 snapshot이 5초를 넘으면 unknown으로 처리합니다. 주기 갱신과 runtime prepare의 조회는 취소 가능한 단일 경로에서 직렬화하여 늦은 응답이 더 새 snapshot을 덮어쓰지 않도록 합니다. 해석 불가 발행자·연결 선택은 건너뛰고 수를 기록하며 payload 헤더로 추정하지 않습니다. registry 실패도 별도 기록합니다. 참가·실패·제어 네트워크 장애 시 이 해석 공백을 결과와 함께 고려해야 합니다.
+[내부 registry API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#공격-대상-registry)는 살아 있는 요청자의 Run·generation으로 제한합니다. 네트워크 자동 초기화 사용 시 Peer는 실험 gateway의 인증된 `GET /controller/api/v1/attack-targets` 경로로 registry를 조회합니다. 보존된 종료 ID는 늦은 메시지 선택에 쓰되, 실제 연결은 ready 상태의 유효 후보만 시도합니다. 응답 캐시는 하나이며 최대 50,000개 ID·8 MiB로 제한하고 최소 1초 간격으로 재생성합니다. 공격 Peer는 1초마다 조회하고 받은 snapshot이 5초를 넘으면 unknown으로 처리합니다. 주기 갱신과 runtime prepare의 조회는 취소 가능한 단일 경로에서 직렬화하여 늦은 응답이 더 새 snapshot을 덮어쓰지 않도록 합니다. 해석 불가 발행자·연결 선택은 건너뛰고 수를 기록하며 payload 헤더로 추정하지 않습니다. registry 실패도 별도 기록합니다. 참가·실패·제어 네트워크 장애 시 이 해석 공백을 결과와 함께 고려해야 합니다.
 
 ## 연결과 제어 정책
 

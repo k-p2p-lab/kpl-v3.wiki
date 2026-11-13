@@ -226,6 +226,10 @@ Controller의 `experiment runtime reset verified`에는 공유 부모 상태를 
 
 `Run worker create authorization rejected`는 `runId`, `executionId`, `nodeId`, `agentId`, `reason`, 요청·현재 세대와 예약 소유자, `canceled`, `deferred`, `uncertainAdmission`을 기록합니다. 전송 전 가용성 변경, 신원·fence 위반과 생성 결과 미확인을 구분합니다. 이전 `create outside the active Run reservation` 문구는 여러 조건을 합쳤으므로 해당 기록만으로 어느 분기가 실패했는지 확정할 수 없습니다.
 
+앞선 대기 항목이 없어도 실험이 바로 시작할 수 있는 것은 아닙니다. 분석 워커 종료, 복구된 Peer 정리와 최종 telemetry가 입장을 계속 막을 수 있습니다. 실험 상세에는 `Checking analysis worker cleanup`, `Waiting for analysis worker cleanup`, `Recovering previous Run cleanup` 등 실제 큐 준비 단계를 표시하며 실험은 queued 상태와 미설정 시작 시각을 유지합니다. 구체적인 준비 단계가 없을 때만 `Waiting to start`를 표시합니다.
+
+`work preparation started`, `work preparation advanced`, `work preparation finished`에는 `work`, `kind`, `batch`, `run`, `stage`가 포함됩니다. 진행·완료 레코드에는 누적 `elapsed`가 있고 완료 시 `outcome`, `error`도 기록합니다. 이전 Run 정리가 1초 이상 걸리면 `previous Run cleanup finished`에 마지막 `stage`, Run 식별자, 전체 `elapsed`와 결과를 남깁니다. 느린 준비 경계를 찾는 자료이며 마지막 단계가 모든 이전 하위 단계의 소요 시간을 나눈 결과는 아닙니다. 정리 증거와 최종 전달의 요구 조건은 유지합니다.
+
 
 가능하면 서비스를 재시작하기 전, 장애 직후 Swarm manager에서 다음 자료를 수집하십시오. `bin/kpl`이 있는 소스 checkout에서 실행하며 배포 상태와 기존 로그를 읽는 명령입니다.
 
