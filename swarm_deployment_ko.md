@@ -241,6 +241,10 @@ Manager는 `docker network ls --quiet --no-trunc`의 전체 network ID를 `docke
 
 자동 교체는 Docker의 삭제 반영 지연을 고려해 이전 Peer network 이름이 사라질 때까지 기다린 뒤 새 네트워크를 만듭니다. 설정한 이름에 대한 일시적인 `network with name ... already exists` 거절은 제한 시간 안에서 상태를 확인하고 재시도합니다. 생성에 성공하면 확인 응답으로 받은 새 전체 ID만 보일 때까지 기다리며, 이미 알고 있는 이전 ID가 잠시 다시 보이는 현상은 수렴을 기다립니다. 다른 교체 네트워크는 보존하고 충돌로 보고하며, 초기화를 계속하려고 삭제하지 않습니다. 시간 제한과 생성 응답이 불확실한 경우의 복구는 [네트워크 준비 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#실험-네트워크-준비)를 참고하십시오.
 
+Gateway는 stack 배포 시점이 아니라 **Preparing network**에서 필요할 때 생성합니다. **Waiting for previous Peer cleanup**은 그보다 앞 단계입니다. 이때 gateway가 없거나 대기 중인 Manager·proxy의 CPU가 0%라는 사실만으로 시작 실패를 판단할 수 없습니다. 두 네트워크 역할은 실제 HTTP 포트 바인딩 후에만 `network service listening`을 기록합니다. Controller 준비 로그는 Agent fence·Manager 준비·Agent 활성화를 구분합니다. Manager 단계 로그는 overlay 조회·제거·생성, gateway 생성, 설정 복사, 네트워크 연결, 컨테이너 시작, 연결 검증과 listener health를 구분합니다. 완료된 시도는 자격 증명이나 설정 본문 없이 마지막 단계·결과·소요 시간을 기록합니다. 준비 실패 시 마지막 시작 단계와 컨테이너 `State`를 함께 확인하십시오. 이전 이미지의 빈 로그만으로는 대기와 시작 중단을 구분할 수 없습니다.
+
+Gateway의 `/health`는 자신의 HTTP listener만 확인하며 Controller·Agent 연결이나 호스트 간 Peer 통신을 보증하지 않습니다. 공개 `/controller/api/v1/health` 경로는 Controller upstream까지 확인합니다. 현재 standalone gateway에는 Docker 재시작 정책이 없고 Manager 시작 시 자동 복구도 하지 않습니다. 확인 응답을 받은 준비를 재요청했는데 gateway가 응답하지 않으면 health를 기다린 뒤 실패하며 재시작하지 않습니다. 새 Run 시도는 새 epoch를 사용하고 정리를 확인한 뒤에만 gateway를 교체합니다. Peer overlay 수동 삭제는 기존 네트워크 검증·삭제 경로를 건너뛰므로, 이후 성공했다는 사실만으로 어느 검증이나 Docker 작업에서 실패했는지 특정할 수 없습니다.
+
 **유휴 상태에서 업그레이드:** 실행·예약 실험을 완료하거나 취소하고 Peer 정리를 확인한 다음 이미지를 재빌드·게시하고 갱신한 stack을 배포합니다. Controller/Agent 네트워크 연결과 새 Manager 서비스를 함께 갱신해야 합니다. Control 노드는 manager여야 하며 보존된 데이터 volume을 이전하지 않고 ID를 바꾸지 마십시오. 소스·설정 파일만 수정해도 현재 배포가 바뀌지는 않습니다. **Preparing network** 실패 시 `kpl swarm logs network-manager`를 확인하십시오. 작은 호스트 간 실험과 대규모 반복 실행은 별도 운영 검증이 필요합니다.
 
 `network-manager-data`는 control 노드의 `/var/lib/kpl/network`에 할당 설정과 준비 식별자를 저장합니다. 재시작과 stack 제거 후에도 보존합니다. Gateway는 다음 정리 확인 또는 검증된 stack 제거까지 유지되어 남은 Peer의 통신을 지원하며 제어 서비스 자원 모니터링에 포함됩니다. 아래의 `network reset`는 유휴 유지보수용으로 계속 사용할 수 있고 Manager의 실행 표식도 허용합니다.
