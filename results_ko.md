@@ -168,7 +168,7 @@ Controller가 로그를 분리하거나 Local → Archived로 이동할 때 파�
 
 Controller는 `runs/`를 느릴 수 있는 외부 저장소로 취급합니다. 새 실험의 시나리오·상태·telemetry·관측·메모는 **로컬 `<data-dir>/current-run/<run-id>/`**에 기록합니다. NAS에는 `runs/`만 마운트하고 데이터 디렉터리 자체와 `current-run/`은 로컬 영구 저장소에 두십시오. 기존 NAS 결과는 시작 시와 약 1분 간격으로 백그라운드에서 발견하며 큰 로그를 로컬로 다시 복사하지 않습니다. 최초 발견에는 시간이 걸릴 수 있고 화면의 저장소 상태에서 검색 중 여부를 구분합니다.
 
-Run 신원 인덱스(`.journal-identities.db`)와 봉인 실행 요약은 로컬 Run 메타데이터와 함께 유지합니다. 제한된 크기의 `.journal-pending.json` write-ahead batch로 로그 fsync와 신원 인덱스 commit 사이를 연결하므로 워커 회수·Controller 재시작 뒤에도 중복 제거를 유지합니다. 저장 의도와 다른 원본 구간은 덮어쓰거나 수신 확인하지 않고 오류 근거로 보존합니다. 인덱스가 없는 과거 결과는 보관 원본도 포함해 큐의 계산 프로세스로 재구축하며 준비 전 수신에는 재시도 가능한 `503`을 반환합니다. 이전 Run 정리에서는 같은 큐 슬롯 안에서 최종 drain 전에 재구축하여 자신의 후속 복구 작업을 기다리는 순환을 막습니다. Controller 로컬 데이터 디렉터리 전체를 백업하십시오. `runs/`만 마운트해서는 이 제어 기록을 보존하지 못합니다.
+Run 신원 인덱스(`.journal-identities.db`)와 봉인 실행 요약은 로컬 Run 메타데이터와 함께 유지합니다. 제한된 크기의 `.journal-pending.json` write-ahead batch로 로그 fsync와 신원 인덱스 commit 사이를 연결하므로 워커 회수·Controller 재시작 뒤에도 중복 제거를 유지합니다. 저장 의도와 다른 원본 구간은 덮어쓰거나 수신 확인하지 않고 오류 근거로 보존합니다. 인덱스가 없는 과거 결과는 보관 원본도 포함해 큐의 계산 프로세스로 재구축하며 준비 전 수신에는 재시도 가능한 `503`을 반환합니다. 이전 Run 정리에서는 같은 큐 슬롯 안에서 최종 drain 전에 재구축하여 자신의 후속 복구 작업을 기다리는 순환을 막습니다. 확정 전에 중단된 재구축은 `.journal-identities.db`에 비활성 `rebuild-*` bucket을 남길 수 있습니다. 이를 수신 신원 인덱스로 채택하지 않으며 다음 재구축이 버려진 bucket을 회수한 뒤 대체 인덱스를 게시합니다. Controller 로컬 데이터 디렉터리 전체를 백업하십시오. `runs/`만 마운트해서는 이 제어 기록을 보존하지 못합니다.
 
 하나의 보관 작업자가 결과를 `runs/`에 복사하고 동기화·SHA-256 검증·보관 manifest 게시를 마친 뒤 복사된 로컬 로그와 큰 개별 분석 파일을 제거합니다. 최초 보관은 숨김 `.incoming-<run-id>` 디렉터리에서 준비한 후 확정합니다. `current-run/`에는 시나리오, 실험 메타데이터, 메모, 분석 작업 상태와 `.kpl-archive.json`으로 이루어진 작은 인덱스를 남깁니다. 이 메타데이터를 유지하여 NAS 응답과 관계없이 목록·메모·삭제·복구 판단을 처리합니다. Run 메모는 즉시 로컬에 저장하고 나중에 NAS에 반영합니다. 배치 메모는 별도의 로컬 `result-groups/` 디렉터리에 유지합니다.
 
@@ -222,10 +222,10 @@ Swarm에서 `KPL_STACK_NAME=kpl`이면 control 노드의 `kpl_controller-data` v
 | `library-groups.json` | 저장 시나리오와 결과 묶음의 공유 그룹 및 소속 |
 | `library-group-admission.json` | 중단된 결과 그룹 배정을 복구하는 임시 로컬 기록. 파일이 있으면 함께 보존 |
 | `result-groups/` | 배치 메모, 확정 총합, 접수 예약, 최신 시도와 삭제한 시도의 결과 이력, 저장된 재실행 입력 |
-| `run-ownership/` | 재시작·시도 삭제 후 Peer 정리에 사용하는 Agent 소유 정보 |
+| `run-ownership/` | 네트워크 준비 Agent를 포함하며 재시작·시도 삭제 후 정리에 사용하는 Agent 소유 정보 |
 | `runtime-retired/` | 확인한 실행 자원 회수와 늦은 수명 요청 차단을 위한 과거 Node 신원 |
 | `node-history.db` | 비활성 과거 Run의 제거 확인 Peer 원문과 모니터링 라벨별 집계 |
-| `cleanup-pending/` | 결과 삭제 후에도 남는 미완료 Peer 정리 표식. 정리 확인 후에만 제거 |
+| `cleanup-pending/` | 네트워크 준비 전에 저장하고 준비 실패·재시작·결과 삭제 후에도 보존하는 미완료 정리 표식. 정리 확인 후에만 제거 |
 | `run-submissions/` | 최초 제출의 중복 실행을 막는 접수 기록 |
 | `batch-analyses/` | 저장된 반복 평균 |
 | `analysis-run-cache/` | 증분 배치 분석에 사용하는 Controller 로컬 Run별 파생 기여 결과. 원본 입력에서 재구성 가능 |
