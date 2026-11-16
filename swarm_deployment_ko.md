@@ -431,9 +431,9 @@ Peer는 Agent로 향하는 경로의 overlay IPv4만 libp2p에 광고합니다. 
 
 ## Agent 분석
 
-원격 분석은 일반 Agent 서비스를 통해 실행합니다. Controller는 `analysisProcesses: true`를 알리는 활성·최신 Agent를 선택하고 자신의 호스트를 제외하며 물리 호스트마다 실행기 하나를 사용합니다. 분석 묶음마다 이 풀을 고정합니다. Peer 정리와 최종 telemetry를 마친 뒤 큐 앞부분의 연속 개별·배치 분석을 Controller 슬롯과 Agent 슬롯에 배분합니다. Agent는 계산마다 새 프로세스를 실행하고 제어 연결을 통해 고정된 원본 바이트를 받습니다. 로그인 설정에서 분석 전용 내부 자격 증명을 유도합니다. Controller의 로컬 계산도 새 자식 프로세스로 실행합니다. [분석 예약](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)을 참고하십시오.
+원격 분석은 일반 Agent 서비스를 통해 실행합니다. Controller는 `analysisProcesses: true`를 알리는 활성·최신 Agent를 선택하고 자신의 호스트를 제외하며 물리 호스트마다 실행기 하나를 사용합니다. 분석 묶음마다 이 풀을 고정합니다. 새 계산을 배정하거나 시작하기 전에 캡처한 Agent 인스턴스·주소·현재 지원 조건을 다시 확인합니다. 비활성·접속 불가·사용 중·교체된 구성원에는 새 계산을 보내지 않으며 이미 시작한 계산의 정리 의무는 유지합니다. 같은 인스턴스가 다시 지원 조건을 충족하는 상태 갱신을 받으면 무관한 계산의 종료를 기다리지 않고 대기 계산을 다시 평가합니다. 새 호스트나 교체된 주소는 이후 분석 묶음에 참여합니다. Peer 정리와 최종 telemetry를 마친 뒤 큐 앞부분의 연속 개별·배치 분석을 Controller 슬롯과 Agent 슬롯에 배분합니다. Agent는 계산마다 새 프로세스를 실행하고 제어 연결을 통해 고정된 원본 바이트를 받습니다. 로그인 설정에서 분석 전용 내부 자격 증명을 유도합니다. Controller의 로컬 계산도 새 자식 프로세스로 실행합니다. [분석 예약](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)을 참고하십시오.
 
-Controller와 Agent에 일치하는 이미지를 배포하십시오. 분석 연결에서는 프로토콜과 분석 버전을 확인하고 실행 파일 해시 또는 `KPL_RUNTIME_IMAGE`의 불변 이미지 참조가 일치하면 계산을 허용합니다. 따라서 같은 멀티플랫폼 배포의 서로 다른 CPU 아키텍처를 지원합니다. Agent는 Controller를 통해 저장 입력을 받으므로 NAS 마운트가 필요하지 않습니다. 원본·산출물 블록은 사설 자식 프로세스 프로토콜 2의 원시 바이너리 payload로 전달하고 제어 메타데이터에는 JSON을 사용합니다. 원격 분석 전송은 프로토콜 2, 과학적 분석 정의는 버전 9를 유지합니다.
+Controller와 Agent에 일치하는 이미지를 배포하십시오. 분석 연결에서는 프로토콜과 분석 버전을 확인하고 실행 파일 해시 또는 `KPL_RUNTIME_IMAGE`의 불변 이미지 참조가 일치하면 계산을 허용합니다. 따라서 같은 멀티플랫폼 배포의 서로 다른 CPU 아키텍처를 지원합니다. Agent는 Controller를 통해 저장 입력을 받으므로 NAS 마운트가 필요하지 않습니다. 원본·산출물 블록은 사설 자식 프로세스 프로토콜 2의 원시 바이너리 payload로 전달하고 제어 메타데이터에는 JSON을 사용합니다. 원격 분석 전송은 프로토콜 2를 유지하며 [분석 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#백그라운드-분석)의 계산 버전과 별개입니다.
 
 | 설정 | 동작 |
 | --- | --- |
@@ -464,10 +464,10 @@ Agent 주소나 로그인 자격 증명을 바꾸기 전에 분석을 마치거�
 
 자원 설정을 높이거나 Agent 호스트를 추가하기 전에 실제 CPU·네트워크·저장소 처리량을 확인하십시오. 동일한 저장 입력을 분석해 전체 분석 시간, Controller 자원 사용량과 NAS 총 트래픽을 비교합니다. 실행 중인 분석 묶음이 모두 끝나고 자원을 정리한 뒤 다음 실험이 시작되는지 확인합니다. 원격 계산도 Controller의 저장소 읽기와 네트워크 대역폭을 사용합니다. [Docker 오버레이 암호화](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
 
-버전 9 기준 회귀 테스트는 실행 수 1과 16에서 자식 프로세스가 만든 전체 분석 JSON과 churn 연구 JSON을 최적화 이전에 기록한 체크섬과 비교합니다. 다음 벤치마크는 프로세스 내부 계산 엔진, 실제 자식 프로세스·IPC·산출물 경로, churn을 포함한 연구 계산을 구분합니다. 두 리비전에 같은 Go 도구체인과 CPU 상한을 적용하고 완료 JSON, 경과 시간과 할당 횟수를 함께 비교합니다. 입력은 메모리에 고정한 합성 데이터이므로 NAS와 외부 네트워크 처리량은 별도로 측정합니다.
+기준 회귀 테스트는 실행 수 1과 16에서 자식 프로세스가 만든 전체 분석 JSON과 churn 연구 JSON을 비교합니다. 버전 10 기준에도 버전 9 체크섬을 출처로 보존합니다. 고정 입력의 독립 비교에서는 전체 분석의 계산 버전 외 구조와 값이 같고, 연구 평균·편차 일곱 값만 최대 7 ULP 차이가 있습니다. 다음 벤치마크는 프로세스 내부 계산 엔진, 실제 자식 프로세스·IPC·산출물 경로, churn을 포함한 연구 계산을 구분합니다. 두 리비전에 같은 Go 도구체인과 CPU 상한을 적용하고 완료 JSON, 경과 시간과 할당 횟수를 함께 비교합니다. 입력은 메모리에 고정한 합성 데이터이므로 NAS와 외부 네트워크 처리량은 별도로 측정합니다.
 
 ```sh
-go test ./internal/controller -run '^(TestAnalysis|TestResearch)PerformancePreservesVersion9Reference$' -count=1
+go test ./internal/controller -run '^(TestAnalysis|TestResearch)PerformancePreservesVersion10Reference$' -count=1
 GOMAXPROCS=16 go test ./internal/controller -run '^$' -bench '^BenchmarkAnalysisPipeline(ChildCPU|CPU)$' -benchtime=2x -count=3
 GOMAXPROCS=16 go test ./internal/controller -run '^$' -bench '^BenchmarkResearchMessageProjection$' -benchtime=1x -count=3
 ```

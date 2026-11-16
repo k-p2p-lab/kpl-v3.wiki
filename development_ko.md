@@ -21,7 +21,7 @@ kpl help
 kpl dev check
 ```
 
-`--repo DIR` 또는 `KPL_REPO`는 `kpl-v3` checkout을 명시적으로 선택합니다. 생략하면 현재 디렉터리와 상위 디렉터리, 형제 `v3`·`kpl-v3` 디렉터리와 실행 파일 주변을 탐색합니다. 다른 곳에서 운영하려면 `kpl --repo /path/to/kpl-v3 ...`을 사용하십시오. 도움말과 버전 조회는 자격 증명을 읽거나 Docker에 접속하지 않습니다.
+`--repo DIR` 또는 `KPL_REPO`는 `kpl-v3` checkout을 명시적으로 선택합니다. 생략하면 현재 디렉터리와 상위 디렉터리, 형제 `v3`·`kpl-v3` 디렉터리와 실행 파일 주변을 탐색합니다. 다른 곳에서 운영하려면 `kpl --repo /path/to/kpl-v3 ...`을 사용하십시오. 도움말과 버전 조회는 자격 증명을 읽거나 Docker에 접속하지 않습니다. 버전·설정 보고의 출력 실패는 0이 아닌 종료 상태로 반환하므로 자동화는 출력을 사용하기 전에 종료 상태를 확인해야 합니다.
 
 CLI는 작업별 명령 그룹을 제공합니다. `dev`는 소스 빌드·검사, `config`는 저장 설정, `image`는 컨테이너 이미지, `swarm`은 클러스터 운영, `scenario`는 입력 검증·출력, `run`은 컨테이너 역할 실행을 담당합니다. 그룹별 도움말은 `kpl help GROUP` 또는 `kpl GROUP --help`로 확인하십시오. 이전 최상위 개발 명령, 평면 Swarm 설정·이미지·노드 명령, Make 형식 별칭과 직접 컨테이너 역할 진입점은 제거했습니다. [명령 진입점](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#공통-명령-진입점)의 그룹 트리가 CLI 기준입니다. Make 자체는 실행 파일만 빌드합니다.
 

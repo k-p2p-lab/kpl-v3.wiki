@@ -21,7 +21,7 @@ kpl help
 kpl dev check
 ```
 
-`--repo DIR` (or `KPL_REPO`) explicitly selects the `kpl-v3` checkout. Otherwise the CLI searches the current directory and ancestors, sibling `v3`/`kpl-v3` directories, and locations near its executable. Use `kpl --repo /path/to/kpl-v3 ...` when operating from elsewhere. Help and version do not read credentials or contact Docker.
+`--repo DIR` (or `KPL_REPO`) explicitly selects the `kpl-v3` checkout. Otherwise the CLI searches the current directory and ancestors, sibling `v3`/`kpl-v3` directories, and locations near its executable. Use `kpl --repo /path/to/kpl-v3 ...` when operating from elsewhere. Help and version do not read credentials or contact Docker. Output failures from version and configuration reporting produce a nonzero exit status; automation must check that status before using the output.
 
 The CLI groups commands by task: `dev` builds and checks source, `config` manages saved settings, `image` manages container images, `swarm` operates the cluster, `scenario` validates or prints input, and `run` starts a container role. Use `kpl help GROUP` or `kpl GROUP --help` for each group. The earlier top-level development commands, flat Swarm configuration/image/node commands, Make-style aliases and direct container-role entrypoints have been removed. The grouped tree in [command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment#common-command-entry-points) is the CLI reference. Make itself still only builds the executable.
 
