@@ -369,7 +369,7 @@ kpl swarm network reset
 kpl swarm deploy worker-a worker-b
 ```
 
-reset 명령은 불러온 `KPL_STACK_NAME`과 `KPL_PEER_NETWORK`를 사용합니다. 유휴 Controller를 포함하여 해당 stack의 서비스가 하나라도 남아 있으면 거부합니다. 사용할 수 없는 노드, 로컬에 연결된 컨테이너, 없거나 모호한 network, 다르거나 누락된 소유권 label, 조회 실패도 거부합니다. Docker의 삭제 API는 다른 노드의 서비스 참조와 활성 network-attachment task도 검사합니다. 점검이 클러스터를 잠그지는 않으므로 reset과 배포·다른 network 유지보수를 동시에 실행하지 마십시오.
+reset 명령은 불러온 `KPL_STACK_NAME`과 `KPL_PEER_NETWORK`를 사용합니다. 유휴 Controller를 포함하여 해당 stack의 서비스가 하나라도 남아 있으면 거부합니다. 사용할 수 없는 노드, 로컬에 연결된 컨테이너, 없거나 모호한 network, 다르거나 누락된 소유권 label, 조회 실패도 거부합니다. 예외는 정확한 `lb-<network>` 키, `<network>-endpoint` 이름과 전체 endpoint ID로 검증한 Docker 내부 overlay LB sandbox뿐입니다. 이 sandbox는 Docker의 일반 network 삭제 과정에서 정리하며 컨테이너로 직접 삭제하지 않습니다. Peer나 식별되지 않은 endpoint가 있으면 계속 reset을 거부합니다. Docker의 삭제 API는 다른 노드의 서비스 참조와 활성 network-attachment task도 검사합니다. 점검이 클러스터를 잠그지는 않으므로 reset과 배포·다른 network 유지보수를 동시에 실행하지 마십시오.
 
 지원 범위는 helper가 만드는 기본 구성입니다. Swarm 범위의 attachable IPv4 overlay, 기본 IPAM, subnet 하나, KPL 소유권 label 두 개와 선택적인 `io.kpl.execution` 표식만 있어야 하며 사용자 지정 driver/IPAM 옵션, IP 범위, 보조 주소, 추가 label이 있으면 거부합니다. Docker가 생성한 VXLAN ID는 새로 발급됩니다. 생성 당시 `KPL_PEER_SUBNET`을 생략했어도 기존 subnet과 gateway를 보존하며, 현재 설정한 subnet이 다르면 삭제 전에 실패합니다. 사용자 지정·암호화 network는 설정을 검토한 별도 재생성 절차가 필요합니다.
 
@@ -499,6 +499,8 @@ Controller crash만으로 Agent의 Peer가 종료되지는 않습니다. 정상 
 
 단일 Run과 배치의 각 회차를 포함한 모든 새 Run은 새 Controller·Agent 자식 프로세스를 사용합니다. 상주 서비스는 인증·소유권·세대 fence·Docker intent·영구 telemetry를 유지하고, 자식은 Peer 정리와 최종 전달을 확인한 뒤 회수합니다. 제거 미확인·미전달 telemetry·실행 중 비공개 RPC가 있으면 다음 작업을 막습니다. [프로세스 수명 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko#run별-프로세스-수명)을 참고하십시오. 유휴 상태에서 새 Controller를 먼저 배포하고 Agent를 갱신한 뒤 일치하는 이미지로 실행하십시오. 과거 Controller는 새 Agent 기능 필드를 거부하며 미지원 Agent는 새 프로세스 분리 Run에 참여할 수 없습니다.
 
+Run-process Agent는 중단된 daemon create의 결과를 확인하지 못하면 `Peer create outcome is unconfirmed`를 보고합니다. 해당 시도와 사용 중 용량을 유지하며, 정확한 컨테이너 신원을 관측하고 제거할 때까지 정리 또는 Agent 시작이 대기할 수 있습니다. CLI timeout과 최초 not-found 응답은 daemon 작업 종료를 증명하지 않습니다. Agent 데이터 volume을 보존하고 보고된 시도 신원을 기준으로 조사하십시오. 필요한 증거는 [intent 복구 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/architecture_ko#run별-프로세스-수명)에 정의합니다.
+
 Peer 프로세스의 결과와 컨테이너 정리는 별도로 취급합니다. 원래의 시작 실패나 비정상 종료는 이후 제거에 성공해도 오류와 함께 `failed`로 유지합니다. 정상 중지에서 컨테이너 제거만 실패했다면 제거 확인 후 `stopped`로 복구할 수 있습니다. 제거에 실패하면 사용 중 용량과 미완료 정리를 유지하며, 제거가 확인되어야 용량을 반환합니다. 따라서 정리 성공만으로 Peer 프로세스나 실험의 성공을 확정할 수는 없습니다.
 
 전체 철거와 비정상 서비스 복구에는 `kpl swarm remove`를 사용하십시오. Controller·Agent 정리를 기다리지 않고 서비스 정의를 삭제합니다. 실제 컨테이너 종료는 Docker가 설정된 종료 유예에 따라 처리합니다. 명령 성공은 Manager에 stack 서비스가 남지 않았다는 뜻이며, offline 호스트의 모든 컨테이너가 종료되었다는 뜻은 아닙니다. Agent 비정상 종료 후 standalone Peer가 남을 수 있으므로 해당 호스트를 점검하거나 같은 소유 범위로 재시작하여 회수하십시오. 계획된 종료라면 철거 전에 실험을 완료·취소하고 결과를 다운로드하십시오.
@@ -529,9 +531,13 @@ kpl --env-file /path/to/lab.env swarm restart worker-c
 
 `--republish` 없는 restart는 먼저 Controller 배치를 일시 정지하고 정상 종료를 기다립니다. 이때 Agent는 Peer 정리와 최종 telemetry 전달을 위해 계속 실행됩니다. 이후 Agent와 모니터링을 포함한 나머지 서비스를 중지하며, 처음 확보한 task와 스케줄러가 만든 교체 task를 모두 확인합니다. 임시 배치 제약은 이 과정에서 교체 task가 시작되는 것을 막습니다. 검사를 모두 통과하면 stack 배포로 선언된 배치를 복원하므로 이미지 digest가 같아도 서비스를 다시 시작합니다. 서비스 정의, 데이터 volume, 네트워크, configs와 standalone gateway는 유지합니다. 모니터링 config를 변경할 때는 위에서 설명한 버전명과 참조 변경 규칙을 따르십시오.
 
+task 확보, 배치 변경과 서비스 중지는 소유권을 확인한 전체 불변 service ID를 사용합니다. CLI는 이미지 pull 이후와 배포 전에 해당 서비스 집합을 다시 확인합니다. 서비스 삭제·교체, 소유권 변경이나 목록 조회 실패가 있으면 절차를 중단하며 이미 일시 정지한 서비스는 점검할 수 있도록 유지합니다.
+
 종료 확인에 실패하면 재배포를 제출하지 않으며 이미 일시 정지한 서비스는 점검할 수 있도록 그대로 둡니다. task 이력, 노드 상태와 서비스 로그를 확인한 뒤 `restart`를 재시도하십시오. 이후 배포 단계의 오류는 일부 서비스를 일시 정지하거나 일부만 갱신한 상태로 남길 수 있으므로 `status`와 오류 원인을 확인한 뒤 복구하십시오. 별도 `remove` 명령은 비정상 상태에서도 철거하는 경로를 유지합니다. 재시작 제출 성공은 API 준비 완료를 뜻하지 않습니다. `status`, Controller 접속과 Agent 등록을 확인한 후 다음 실험을 시작하십시오. 계획된 유지보수 전에 실험을 완료·취소하고 결과를 저장하십시오. 재시작은 미완료 실험을 자동으로 이어서 실행하지 않습니다.
 
 제거 → 게시 → 배포를 한 번에 수행하려면 `kpl swarm restart --republish`를 사용하십시오. 제거 전에 소스 빌드 context·배포 설정·노드 선택을 검증하고 실제 Agent 노드를 저장한 뒤, stack 제거를 완료하고 현재 소스를 빌드·게시합니다. 설정 태그를 다시 pull해 현재 registry digest를 확정하고 새 배포를 해당 digest로 고정합니다. 노드 인자 없는 `--republish`도 제거 전에 저장한 Agent 선택으로 복원하므로 제거 단계에서 배치 label을 정리해도 대상 노드가 사라지지 않습니다. 노드 목록이나 선택 옵션을 명시하면 기존 선택 대신 해당 노드에만 배포합니다. 설정 파일의 태그를 변경하거나 확정된 digest를 다시 쓰지는 않습니다.
+
+republish는 제거 후 요청하거나 저장한 노드 집합 밖에 Agent 배치 label이 남았는지도 확인합니다. 선택 범위 밖의 label이 남거나 조회에 실패하면 빌드·게시 전에 중단하므로, 가능한 범위에서만 처리하는 label 정리의 실패가 Agent 배포 범위를 조용히 늘리지 않습니다. 단독 `remove`는 기존처럼 가능한 범위에서 label 정리를 수행합니다.
 
 ```sh
 # 제거 후 manager의 native 플랫폼으로 게시하고 기존 노드에 재배포합니다.

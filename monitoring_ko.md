@@ -228,7 +228,9 @@ Controller의 `experiment runtime reset verified`에는 공유 부모 상태를 
 
 `Run worker create authorization rejected`는 `runId`, `executionId`, `nodeId`, `agentId`, `reason`, 요청·현재 세대와 예약 소유자, `canceled`, `deferred`, `uncertainAdmission`을 기록합니다. 전송 전 가용성 변경, 신원·fence 위반과 생성 결과 미확인을 구분합니다. 이전 `create outside the active Run reservation` 문구는 여러 조건을 합쳤으므로 해당 기록만으로 어느 분기가 실패했는지 확정할 수 없습니다.
 
-앞선 대기 항목이 없어도 실험이 바로 시작할 수 있는 것은 아닙니다. 분석 워커 종료, 복구된 Peer 정리와 최종 telemetry가 입장을 계속 막을 수 있습니다. 실험 상세에는 `Checking analysis worker cleanup`, `Waiting for analysis worker cleanup`, `Recovering previous Run cleanup` 등 실제 큐 준비 단계를 표시하며 실험은 queued 상태와 미설정 시작 시각을 유지합니다. 구체적인 준비 단계가 없을 때만 `Waiting to start`를 표시합니다.
+앞선 대기 항목이 없어도 실험이 바로 시작할 수 있는 것은 아닙니다. 분석 워커 종료, 복구된 Peer 정리와 최종 telemetry가 입장을 계속 막을 수 있습니다. 실험 상세에는 `Checking analysis worker cleanup`, `Waiting for analysis worker cleanup`, `Recovering previous Run cleanup` 등 실제 큐 준비 단계를 표시하며 실험은 queued 상태와 미설정 시작 시각을 유지합니다. 반복 회차 사이에 이전 정리가 남아 있으면 다음 queued Run에 `Waiting for previous Peer cleanup`을 표시합니다. 이 정리 진행 표시는 결과 메타데이터 쓰기를 기다리지 않고 live 상태에서 갱신하며, 정리 장벽을 해제하거나 Run 시계를 시작하지 않습니다. 구체적인 준비 단계가 없을 때만 `Waiting to start`를 표시합니다.
+
+정리 취소와 deadline은 Agent의 최종 전달 ACK 이후를 포함하여 scheduler·메타데이터 잠금을 기다리는 동안에도 적용합니다. 이미 시작한 메타데이터 저장은 실제 결과가 나올 때까지 마치며, 멈춘 파일시스템 syscall을 취소로 강제 중단하지는 못합니다. 정리 메타데이터 쓰기에 실패하면 Controller는 미완료 정리 의무를 유지하고 해당 저장 실패 상태에서 다음 Run을 시작하지 않습니다.
 
 `work preparation started`, `work preparation advanced`, `work preparation finished`에는 `work`, `kind`, `batch`, `run`, `stage`가 포함됩니다. 진행·완료 레코드에는 누적 `elapsed`가 있고 완료 시 `outcome`, `error`도 기록합니다. 이전 Run 정리가 1초 이상 걸리면 `previous Run cleanup finished`에 마지막 `stage`, Run 식별자, 전체 `elapsed`와 결과를 남깁니다. 느린 준비 경계를 찾는 자료이며 마지막 단계가 모든 이전 하위 단계의 소요 시간을 나눈 결과는 아닙니다. 정리 증거와 최종 전달의 요구 조건은 유지합니다.
 
