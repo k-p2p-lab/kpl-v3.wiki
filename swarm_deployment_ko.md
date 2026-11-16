@@ -511,6 +511,8 @@ Controller는 실행 취소 후에도 Agent 이벤트 수신을 유지하고, �
 
 비대화형 CLI 명령은 별도의 프로세스 그룹에서 실행합니다. 취소하면 그룹을 종료하고 제한된 유예 후 강제 종료하며, 상속된 출력 pipe의 완료 대기에도 제한을 둡니다. 자손이 출력 pipe를 보유한 상태에서 명령의 선두 프로세스가 0이 아닌 코드로 종료하는 경우를 포함하여, 선두 프로세스 종료 후 오류가 나도 그룹을 정리합니다. Agent와 network-manager의 Docker helper도 출력 pipe 대기를 제한하고 실패·취소 시 helper 그룹을 회수합니다. 대화형 명령은 전경 터미널 동작을 유지합니다. 이 보호는 로컬 helper 프로세스를 종료하며 Docker daemon의 변경을 되돌리거나 Peer 컨테이너 제거를 확인하지는 않습니다. 데몬 상태가 불확실하면 재시도 전에 조회하십시오.
 
+network-manager와 network-gateway 역할은 종료 시 새 HTTP 입장을 막고 실행 중 요청의 context를 취소합니다. 해당 handler와 Docker 명령 정리를 기다린 뒤 정상 종료를 반환합니다. 이 회수 대기는 3분으로 제한하며, 끝나지 않은 handler가 있으면 종료 오류를 반환합니다. helper 종료 확인만으로 이전에 전달한 daemon 변경의 결과까지 확정하지는 않습니다.
+
 ### 재빌드와 재시작
 
 기존 stack의 계획된 유지보수에는 `--republish` 없는 `kpl swarm restart`를 사용하십시오. 기존 Controller·Agent 서비스가 필요합니다. 배포 설정, 실제 Agent 배치와 보존된 task 이력을 검증한 후 registry에서 설정 태그를 pull하고 digest를 확인한 다음 서비스를 중지합니다. `--image` 또는 의도적으로 설정한 digest는 pull로 검증한 고정 이미지를 재사용합니다. pull에 실패하면 서비스는 계속 실행됩니다. restart는 빌드·게시하지 않으므로 로컬 소스를 반영하려면 먼저 `kpl image publish`로 명시적으로 게시하십시오. 종료 전에는 배치와 task 이력을 다시 확인합니다. task 소유 노드가 접근 불가능하거나 이력이 없거나 실패·비정상 종료 이력이 남아 있으면 재시작을 차단합니다.
