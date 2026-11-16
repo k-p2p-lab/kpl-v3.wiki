@@ -164,6 +164,18 @@ Final collection retries an Agent's recognized pending-log response within the [
 
 **Final logs are pending; queued work waits for delivery.** means the recorded Agent reported undelivered Run events. Container cleanup can already be complete while the Controller waits for their delivery. Later queued work waits behind this obligation. Result deletion preserves it, and Controller restart restores the cleanup obligation before newly queued work starts; this does not restore interrupted queue reservations. A later successful drain removes the pending warning but preserves the original incomplete-data warning; use fresh analysis to inspect the available evidence. See the [Run data-state contract](https://github.com/k-p2p-lab/kpl-v3/wiki/api#submit-stop-and-observe-runs) and [repeated-run diagnosis](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring#repeated-runs-and-resource-pressure).
 
+## Offline path extraction
+
+The offline [path extractor](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_path_extract.py) reads a single Run directory, raw results ZIP, or JSONL input and writes CSV summaries. Run it from the source checkout with read access to the original logs and a new or empty output directory:
+
+```sh
+python3 scripts/ext/kpl_path_extract.py INPUT --out EMPTY_DIR --workers 4
+```
+
+`--workers 0` (default) selects up to four workers using the available CPU count; small automatic jobs stay serial. `--workers 1` forces serial execution. Independent processes decode JSON, parse timestamps, normalize records, and calculate per-message paths. The parent preserves source order, Run selection and deduplication, and owns SQLite and CSV writes. Work is batched by 1 MiB of raw input or 2,048 lines, with pending batches bounded by the worker count. A single larger line within the default 64 MiB line limit is processed serially. Files are streamed rather than loaded completely into memory. Worker count preserves metric definitions, CSV columns, first-receipt tie handling, percentiles, and unknown clock handling.
+
+For NAS directories, `.kpl-archive.json` selects committed archive objects and segments. Use `--local-current-root` to include unarchived local tails and `--verify-archive-sha256` for optional full hash verification, which reads the source data once more. Use `--work-dir` to place temporary SQLite storage on a local SSD. The [NAS Run wrapper](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_50_nas.py) forwards the same `--workers` option to each extraction while processing Runs sequentially.
+
 ## Local recording and archive storage
 
 The Controller treats `runs/` as potentially slow external storage. New runs record scenario, state, telemetry, observations and notes in **`<data-dir>/current-run/<run-id>/` on local storage**. Only mount `runs/` on the NAS; keep the data directory itself and `current-run/` local and persistent. Existing NAS results are discovered in the background at startup and approximately once per minute, without copying their large logs back onto local storage. Initial discovery can take time; the storage status line distinguishes discovery from an empty archive.

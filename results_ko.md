@@ -164,6 +164,18 @@ Controller가 로그를 분리하거나 Local → Archived로 이동할 때 파�
 
 **Final logs are pending; queued work waits for delivery.**는 기록된 Agent가 미전달 Run 이벤트를 보고했다는 뜻입니다. 컨테이너 정리는 끝났어도 Controller가 최종 전달을 기다릴 수 있습니다. 후속 큐 작업은 이 의무가 해소될 때까지 기다립니다. 결과를 삭제해도 의무를 보존하며 Controller 재시작 시 새로 접수한 작업을 시작하기 전에 정리 의무를 복구합니다. 중단된 기존 큐 예약 자체를 복원한다는 뜻은 아닙니다. 이후 drain에 성공하면 pending 경고는 해제하지만 원래의 데이터 불완전 경고는 보존하므로 새 분석에서 관측 근거를 확인하십시오. [Run 데이터 상태 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#실행-제출-중지와-관측)과 [반복 실험 진단](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#반복-실험과-리소스-압력)을 참고하십시오.
 
+## Offline path extraction
+
+오프라인 [경로 추출기](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_path_extract.py)는 단일 Run 디렉터리, 원본 결과 ZIP 또는 JSONL 입력을 읽어 CSV 요약을 작성합니다. 원본 로그의 읽기 권한을 갖춘 상태에서 소스 checkout을 작업 디렉터리로 사용하고, 새 디렉터리나 비어 있는 디렉터리를 출력 경로로 지정하십시오.
+
+```sh
+python3 scripts/ext/kpl_path_extract.py INPUT --out EMPTY_DIR --workers 4
+```
+
+`--workers 0`(기본값)은 사용 가능한 CPU 수에 따라 최대 4개 워커를 선택하며, 작은 자동 작업은 직렬로 처리합니다. `--workers 1`은 직렬 실행을 지정합니다. 독립 프로세스가 JSON 디코딩, 타임스탬프 해석, 레코드 정규화와 메시지별 경로 계산을 수행합니다. 부모 프로세스는 원본 순서, Run 선택과 중복 제거를 유지하며 SQLite와 CSV 쓰기를 담당합니다. 작업은 원본 입력 1 MiB 또는 2,048줄 단위로 나누고 대기 batch 수를 워커 수로 제한합니다. 단일 줄이 이보다 크고 기본 줄 크기 제한인 64 MiB 이내이면 직렬로 처리합니다. 파일 전체를 메모리에 올리지 않고 스트리밍으로 읽습니다. 워커 수에 따라 지표 정의, CSV 열, 최초 수신 동률 처리, 백분위수와 시계 정보가 unknown인 경우의 처리 방식은 바뀌지 않습니다.
+
+NAS 디렉터리는 `.kpl-archive.json`에 확정된 아카이브 객체와 조각을 입력으로 선택합니다. 아직 보관하지 않은 로컬 후속 기록을 포함하려면 `--local-current-root`를 사용하고, 선택적으로 전체 해시를 검증하려면 `--verify-archive-sha256`을 사용하십시오. 해시 검증은 원본 데이터를 한 차례 더 읽습니다. `--work-dir`로 임시 SQLite 저장소를 로컬 SSD에 두십시오. [NAS Run 래퍼](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_50_nas.py)는 Run을 순차 처리하면서 각 추출에 동일한 `--workers` 옵션을 전달합니다.
+
 ## 로컬 기록과 NAS 보관
 
 Controller는 `runs/`를 느릴 수 있는 외부 저장소로 취급합니다. 새 실험의 시나리오·상태·telemetry·관측·메모는 **로컬 `<data-dir>/current-run/<run-id>/`**에 기록합니다. NAS에는 `runs/`만 마운트하고 데이터 디렉터리 자체와 `current-run/`은 로컬 영구 저장소에 두십시오. 기존 NAS 결과는 시작 시와 약 1분 간격으로 백그라운드에서 발견하며 큰 로그를 로컬로 다시 복사하지 않습니다. 최초 발견에는 시간이 걸릴 수 있고 화면의 저장소 상태에서 검색 중 여부를 구분합니다.
