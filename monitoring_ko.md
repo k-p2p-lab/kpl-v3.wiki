@@ -185,6 +185,7 @@ Agent 메모리 증가 원인을 구분하는 지표도 제공합니다.
 | 종료 근거가 전달 또는 로컬 저장을 기다린다고 응답 | `kpl_local_history_records`, `kpl_local_history_cleanup_errors_total`, 로컬 공간과 `kpl_local_cleanup_pending` | 수신 확인·이력 퇴역·컨테이너 제거를 각각 확인합니다 |
 | Agent `/metrics`는 `503`이지만 health/status는 정상 | 동시 수집과 로컬 spool I/O | Controller와 마찬가지로 각 metrics endpoint에서 동시 수집 두 개를 허용합니다. Agent API와 별도 metrics listener의 제한은 독립적입니다. 클라이언트가 시간 초과되어도 실제 수집 완료까지 슬롯을 유지하며 초과 요청을 거절합니다 |
 | 실행 Peer 수와 함께 FD 증가 | 같은 Agent·프로세스 수명의 `process_open_fds`, `process_max_fds`, `kpl_local_peer_wait_connections` | 활성 Docker 종료 대기는 보통 소켓 하나를 유지합니다. Peer 정리 후 기준값을 비교하며 `FDSize`를 실제 FD 수로 해석하지 않습니다 |
+| 정리 중 `acknowledge terminal Peer inventory`를 보고 | Agent→Controller heartbeat 연결·현재 종료 상태의 수신 확인·해당 Run의 reset 기록 | Run 워커의 최종 종료 전에 필요한 조건입니다. `Run experiment process has not exited` 문구만으로 OS 프로세스가 멈췄다고 판단할 수 없습니다. 무관한 과거 이력 재전송은 현재 종료 상태의 확인과 독립적입니다 |
 | 최종 수집에서 Run 로그 잔여 수를 보고 | 해당 잔여 수·Agent 대기열·Controller 수신/저장 진행 | 컨테이너 종료만으로 최종 로그 전달이 입증되지는 않습니다. 영구 대기 의무는 [Run 데이터 상태 계약](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#실행-제출-중지와-관측)을 따릅니다 |
 
 `7/10 ready, 0 failed` 같은 ready barrier 오류에는 Node 자체가 ready여도 소유 Agent가 offline인 경우가 포함될 수 있습니다. starting·stopping·stopped·unknown 기록도 원인일 수 있으며 열 개 모두 준비되었다는 증거가 아닙니다. 시간 초과 진단은 해당 Run/세대/그룹의 상태별 수·응답 불가 소유 Agent·대표 미준비 Node ID를 제한된 개수로 표시합니다. Docker 시작뿐 아니라 Agent heartbeat 경과 시간과 제어 네트워크 연결도 확인하십시오. 단계 제한 시간 증가만으로 응답 없는 Agent가 복구되지는 않습니다.
