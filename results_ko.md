@@ -174,7 +174,19 @@ python3 scripts/ext/kpl_path_extract.py INPUT --out EMPTY_DIR --workers 4
 
 `--workers 0`(기본값)은 사용 가능한 CPU 수에 따라 최대 4개 워커를 선택하며, 작은 자동 작업은 직렬로 처리합니다. `--workers 1`은 직렬 실행을 지정합니다. 독립 프로세스가 JSON 디코딩, 타임스탬프 해석, 레코드 정규화와 메시지별 경로 계산을 수행합니다. 부모 프로세스는 원본 순서, Run 선택과 중복 제거를 유지하며 SQLite와 CSV 쓰기를 담당합니다. 작업은 원본 입력 1 MiB 또는 2,048줄 단위로 나누고 대기 batch 수를 워커 수로 제한합니다. 단일 줄이 이보다 크고 기본 줄 크기 제한인 64 MiB 이내이면 직렬로 처리합니다. 파일 전체를 메모리에 올리지 않고 스트리밍으로 읽습니다. 워커 수에 따라 지표 정의, CSV 열, 최초 수신 동률 처리, 백분위수와 시계 정보가 unknown인 경우의 처리 방식은 바뀌지 않습니다.
 
-NAS 디렉터리는 `.kpl-archive.json`에 확정된 아카이브 객체와 조각을 입력으로 선택합니다. 아직 보관하지 않은 로컬 후속 기록을 포함하려면 `--local-current-root`를 사용하고, 선택적으로 전체 해시를 검증하려면 `--verify-archive-sha256`을 사용하십시오. 해시 검증은 원본 데이터를 한 차례 더 읽습니다. 이 옵션을 사용하면 선택된 모든 아카이브 로그 조각에 유효한 예상 SHA-256이 있어야 하며, 해시 누락이나 빈 값도 검증 실패로 처리합니다. 옵션을 생략하면 해시가 없는 기존 manifest도 계속 읽을 수 있습니다. `--work-dir`로 임시 SQLite 저장소를 로컬 SSD에 두십시오. [NAS Run 래퍼](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_50_nas.py)는 Run을 순차 처리하면서 각 추출에 동일한 `--workers` 옵션을 전달합니다.
+NAS 디렉터리는 `.kpl-archive.json`에 확정된 아카이브 객체와 조각을 입력으로 선택합니다. 아직 보관하지 않은 로컬 후속 기록을 포함하려면 `--local-current-root`를 사용하고, 선택적으로 전체 해시를 검증하려면 `--verify-archive-sha256`을 사용하십시오. 해시 검증은 원본 데이터를 한 차례 더 읽습니다. 이 옵션을 사용하면 선택된 모든 아카이브 로그 조각에 유효한 예상 SHA-256이 있어야 하며, 해시 누락이나 빈 값도 검증 실패로 처리합니다. 옵션을 생략하면 해시가 없는 기존 manifest도 계속 읽을 수 있습니다. `--work-dir`로 임시 SQLite 저장소를 로컬 SSD에 두십시오.
+
+[NAS Run 래퍼](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_50_nas.py)는 manifest에 있는 여러 Run을 동시에 처리합니다. 다음 예시는 최대 4개 Run을 동시에 실행하고 각 Run에 추출 워커 2개를 사용합니다.
+
+```sh
+python3 scripts/ext/kpl_extract_50_nas.py \
+  --manifest PATH.csv --nas-root /mnt/nas/kpl/runs \
+  --out ./kpl-path-analysis-runs --jobs 4 --workers 2
+```
+
+`--jobs 0`(기본값)은 사용 가능한 CPU 수와 선택한 항목 수 범위에서 최대 4개 Run을 동시에 실행합니다. `--jobs 1`은 Run을 순차 실행합니다. `--workers`는 각 Run 내부의 워커 수를 정합니다. `--workers 0`으로 여러 Run을 동시에 실행하면 사용 가능한 CPU를 동시 실행 Run에 나누어 각 Run에 워커 1~4개를 할당합니다. 양수를 명시하면 자동 선택 대신 해당 값을 사용합니다. 각 Run에는 별도의 조정 프로세스도 있으므로 이 값이 엄격한 CPU·메모리 제한은 아닙니다. Run 하나만 동시에 실행할 때는 작은 입력을 직렬 처리하는 추출기의 자동 선택 방식을 유지합니다. NAS 읽기 성능이 한계라면 동시 읽기를 늘려도 빨라지지 않을 수 있으므로 `--jobs`를 낮추십시오.
+
+결과는 `OUT/LABEL/RUN_ID`에 Run별로 보존하며, 실행 출력은 `OUT/.logs/RUN_ID.log`에 이어 씁니다. 터미널에는 시작과 완료 상태를 표시합니다. 완료된 추출은 건너뛰며, 미완료 출력 디렉터리는 재시도 전에 직접 확인해야 합니다. 실패하면 실행 중인 추출은 마치고 새 Run 접수를 중단합니다. 실패 이후에도 후속 Run을 시작하려면 `--continue-on-error`를 사용하십시오. Ctrl-C는 새 접수를 중단하고 활성 추출기와 워커 풀의 정리를 기다립니다. `--list-sources`는 각 Run의 입력 목록을 완료 시점에 묶어서 표시하며, `--dry-run`은 추출이나 출력 디렉터리 생성 없이 명령을 표시합니다. `--sudo`는 접수 전에 포그라운드에서 인증하고 자식 프로세스는 대화형 입력 없이 실행합니다.
 
 ## 로컬 기록과 NAS 보관
 

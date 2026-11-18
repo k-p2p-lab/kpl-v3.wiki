@@ -174,7 +174,19 @@ python3 scripts/ext/kpl_path_extract.py INPUT --out EMPTY_DIR --workers 4
 
 `--workers 0` (default) selects up to four workers using the available CPU count; small automatic jobs stay serial. `--workers 1` forces serial execution. Independent processes decode JSON, parse timestamps, normalize records, and calculate per-message paths. The parent preserves source order, Run selection and deduplication, and owns SQLite and CSV writes. Work is batched by 1 MiB of raw input or 2,048 lines, with pending batches bounded by the worker count. A single larger line within the default 64 MiB line limit is processed serially. Files are streamed rather than loaded completely into memory. Worker count preserves metric definitions, CSV columns, first-receipt tie handling, percentiles, and unknown clock handling.
 
-For NAS directories, `.kpl-archive.json` selects committed archive objects and segments. Use `--local-current-root` to include unarchived local tails and `--verify-archive-sha256` for optional full hash verification, which reads the source data once more. With this option, every selected archived log segment must have a valid expected SHA-256; missing or empty hashes fail verification. Without it, legacy manifests lacking hashes remain readable. Use `--work-dir` to place temporary SQLite storage on a local SSD. The [NAS Run wrapper](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_50_nas.py) forwards the same `--workers` option to each extraction while processing Runs sequentially.
+For NAS directories, `.kpl-archive.json` selects committed archive objects and segments. Use `--local-current-root` to include unarchived local tails and `--verify-archive-sha256` for optional full hash verification, which reads the source data once more. With this option, every selected archived log segment must have a valid expected SHA-256; missing or empty hashes fail verification. Without it, legacy manifests lacking hashes remain readable. Use `--work-dir` to place temporary SQLite storage on a local SSD.
+
+The [NAS Run wrapper](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_50_nas.py) processes multiple manifest entries concurrently. For example, this runs up to four independent Runs, each with two extraction workers:
+
+```sh
+python3 scripts/ext/kpl_extract_50_nas.py \
+  --manifest PATH.csv --nas-root /mnt/nas/kpl/runs \
+  --out ./kpl-path-analysis-runs --jobs 4 --workers 2
+```
+
+`--jobs 0` (default) selects up to four concurrent Runs, limited by available CPUs and the selected entry count. `--jobs 1` restores sequential Run execution. `--workers` controls workers within each Run. With `--workers 0` and multiple concurrent Runs, the wrapper divides available CPUs between those Runs, selecting one to four workers per Run. Explicit positive values override automatic selection. Each Run also has a coordinator process, so these values are not a strict CPU or memory limit. With one concurrent Run, automatic worker selection retains the extractor's small-input serial behavior. Concurrent NAS reads can be limited by storage throughput; lower `--jobs` if additional readers do not help.
+
+Results remain separate under `OUT/LABEL/RUN_ID`; execution output is appended to `OUT/.logs/RUN_ID.log`, with start and completion messages on the terminal. Completed extractions are skipped, and partial output directories require manual inspection before retrying. On failure, already running extractions finish and no more Runs start unless `--continue-on-error` is set. Ctrl-C stops new admissions and waits for active extractors and their worker pools to clean up. `--list-sources` displays each Run's source listing together when it finishes, and `--dry-run` lists commands without starting extraction or creating output directories. With `--sudo`, the wrapper authenticates in the foreground before admission and children run without interactive prompts.
 
 ## Local recording and archive storage
 
