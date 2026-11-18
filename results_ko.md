@@ -176,10 +176,10 @@ python3 scripts/ext/kpl_path_extract.py INPUT --out EMPTY_DIR --workers 4
 
 NAS 디렉터리는 `.kpl-archive.json`에 확정된 아카이브 객체와 조각을 입력으로 선택합니다. 아직 보관하지 않은 로컬 후속 기록을 포함하려면 `--local-current-root`를 사용하고, 선택적으로 전체 해시를 검증하려면 `--verify-archive-sha256`을 사용하십시오. 해시 검증은 원본 데이터를 한 차례 더 읽습니다. 이 옵션을 사용하면 선택된 모든 아카이브 로그 조각에 유효한 예상 SHA-256이 있어야 하며, 해시 누락이나 빈 값도 검증 실패로 처리합니다. 옵션을 생략하면 해시가 없는 기존 manifest도 계속 읽을 수 있습니다. `--work-dir`로 임시 SQLite 저장소를 로컬 SSD에 두십시오.
 
-[NAS Run 래퍼](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_50_nas.py)는 manifest에 있는 여러 Run을 동시에 처리합니다. 다음 예시는 최대 4개 Run을 동시에 실행하고 각 Run에 추출 워커 2개를 사용합니다.
+[NAS Run 래퍼](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_nas.py)는 manifest에 있는 여러 Run을 동시에 처리합니다. 기본 manifest는 `scripts/ext/kpl_extract_manifest.csv`입니다. 다음 예시는 최대 4개 Run을 동시에 실행하고 각 Run에 추출 워커 2개를 사용합니다.
 
 ```sh
-python3 scripts/ext/kpl_extract_50_nas.py \
+python3 scripts/ext/kpl_extract_nas.py \
   --manifest PATH.csv --nas-root /mnt/nas/kpl/runs \
   --out ./kpl-path-analysis-runs --jobs 4 --workers 2
 ```
@@ -187,6 +187,10 @@ python3 scripts/ext/kpl_extract_50_nas.py \
 `--jobs 0`(기본값)은 사용 가능한 CPU 수와 선택한 항목 수 범위에서 최대 4개 Run을 동시에 실행합니다. `--jobs 1`은 Run을 순차 실행합니다. `--workers`는 각 Run 내부의 워커 수를 정합니다. `--workers 0`으로 여러 Run을 동시에 실행하면 사용 가능한 CPU를 동시 실행 Run에 나누어 각 Run에 워커 1~4개를 할당합니다. 양수를 명시하면 자동 선택 대신 해당 값을 사용합니다. 각 Run에는 별도의 조정 프로세스도 있으므로 이 값이 엄격한 CPU·메모리 제한은 아닙니다. Run 하나만 동시에 실행할 때는 작은 입력을 직렬 처리하는 추출기의 자동 선택 방식을 유지합니다. NAS 읽기 성능이 한계라면 동시 읽기를 늘려도 빨라지지 않을 수 있으므로 `--jobs`를 낮추십시오.
 
 결과는 `OUT/LABEL/RUN_ID`에 Run별로 보존하며, 실행 출력은 `OUT/.logs/RUN_ID.log`에 이어 씁니다. 터미널에는 시작과 완료 상태를 표시합니다. 완료된 추출은 건너뛰며, 미완료 출력 디렉터리는 재시도 전에 직접 확인해야 합니다. 실패하면 실행 중인 추출은 마치고 새 Run 접수를 중단합니다. 실패 이후에도 후속 Run을 시작하려면 `--continue-on-error`를 사용하십시오. Ctrl-C는 새 접수를 중단하고 활성 추출기와 워커 풀의 정리를 기다립니다. `--list-sources`는 각 Run의 입력 목록을 완료 시점에 묶어서 표시하며, `--dry-run`은 추출이나 출력 디렉터리 생성 없이 명령을 표시합니다. `--sudo`는 접수 전에 포그라운드에서 인증하고 자식 프로세스는 대화형 입력 없이 실행합니다.
+
+래퍼는 Run 사이에서 로컬 POSIX 잠금 파일 `OUT/.kpl-write.lock`을 자동으로 공유합니다. 입력 적재를 commit한 뒤 경로 분석, CSV·gzip 생성, 요약·세션 통계, 최종 DB commit·checkpoint, DB 종료와 성공한 임시 파일 정리를 한 번에 한 Run씩 수행합니다. 입력 읽기·디코딩과 Run별 SQLite DB 적재는 계속 병렬로 수행하므로 모든 디스크 I/O를 직렬화하는 잠금은 아닙니다. 진입한 Run 내부에서는 워커가 계속 경로를 병렬 계산합니다. 로그에는 잠금 대기·획득·해제와 결과 생성 단계, 세션 요약 진행 상태를 표시합니다.
+
+서로 다른 출력 루트나 별도 실행 사이에서도 결과 생성을 조율하려면 동일한 `--write-lock /LOCAL/PATH/kpl-write.lock`을 지정하십시오. `kpl_path_extract.py`를 직접 실행할 때는 동일한 `--write-lock` 경로를 지정한 경우에만 이 잠금에 참여합니다. 잠금 파일은 로컬 저장소에 두고 참여하는 모든 사용자가 읽을 수 있는 권한을 유지하십시오. 파일 생성 모드는 0644이며 프로세스 umask의 영향을 받습니다. 정상 종료·실패·프로세스 종료 시 운영체제 잠금을 해제합니다. 파일은 후속 Run을 위해 유지하므로 참여 프로세스가 실행 중일 때 삭제하거나 교체하지 마십시오. 진입 순서는 보장하지 않습니다. `--list-sources`와 `--dry-run`은 이 잠금을 획득하거나 생성하지 않습니다.
 
 ## 로컬 기록과 NAS 보관
 

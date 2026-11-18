@@ -176,10 +176,10 @@ python3 scripts/ext/kpl_path_extract.py INPUT --out EMPTY_DIR --workers 4
 
 For NAS directories, `.kpl-archive.json` selects committed archive objects and segments. Use `--local-current-root` to include unarchived local tails and `--verify-archive-sha256` for optional full hash verification, which reads the source data once more. With this option, every selected archived log segment must have a valid expected SHA-256; missing or empty hashes fail verification. Without it, legacy manifests lacking hashes remain readable. Use `--work-dir` to place temporary SQLite storage on a local SSD.
 
-The [NAS Run wrapper](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_50_nas.py) processes multiple manifest entries concurrently. For example, this runs up to four independent Runs, each with two extraction workers:
+The [NAS Run wrapper](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_nas.py) processes multiple manifest entries concurrently. Its default manifest is `scripts/ext/kpl_extract_manifest.csv`. For example, this runs up to four independent Runs, each with two extraction workers:
 
 ```sh
-python3 scripts/ext/kpl_extract_50_nas.py \
+python3 scripts/ext/kpl_extract_nas.py \
   --manifest PATH.csv --nas-root /mnt/nas/kpl/runs \
   --out ./kpl-path-analysis-runs --jobs 4 --workers 2
 ```
@@ -187,6 +187,10 @@ python3 scripts/ext/kpl_extract_50_nas.py \
 `--jobs 0` (default) selects up to four concurrent Runs, limited by available CPUs and the selected entry count. `--jobs 1` restores sequential Run execution. `--workers` controls workers within each Run. With `--workers 0` and multiple concurrent Runs, the wrapper divides available CPUs between those Runs, selecting one to four workers per Run. Explicit positive values override automatic selection. Each Run also has a coordinator process, so these values are not a strict CPU or memory limit. With one concurrent Run, automatic worker selection retains the extractor's small-input serial behavior. Concurrent NAS reads can be limited by storage throughput; lower `--jobs` if additional readers do not help.
 
 Results remain separate under `OUT/LABEL/RUN_ID`; execution output is appended to `OUT/.logs/RUN_ID.log`, with start and completion messages on the terminal. Completed extractions are skipped, and partial output directories require manual inspection before retrying. On failure, already running extractions finish and no more Runs start unless `--continue-on-error` is set. Ctrl-C stops new admissions and waits for active extractors and their worker pools to clean up. `--list-sources` displays each Run's source listing together when it finishes, and `--dry-run` lists commands without starting extraction or creating output directories. With `--sudo`, the wrapper authenticates in the foreground before admission and children run without interactive prompts.
+
+The wrapper automatically shares the local POSIX lock file `OUT/.kpl-write.lock` across its Runs. After input ingestion commits, one Run at a time performs path analysis, CSV and gzip generation, summary and session statistics, final database commit/checkpoint, and database close and successful temporary-file cleanup. Input reading, decoding and ingestion into each Run's private SQLite database remain concurrent; this lock does not serialize all disk I/O. Worker processes still calculate paths within the admitted Run. Logs show lock waiting, acquisition and release, along with result-generation stages and session-summary progress.
+
+Use `--write-lock /LOCAL/PATH/kpl-write.lock` to share the same result-generation gate between different output roots or separate invocations. Direct `kpl_path_extract.py` invocations use this gate only when given the same `--write-lock` path. Keep the lock file on local storage with readable permissions for every participating user; lock files are created with mode 0644 subject to the process umask. A Run releases the operating-system lock on normal exit, failure or termination. The file stays in place for subsequent Runs; do not remove or replace it while participants are running. Admission order is not guaranteed. `--list-sources` and `--dry-run` do not acquire or create this lock.
 
 ## Local recording and archive storage
 
