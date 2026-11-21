@@ -16,7 +16,7 @@ Within a repetition batch in **Saved results**, rows are ordered by numeric **Ru
 
 ## Organize results in shared groups
 
-Use **Manage** to manage the same groups available in **Saved scenarios**, then check results and use **Move** to organize them. The group filter is shared between the two views. Follow the [shared group workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library#shared-groups) for creation, renaming, selection, moving to **Ungrouped**, deletion and refresh behavior.
+Use **Manage** to manage the same groups available in **Saved scenarios**, then check results, open **Actions**, choose a destination group and click **Move**. The group filter is shared between the two views. Follow the [shared group workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library#shared-groups) for creation, renaming, selection, moving to **Ungrouped**, deletion and refresh behavior.
 
 New results from a selected saved scenario inherit its group when the submission is accepted, including a single run and unsaved editor changes. New unsaved inputs and ungrouped saved scenarios produce **Ungrouped** results. Later moves or deletion of the source scenario leave existing results in place. Retry, resume and **Add runs** retain the result set’s current group. See the [scenario group workflow](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library#shared-groups) for details.
 

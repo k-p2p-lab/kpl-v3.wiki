@@ -16,7 +16,7 @@
 
 ## 공유 그룹으로 결과 정리
 
-**Manage**에서 **Saved scenarios**와 같은 그룹을 관리하고 결과를 체크한 뒤 **Move**로 정리합니다. 그룹 필터도 두 화면에서 공유합니다. 생성·이름 변경·선택·**Ungrouped** 이동·삭제·새로고침 방법은 [공유 그룹 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library_ko#shared-groups)을 참고하십시오.
+**Manage**에서 **Saved scenarios**와 같은 그룹을 관리하고 결과를 체크한 뒤 **Actions**에서 대상 그룹을 선택하고 **Move**를 누릅니다. 그룹 필터도 두 화면에서 공유합니다. 생성·이름 변경·선택·**Ungrouped** 이동·삭제·새로고침 방법은 [공유 그룹 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library_ko#shared-groups)을 참고하십시오.
 
 저장 시나리오를 선택해 실행한 새 결과는 접수 시 해당 시나리오의 그룹을 상속합니다. 한 번 실행하는 경우와 편집기의 미저장 변경에도 적용합니다. 새 미저장 입력과 그룹 없는 저장 시나리오의 결과는 **Ungrouped**가 됩니다. 이후 원본 시나리오를 이동하거나 삭제해도 기존 결과는 현재 그룹에 남습니다. 재시도·이어하기와 **Add runs**도 결과 묶음의 현재 그룹을 유지합니다. 자세한 흐름은 [시나리오 그룹 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library_ko#shared-groups)을 참고하십시오.
 
