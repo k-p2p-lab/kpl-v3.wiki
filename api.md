@@ -58,7 +58,7 @@ The Controller persists web access and authentication attempts in `<data-dir>/lo
 | `GET` / `HEAD` | `/api/v1/analysis-jobs/{id}/summary?jobId={jobId}` | Compact comparison artifact with aggregates, distributions and fits; omits per-message paths and source timelines |
 | `GET` / `POST` | `/api/v1/batch-analysis-jobs/{batchId}` | Inspect / submit equal-run batch analysis; `?refresh=1` regenerates from current logs |
 | `GET` / `HEAD` | `/api/v1/batch-analysis-jobs/{batchId}/result?jobId={jobId}` | Download persisted means and compact per-run overview inputs |
-| `POST` | `/api/v1/downloads` | Prepare a selected-scenario or selected-Run ZIP download |
+| `POST` | `/api/v1/downloads` | Prepare a ZIP download or return the selected Runs’ extract manifest CSV |
 | `GET` | `/api/v1/downloads/{ticket}` | Consume an authenticated, expiring download ticket and stream its ZIP |
 | `GET` / `HEAD` | `/api/v1/experiments/{id}/download` | Download the scenario, metadata, events, optional observations/notes and derived metrics as ZIP, or measure its size without a response body |
 | `POST` | `/api/v1/experiments` | Run YAML once, or JSON `{scenario, repetitions}` for 1–100 sequential runs |
@@ -334,7 +334,9 @@ Reconstructing ZIP metrics uses memory proportional to distinct event IDs and me
 
 `POST /api/v1/downloads` accepts `{"kind":"scenarios","ids":["scenario-id"]}` or `{"kind":"results","ids":["run-id"]}`. Result IDs must identify individual Runs, including batch members; the dashboard expands selected batches before submission. The request requires the normal login session and `X-KPL-Request: dashboard`. Select 1–2,000 IDs per request, with a 512 KiB JSON body limit; duplicate IDs are removed. Validation reads local metadata without opening archived source logs.
 
-Success returns `201` with `{"url":"/api/v1/downloads/<ticket>","count":1,"expiresAt":"<UTC timestamp>"}`. An invalid selection returns `400`, missing items `404`, unreadable metadata `500`, and a full ticket store `429`. Tickets expire after 10 minutes, are held only in memory, and are invalidated by Controller restart. At most 16 pending tickets are retained.
+A successful ZIP request returns `201` with `{"url":"/api/v1/downloads/<ticket>","count":1,"expiresAt":"<UTC timestamp>"}`. An invalid selection returns `400`, missing items `404`, unreadable metadata `500`, and a full ticket store `429`. Tickets expire after 10 minutes, are held only in memory, and are invalidated by Controller restart. At most 16 pending tickets are retained.
+
+`{"kind":"extract-manifest","ids":["run-…"]}` uses the same authentication and selection limits. The Controller builds `kpl_extract_manifest.csv` from local Run inputs and returns it directly in a `200 text/csv` response. The request shares the active download slots. An unreadable selected Run produces an error identifying the Run.
 
 An authenticated `GET` to the returned URL consumes the ticket and streams `scenarios-<UTC timestamp>.zip` or `results-<UTC timestamp>.zip` as an attachment. No complete ZIP is retained in browser JavaScript or on the server, and no preliminary ZIP-size pass is performed. Up to two bulk transfers may run at once; additional GETs return `429` with `Retry-After: 5` without consuming the ticket. An expired, consumed or unknown ticket returns `410`. Download URLs do not replace authentication. HEAD is not supported.
 

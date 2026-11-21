@@ -58,7 +58,7 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `GET` / `HEAD` | `/api/v1/analysis-jobs/{id}/summary?jobId={jobId}` | 비교용 경량 분석 JSON. 메시지별 경로와 원본 시계열을 제외하고 집계·분포·적합 결과를 반환 |
 | `GET` / `POST` | `/api/v1/batch-analysis-jobs/{batchId}` | 동일 반복 실험의 통합 평균 작업 상태 조회 / 시작. `?refresh=1`은 새 로그 경계로 갱신 |
 | `GET` / `HEAD` | `/api/v1/batch-analysis-jobs/{batchId}/result?jobId={jobId}` | 저장된 통합 평균과 개요용 run별 입력 다운로드 |
-| `POST` | `/api/v1/downloads` | 선택한 시나리오·Run의 ZIP 다운로드 준비 |
+| `POST` | `/api/v1/downloads` | 선택한 항목의 ZIP 다운로드를 준비하거나 Run 추출 manifest CSV 반환 |
 | `GET` | `/api/v1/downloads/{ticket}` | 인증 후 만료 시간이 있는 일회용 티켓을 소모하고 ZIP 전송 |
 | `GET` / `HEAD` | `/api/v1/experiments/{id}/download` | 시나리오·메타데이터·이벤트·선택적 관측 파일·파생 지표를 ZIP으로 다운로드하거나 응답 본문 없이 크기 계산 |
 | `POST` | `/api/v1/experiments` | YAML 1회 실행 또는 JSON `{scenario, repetitions}`로 1~100회 순차 실행 |
@@ -334,7 +334,9 @@ ZIP 원본 복사는 스트리밍하며 지표 재구성에는 고유 이벤트 
 
 `POST /api/v1/downloads`는 `{"kind":"scenarios","ids":["scenario-id"]}` 또는 `{"kind":"results","ids":["run-id"]}`를 받습니다. 결과 ID는 배치 구성원을 포함한 개별 Run ID이며 대시보드가 선택한 배치를 Run 목록으로 확장해 전송합니다. 일반 로그인 세션과 `X-KPL-Request: dashboard`가 필요합니다. 요청당 ID 1~2,000개, JSON 본문 512 KiB까지 허용하며 중복 ID는 제거합니다. 검증은 로컬 메타데이터만 읽고 보관된 원본 로그는 열지 않습니다.
 
-성공하면 `201`과 `{"url":"/api/v1/downloads/<ticket>","count":1,"expiresAt":"<UTC timestamp>"}`를 반환합니다. 잘못된 선택은 `400`, 없는 항목은 `404`, 읽을 수 없는 메타데이터는 `500`, 대기 티켓 저장소가 가득 차면 `429`입니다. 티켓은 10분 뒤 만료되고 메모리에만 보관하므로 Controller 재시작 시 무효화됩니다. 대기 티켓은 최대 16개입니다.
+ZIP 요청에 성공하면 `201`과 `{"url":"/api/v1/downloads/<ticket>","count":1,"expiresAt":"<UTC timestamp>"}`를 반환합니다. 잘못된 선택은 `400`, 없는 항목은 `404`, 읽을 수 없는 메타데이터는 `500`, 대기 티켓 저장소가 가득 차면 `429`입니다. 티켓은 10분 뒤 만료되고 메모리에만 보관하므로 Controller 재시작 시 무효화됩니다. 대기 티켓은 최대 16개입니다.
+
+`{"kind":"extract-manifest","ids":["run-…"]}`는 같은 인증 및 선택 개수 제한을 사용합니다. Controller는 로컬 Run 설정으로 `kpl_extract_manifest.csv`를 생성해 `200 text/csv` 응답 본문으로 바로 반환합니다. 이 요청도 동시 다운로드 슬롯을 사용합니다. 선택한 Run을 읽을 수 없으면 해당 Run ID를 담은 오류를 반환합니다.
 
 로그인 상태에서 반환된 URL로 `GET`하면 티켓을 소모하고 `scenarios-<UTC timestamp>.zip` 또는 `results-<UTC timestamp>.zip` 첨부 파일을 스트리밍합니다. 전체 ZIP을 브라우저 JavaScript나 서버에 보관하지 않고 사전 ZIP 크기 계산도 하지 않습니다. 일괄 전송은 최대 두 개를 동시에 처리하며, 초과 GET은 티켓을 소모하지 않고 `429`와 `Retry-After: 5`를 반환합니다. 만료·소모되었거나 없는 티켓은 `410`입니다. 다운로드 URL은 인증을 대신하지 않으며 HEAD는 지원하지 않습니다.
 
