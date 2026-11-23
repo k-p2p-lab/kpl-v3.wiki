@@ -115,6 +115,34 @@ For a valid retention sample, `R = |A ∩ B| / |A|` and the Trough factor is `F 
 
 Validate and run the [two-size Swarm example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v5-adaptive-hopwave.yaml) to compare messages before and after replacing a worker. Use `retentionWindow: 0s` for a size-only comparison. The fixed-factor HopWave pilot analyzer groups runs by their static `I/F` labels. Give adaptive runs distinct names and keep them out of fixed-factor comparisons.
 
+#### Inspect F adjustments
+
+In the raw result ZIP, open `events.jsonl`. During measurement, a Peer with Adaptive HopWave enabled includes `fields.hopwaveAdaptive` in its existing `measurement_checkpoint` and `measurement_stop` events. If consecutive messages receive the same F adjustment, each forwarding decision counts once. A zero count means the Peer observed no matching decisions. Older Peers and fixed-factor runs omit the object.
+
+| Cumulative counter | What it counts within one `runId`, `nodeId`, `sessionId` |
+|---|---|
+| `troughDecisions` | Local Trough recipient selections, including selections of zero peers. |
+| `payloadAdjustments` | The payload range changed `configuredFactor` to a different `baseFactor`. |
+| `retentionAdjustments` | Retention changed `baseFactor` to a different `effectiveFactor`, including a reduction to the 0.9 cap. |
+| `adjustments` | Decisions where either stage changed F. A decision counts once even if both stages changed F, their changes canceled out, or rounding produced the same peer count. |
+| `omittedRecords` | Adjustments whose detail exceeded the per-interval record limit or the size limit on the topic or raw PubSub ID. These adjustments remain in the counters. |
+
+To count adjustments across a run, sum each session’s highest reported count. If a final checkpoint or stop event is missing, the total covers only the decisions reported so far. This command reads one JSON line at a time and returns `null` when no Peer reported the object.
+
+```sh
+jq -n 'reduce (inputs | select(.fields.hopwaveAdaptive != null)) as $e
+  ({}; ($e | [.runId, .nodeId, .sessionId] | @json) as $key
+       | .[$key] = ([.[$key], $e.fields.hopwaveAdaptive.adjustments] | max))
+  | [.[]] | add' events.jsonl
+```
+
+`records` holds the first 64 adjustments that fit since the previous queued checkpoint. Each record gives the session’s adjustment number (`adjustment`), Peer decision time (`at`), `topic`, hex `pubsubMessageId`, cyclic `hopCount`, the three factors, and `rangeMatched`. It includes `payloadBytes` when measured and `retention` when the window produced a valid fraction. `eligiblePeers` and `selectedPeers` describe the local selection before transmission. The Peer omits the detail for a decision with a topic or raw PubSub ID over 1,024 bytes. The following command prints the available records with their source sessions.
+
+```sh
+jq -c '. as $e | .fields.hopwaveAdaptive.records[]?
+  | ($e | {runId, nodeId, sessionId}) + .' events.jsonl
+```
+
 ## All 32 GossipSub mesh parameters
 
 These fields live under `gossipsub.params`. Defaults below are KPL's base defaults before a node preset or profile override.

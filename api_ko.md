@@ -622,6 +622,7 @@ Controller는 전체 대상의 prepare 완료 후 apply를 시작하며 apply를
 | `deliver` / `duplicate`의 `hopwaveMetadataVersion`, `hopwaveSource` | 버전 `1`, 출처 `wire`. HopWave 메타정보가 있을 때만 기록 |
 | `hopwaveHopCountAvailable`, `hopwaveHopCount` | 음수가 아닌 wire 카운터의 가용 여부. 사용할 수 없으면 값은 생략. HopWave 전달에서는 절대 경로 길이가 아닌 순환 카운터 |
 | `hopwavePropagationType` | 있는 wire enum을 `eager-push`, `lazy-pull`, `unknown`으로 표현. enum이 없으면 생략 |
+| `measurement_checkpoint` / `measurement_stop`의 `fields.hopwaveAdaptive` | 적응형 Peer의 세션별 누적 카운터와 최근 Trough 전달 비율 보정 내역. [F 보정 기록 조회](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko#f-보정-기록-조회) |
 | `timestampSource`, `sourceTimestamp` | trace 시각의 출처와 보정 전 원본 시각. upstream 시각이 없으면 `peer-clock`으로 표시하고 원본 시각을 만들지 않음 |
 | `clockBasis`, `clockOffsetMs`, `clockUncertaintyMs` | 유효한 Controller 동기화 근거가 있을 때 추가하는 시각 보정 정보 |
 

@@ -622,6 +622,7 @@ Updated Peers add metadata actually exposed by upstream libp2p to `events.jsonl`
 | `hopwaveMetadataVersion`, `hopwaveSource` on `deliver` / `duplicate` | Version `1`, source `wire`; emitted only when HopWave metadata exists |
 | `hopwaveHopCountAvailable`, `hopwaveHopCount` | Availability of a nonnegative wire counter; value omitted when unavailable. HopWave forwarding uses a cyclic counter, not absolute path length |
 | `hopwavePropagationType` | Present wire enum mapped to `eager-push`, `lazy-pull`, or `unknown`; omitted when the enum is absent |
+| `fields.hopwaveAdaptive` on `measurement_checkpoint` / `measurement_stop` | Session counters and recent local Trough forwarding decisions for adaptive Peers. [Inspect F adjustments](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options#inspect-f-adjustments) |
 | `timestampSource`, `sourceTimestamp` | Trace time provenance and original unadjusted time. Missing upstream time uses `peer-clock` without fabricating a source timestamp |
 | `clockBasis`, `clockOffsetMs`, `clockUncertaintyMs` | Added when a valid Controller clock synchronization estimate exists |
 

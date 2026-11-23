@@ -115,6 +115,34 @@ gossipsub:
 
 [두 가지 크기를 발행하는 Swarm 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v5-adaptive-hopwave.yaml)에서 워커 한 개를 교체하기 전후의 메시지를 비교할 수 있습니다. 크기만 비교하려면 `retentionWindow: 0s`를 지정하십시오. 고정 비율 HopWave 파일럿 분석기는 고정 `I/F` 라벨로 실행을 묶습니다. 적응형 실행에는 별도의 이름을 붙여 고정 비율 비교에서 제외하십시오.
 
+#### F 보정 기록 조회
+
+원본 결과 ZIP의 `events.jsonl`에서 확인할 수 있습니다. 적응형 HopWave를 활성화한 Peer는 측정 중에 기존 `measurement_checkpoint`와 `measurement_stop` 이벤트의 `fields.hopwaveAdaptive`에 보정 통계를 저장합니다. 여러 메시지에 같은 F 보정이 연속 적용되면 각 전달 결정을 한 건씩 셉니다. 카운터가 0이면 해당 조건에 맞는 결정이 없었다는 뜻입니다. 이전 버전의 Peer와 고정 비율 실행에서는 이 객체를 생략합니다.
+
+| 누적 카운터 | 같은 `runId`, `nodeId`, `sessionId`에서 세는 항목 |
+|---|---|
+| `troughDecisions` | Trough에서 로컬 Peer가 전달 대상을 선택한 횟수. 선택한 피어가 0개인 경우도 포함합니다. |
+| `payloadAdjustments` | 페이로드 크기 구간을 적용해 `configuredFactor`와 다른 `baseFactor`를 사용한 횟수. |
+| `retentionAdjustments` | 이웃 유지율을 적용해 `baseFactor`와 다른 `effectiveFactor`를 사용한 횟수. 상한 0.9로 낮아진 경우도 포함합니다. |
+| `adjustments` | 두 단계 중 하나 이상에서 F가 바뀐 결정 수. 두 단계의 변화가 상쇄되거나 정수화 결과 피어 수가 같아도 한 결정당 한 번 셉니다. |
+| `omittedRecords` | 구간별 상세 기록 개수 한도나 토픽·원본 PubSub ID의 길이 한도를 초과해 상세 내역을 생략한 횟수. 나머지 카운터에는 이 결정도 포함합니다. |
+
+실행 전체의 보정 횟수는 각 세션에서 보고한 최댓값을 더해 구합니다. 마지막 체크포인트나 종료 이벤트가 누락된 세션은 마지막으로 보고된 시점까지만 합계에 반영됩니다. 다음 명령은 JSON을 한 줄씩 읽으며, 어떤 Peer도 해당 객체를 보고하지 않았으면 `null`을 출력합니다.
+
+```sh
+jq -n 'reduce (inputs | select(.fields.hopwaveAdaptive != null)) as $e
+  ({}; ($e | [.runId, .nodeId, .sessionId] | @json) as $key
+       | .[$key] = ([.[$key], $e.fields.hopwaveAdaptive.adjustments] | max))
+  | [.[]] | add' events.jsonl
+```
+
+`records`에는 직전 체크포인트를 전송 큐에 넣은 뒤 발생한 보정 중 기록 가능한 첫 64건을 담습니다. 각 기록에는 세션 내 보정 순번(`adjustment`), Peer가 결정을 내린 시각(`at`), `topic`, 16진수 `pubsubMessageId`, 순환 카운터 `hopCount`, 세 단계의 F 값과 구간 일치 여부(`rangeMatched`)가 있습니다. `payloadBytes`는 측정한 경우, `retention`은 관측 창에서 유효한 유지율을 얻은 경우에 기록합니다. `eligiblePeers`와 `selectedPeers`는 전송 전 후보 수와 실제 선택한 수입니다. 토픽이나 원본 PubSub ID가 1,024바이트를 넘으면 해당 결정의 상세 내역을 생략합니다. 아래 명령으로 상세 기록과 해당 세션을 함께 출력할 수 있습니다.
+
+```sh
+jq -c '. as $e | .fields.hopwaveAdaptive.records[]?
+  | ($e | {runId, nodeId, sessionId}) + .' events.jsonl
+```
+
 ## GossipSub mesh parameter 전체 32개
 
 `gossipsub.params` 아래에 설정합니다. 아래 기본값은 노드 preset 또는 profile을 적용하기 전의 KPL 기본값입니다.
