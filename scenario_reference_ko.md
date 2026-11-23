@@ -4,15 +4,15 @@
 
 [문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index_ko) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-이 문서는 버전 4 YAML 형식, 피어 프로파일, 프로토콜 설정, 네트워크 조건과 백그라운드 잡을 설명합니다. 대시보드에서 재사용할 YAML을 저장하는 방법은 [시나리오 라이브러리](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library_ko)를 참고하십시오.
+이 문서는 버전 5 YAML 형식, 피어 프로파일, 프로토콜 설정, 네트워크 조건과 백그라운드 잡을 설명합니다. 대시보드에서 재사용할 YAML을 저장하는 방법은 [시나리오 라이브러리](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library_ko)를 참고하십시오.
 
 ## 최상위 필드
 
-시나리오 형식 버전은 K-P2PLab release 버전과 독립적입니다. 새 시나리오에는 `version: 4`를 사용하십시오. v4는 명시적으로 활성화하는 워커 공격 옵션과 확률·활성화 runtime 갱신을 추가합니다. v3에서 추가한 `mesh-freeze`, 모델 기반 `topology`, profile schedule과 그룹/ID selector도 v4에서 사용할 수 있습니다. 버전 `1`, `2`, `3`도 계속 허용하며 version 생략·0은 `1`로 처리합니다. 알 수 없는 YAML 필드는 거부하고, 비활성이어도 공격 필드는 v4가 필요합니다.
+시나리오 형식 버전은 K-P2PLab 릴리스 버전과 독립적입니다. 새 시나리오에는 `version: 5`를 사용하십시오. 버전 5에서는 각 노드가 페이로드 크기와 로컬 메시 이웃 유지율에 따라 HopWave 전달 비율을 조절할 수 있습니다. 버전 4에서 워커 공격 옵션과 런타임 갱신을 도입했으며, 공격 필드는 비활성이어도 버전 4 이상이 필요합니다. 버전 3에서는 `mesh-freeze`, 모델 기반 `topology`, profile schedule과 그룹/ID selector를 도입했습니다. 버전을 생략하거나 0을 지정하면 `1`로 처리합니다. 알 수 없는 YAML 필드는 거부합니다.
 
 | 필드 | 필수 여부 또는 기본값 | 의미 |
 |---|---|---|
-| `version` | 권장: `4` | 애플리케이션 release가 아닌 scenario schema 버전입니다. 버전 `1`, `2`, `3`도 계속 지원합니다. |
+| `version` | 권장 `5` | 시나리오 스키마 버전입니다. 버전 `1`부터 `4`까지도 지원합니다. |
 | `name` | 필수, 공백만으로 구성 불가 | Run 이름이며 저장 라이브러리 항목 이름과 독립적입니다. |
 | `seed` | `0` | 0이 아닌 seed는 애플리케이션 sampling을 제어하고 0은 시각 기반 seed를 선택합니다. |
 | `onExit` | `cancel` | 자연 완료 시 background job에 적용하는 `cancel` 또는 `drain` 정책입니다. |
@@ -99,7 +99,7 @@ v4는 프로토콜 섹션과 같은 수준의 워커별 `sink`, `censorship`, `m
 | `libp2p` | `userAgent`, `natPortMap`, `relay`, `relayService`, `connectionLimit`, `connectionManager.lowWater`, `connectionManager.highWater`, `connectionManager.gracePeriod`, `dialTimeout` |
 | `kademlia` | `enabled`, `mode`, `protocolPrefix`, `protocolId`, `protocolExtension`, `bucketSize`, `concurrency`, `resiliency`, `lookupCheckConcurrency`, routing-table latency/refresh duration, `maxRecordAge`, provider/value/auto-refresh switch, optimistic-provide 설정, bootstrap timeout/retry interval, filter·diversity·datastore·validator·providerStore·bootstrapSource·requestHook 정책 |
 | `gossipsub` | `enabled`, `router`, `hopwave`, `meshFreeze`, `topicMode`, `randomDegree`, `randomNetworkSize`, `subscribe`, `allowPublish`, `topics`, `floodPublish`, `peerExchange`, message/queue/validation limit, `signaturePolicy`, `seenMessagesTTL`, `subscriptionBufferSize`, `scoreInspectInterval`, message ID·topicOptions·filter·protocol·PeerGater·validator·RPC inspector·discovery·author·publish 정책 |
-| `gossipsub.params` | 고정된 라이브러리의 모든 `GossipSubParams` 필드: mesh degree, history, gossip factor/retransmission, heartbeat, fanout, prune/backoff, connector, connection timeout, direct-connect 및 opportunistic-graft 제어값, IHAVE 제한, IDONTWANT 제한, IWANT follow-up time |
+| `gossipsub.params` | 버전 5의 `hopwaveAdaptive`([적응형 HopWave](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko#적응형-hopwave)), mesh degree, history, gossip factor/retransmission, heartbeat, fanout, prune/backoff, connector, connection timeout, direct-connect 및 opportunistic-graft 제어값, IHAVE 제한, IDONTWANT 제한, IWANT follow-up time |
 | `gossipsub.score` | 명시적 `enabled` switch, 선언형 P5를 포함한 전체 PeerScore weight와 decay 설정, score threshold, IP-colocation whitelist, mesh·최초 전달·실패·잘못된 메시지 항목을 모두 포함한 `topics.<topic>` score block |
 
 GossipSub 전용 설정(`params`, `hopwave`, `meshFreeze`, 활성 score/inspection, `floodPublish`, `peerExchange`, `directPeers`, `peerGater`)은 `gossipsub` router에서만 적용됩니다. FloodSub와 RandomSub에서는 활성 scoring을 거부하지만 비활성 tuning 블록은 보존할 수 있습니다.

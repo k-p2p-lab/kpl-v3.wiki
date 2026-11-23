@@ -10,7 +10,7 @@ K-P2PLab v3는 하나 이상의 Linux 호스트에 구성된 Docker Swarm에서 
 
 ## 핵심 기능
 
-- join, leave, 준비 장벽, publish, phase 반복, 백그라운드 잡과 seeded distribution을 지원하는 버전 1–4 YAML 시나리오
+- join, leave, 준비 장벽, publish, phase 반복, 백그라운드 잡과 seeded distribution을 지원하는 버전 1–5 YAML 시나리오
 - Kademlia 설정과 GossipSub, FloodSub, RandomSub router 선택
 - Peer별 delay, jitter, loss, duplication, corruption, reordering과 bandwidth 설정을 적용하는 격리 컨테이너
 - 하나 이상의 노드에서 Agent별 용량 예외와 비례 Peer 배치를 지원하는 Docker Swarm 배포

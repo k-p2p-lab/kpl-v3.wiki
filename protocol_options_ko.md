@@ -83,7 +83,37 @@ HopWave가 활성화되면 라이브러리는 기본·topic별 메시지 ID call
 
 Wire의 `hopCount`는 **순환하는 wave 카운터**이므로 연구 지표의 절대 경로 길이를 대신할 수 없습니다. 전파 타입은 보고된 마지막 송신 방식이며 발행자부터 수신자까지의 전체 경로 분류가 아닙니다. 두 필드는 서명하지 않는 가변 보고값이며 payload·topic·author·sequence는 계속 서명합니다. KPL은 [상세 Peer 로그](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#상세-peer-로그)에 별도로 보존하며 기존 복원 경로와 eager/lazy 추정의 정의를 유지합니다. 해당 필드가 없는 과거 로그에는 관측값을 만들지 않습니다.
 
-참조 fork처럼 GossipSub protocol ID를 유지합니다. 패치가 없는 서명 검증기는 이 wire 필드를 지원하지 않습니다. 경로 전체에 호환되는 빌드와 같은 HopWave 설정을 사용하십시오. 기존 protocol 설정의 사용자 지정 ID로 관측 실험을 격리할 수 있습니다. Controller·Agent·Peer 이미지를 모두 갱신해야 합니다. [패치 출처와 업그레이드 안내](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)에서 정확한 참조 소스와 이식 범위를 확인할 수 있습니다.
+참조 fork처럼 GossipSub protocol ID를 유지합니다. 패치가 없는 서명 검증기는 이 wire 필드를 지원하지 않습니다. 경로 전체에 호환되는 빌드를 사용하고, 실험에 고정된 Wave 주기가 필요하면 같은 `hopwaveInterval`을 적용하십시오. 기존 protocol 설정의 사용자 지정 ID로 관측 실험을 격리할 수 있습니다. Controller·Agent·Peer 이미지를 모두 갱신해야 합니다. [패치 출처와 업그레이드 안내](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)에서 정확한 참조 소스와 이식 범위를 확인할 수 있습니다.
+
+### 적응형 HopWave
+
+버전 5 시나리오에서는 각 HopWave Peer가 메시지마다 Trough 전달 비율을 결정할 수 있습니다. 프로파일이나 join 단계의 `node`에서 `gossipsub.hopwave: true`를 설정하고 `gossipsub.params` 아래에 `hopwaveAdaptive`를 추가하십시오. Wave에서는 유효한 대상 전체에 전달합니다. IWANT 응답은 기존 lazy-pull 경로를 따릅니다.
+
+```yaml
+gossipsub:
+  hopwave: true
+  params:
+    hopwaveInterval: 3
+    hopwaveFactor: 0.4
+    hopwaveAdaptive:
+      payloadRanges:
+        - {minBytes: 1024, maxBytes: 10240, factor: 0.5}
+        - {minBytes: 10240, factor: 0.7}
+      retentionWindow: 60s
+```
+
+메시지 크기가 속한 구간의 비율이 `F_base`입니다. 구간 경계는 애플리케이션 페이로드의 바이트 수이며 하한은 포함하고 상한은 제외합니다. KPL envelope 메시지는 디코딩한 페이로드 길이, raw 메시지는 데이터 자체의 길이를 사용합니다. 예시에서는 1 KiB 이상 10 KiB 미만이면 `0.5`, 정확히 10 KiB이거나 더 크면 `0.7`입니다. 다른 크기에는 해당 노드의 현재 `hopwaveFactor`(예시에서는 `0.4`)를 사용합니다. 크기 구간을 생략해도 이 값이 `F_base`가 됩니다.
+
+구간은 서로 겹칠 수 없으며 각 `factor`는 `[0, 1]` 범위의 유한한 수입니다. `minBytes`를 생략하면 0에서 시작하고 `maxBytes`를 생략하면 상한을 두지 않습니다. join 단계에서 구간 배열을 지정하면 프로파일에서 상속한 배열을 교체하고, `[]`를 지정하면 상속한 구간을 지웁니다. join 단계에서 HopWave나 GossipSub를 끄면 상속한 정책도 해제됩니다. 구간과 관측 창은 Peer 시작 시 설정합니다.
+
+| `retentionWindow` | Trough 동작 |
+|---|---|
+| `0s`(기본값) | `F_base`를 그대로 적용합니다. |
+| `60s` | 각 노드가 heartbeat마다 토픽별 로컬 메시를 관측합니다. 연속된 각 창의 시작 시점에 속한 피어 ID 집합을 `A`, 끝 시점의 집합을 `B`라고 합니다. 60초에 도달한 첫 heartbeat에서 창을 마칩니다. `A`가 비어 있지 않으면 유지율 `R`을 계산해 다음 창이 끝날 때까지 사용합니다. 첫 창이 끝나기 전이거나 완료된 창의 시작 집합이 비어 있으면 `F_base`를 그대로 적용합니다. |
+
+유효한 표본의 유지율은 `R = |A ∩ B| / |A|`이며, Trough 비율은 `F = min(0.9, F_base + (1 − F_base) × (1 − R))`입니다. `A = {a,b}`일 때 `c`만 추가되면 기존 두 이웃이 모두 남으므로 `R = 1`입니다. `b`가 떠나고 `c`가 들어오면 `R = 0.5`이므로 기본 비율 `0.5`는 `0.75`가 됩니다. 기존 두 이웃이 모두 사라지면 `R = 0`이고 상한 `0.9`가 적용됩니다. 계산에는 해당 노드가 그 토픽에서 관측한 값만 사용합니다. 시나리오 전역 churn 값 `C`는 사용하지 않습니다. 계산된 비율로 앞서 설명한 Trough 정수화 및 피어 선택을 수행합니다.
+
+[두 가지 크기를 발행하는 Swarm 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v5-adaptive-hopwave.yaml)에서 워커 한 개를 교체하기 전후의 메시지를 비교할 수 있습니다. 크기만 비교하려면 `retentionWindow: 0s`를 지정하십시오. 고정 비율 HopWave 파일럿 분석기는 고정 `I/F` 라벨로 실행을 묶습니다. 적응형 실행에는 별도의 이름을 붙여 고정 비율 비교에서 제외하십시오.
 
 ## GossipSub mesh parameter 전체 32개
 

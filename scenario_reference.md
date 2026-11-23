@@ -4,15 +4,15 @@
 
 [Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-This guide describes the version 4 YAML format, Peer profiles, protocol controls, network conditions, and background jobs. For saving reusable YAML in the Dashboard, see the [scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library).
+This guide describes the version 5 YAML format, Peer profiles, protocol controls, network conditions, and background jobs. For saving reusable YAML in the Dashboard, see the [scenario library](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_library).
 
 ## Top-level fields
 
-Scenario format versions are independent of K-P2PLab release versions. Use `version: 4` for new scenarios; it adds opt-in worker attack options and runtime probability/activation updates. Version 3 introduced `mesh-freeze`, model-based `topology`, profile schedules and group/ID selectors, which also work in version 4. Versions `1`, `2` and `3` remain accepted; omitted or zero `version` resolves to `1`. Unknown YAML fields are rejected. Attack fields require version 4 even when disabled.
+Scenario format versions are independent of K-P2PLab release versions. Use `version: 5` for new scenarios. Version 5 adds per-node HopWave forwarding factors based on payload size and local mesh-neighbor retention. Version 4 introduced worker attack options and their runtime updates. Attack fields require version 4 or later even when disabled. Version 3 introduced `mesh-freeze`, model-based `topology`, profile schedules and group/ID selectors. Omitted or zero `version` resolves to `1`. Unknown YAML fields are rejected.
 
 | Field | Required or default | Meaning |
 |---|---|---|
-| `version` | Recommended: `4` | Scenario schema version, not the application release. Versions `1`, `2` and `3` remain supported. |
+| `version` | Recommended `5` | Scenario schema version. Versions `1` through `4` remain supported. |
 | `name` | Required, non-blank | Run name; independent of a saved library record's name. |
 | `seed` | `0` | Non-zero seed controls application sampling; zero selects a time-based seed. |
 | `onExit` | `cancel` | `cancel` or `drain` policy for background jobs at natural completion. |
@@ -99,7 +99,7 @@ The nested node configuration exposes scalar parameters and named callback/inter
 | `libp2p` | `userAgent`, `natPortMap`, `relay`, `relayService`, `connectionLimit`, `connectionManager.lowWater`, `connectionManager.highWater`, `connectionManager.gracePeriod`, `dialTimeout` |
 | `kademlia` | `enabled`, `mode`, `protocolPrefix`, `protocolId`, `protocolExtension`, `bucketSize`, `concurrency`, `resiliency`, `lookupCheckConcurrency`, routing-table latency/refresh durations, `maxRecordAge`, provider/value/auto-refresh switches, optimistic-provide settings, bootstrap timeout/retry interval, and filter/diversity/datastore/validator/providerStore/bootstrapSource/requestHook policies |
 | `gossipsub` | `enabled`, `router`, `hopwave`, `meshFreeze`, `topicMode`, `randomDegree`, `randomNetworkSize`, `subscribe`, `allowPublish`, `topics`, `floodPublish`, `peerExchange`, message/queue/validation limits, `signaturePolicy`, `seenMessagesTTL`, `subscriptionBufferSize`, `scoreInspectInterval`, and message-ID/topicOptions/filter/protocol/PeerGater/validator/RPC-inspector/discovery/author/publish policies |
-| `gossipsub.params` | Every `GossipSubParams` field in the pinned library: mesh degrees, history, gossip factor/retransmission, heartbeat, fanout, prune/backoff, connectors, connection timeout, direct-connect and opportunistic-graft controls, IHAVE limits, IDONTWANT limits, and IWANT follow-up time |
+| `gossipsub.params` | Version 5 adds `hopwaveAdaptive` for per-node [Adaptive HopWave](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options#adaptive-hopwave). Every `GossipSubParams` field in the pinned library: mesh degrees, history, gossip factor/retransmission, heartbeat, fanout, prune/backoff, connectors, connection timeout, direct-connect and opportunistic-graft controls, IHAVE limits, IDONTWANT limits, and IWANT follow-up time |
 | `gossipsub.score` | Explicit `enabled` switch, global PeerScore weights including declarative P5 and decay settings, score thresholds, IP-colocation whitelist, and a complete `topics.<topic>` score block for mesh, first-delivery, failure, and invalid-message terms |
 
 GossipSub-only controls (`params`, `hopwave`, `meshFreeze`, active score/inspection, `floodPublish`, `peerExchange`, `directPeers`, and `peerGater`) apply only to the `gossipsub` router. FloodSub and RandomSub reject active scoring but can retain an inactive tuning block.

@@ -83,7 +83,37 @@ With HopWave enabled, the library removes these mutable fields from the input to
 
 The wire `hopCount` is a **cyclic wave counter**, so it cannot replace absolute path length in research metrics. Propagation type describes the reported last transmission, not the complete publisher-to-receiver path. Both fields are unsigned mutable reports; the payload, topic, author and sequence remain signed. KPL retains them separately in [detailed Peer logs](https://github.com/k-p2p-lab/kpl-v3/wiki/api#detailed-peer-logs), and existing reconstructed-path and eager/lazy estimates retain their definitions. Historical logs without the fields remain uninstrumented.
 
-Protocol IDs remain GossipSub's, matching the reference fork. Unpatched signed-message verifiers do not support these wire fields. Use compatible builds and the same HopWave settings along the path; custom protocol IDs can isolate instrumented experiments through the existing protocol configuration. Updated Controller, Agent and Peer images are required. [Patch provenance and upgrade notes](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md) identify the exact source and adaptation.
+Protocol IDs remain GossipSub's, matching the reference fork. Unpatched signed-message verifiers do not support these wire fields. Use compatible builds along the path and a common `hopwaveInterval` when the experiment requires a fixed wave period. Custom protocol IDs can isolate instrumented experiments. Updated Controller, Agent and Peer images are required. [Patch provenance and upgrade notes](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md) identify the exact source and adaptation.
+
+### Adaptive HopWave
+
+In a version 5 scenario, each HopWave Peer can choose its own Trough forwarding factor for each message. Set `gossipsub.hopwave: true` and add `hopwaveAdaptive` under `gossipsub.params` in a profile or a join phase's `node`. A Wave still sends to all eligible recipients. IWANT replies use the usual lazy-pull path.
+
+```yaml
+gossipsub:
+  hopwave: true
+  params:
+    hopwaveInterval: 3
+    hopwaveFactor: 0.4
+    hopwaveAdaptive:
+      payloadRanges:
+        - {minBytes: 1024, maxBytes: 10240, factor: 0.5}
+        - {minBytes: 10240, factor: 0.7}
+      retentionWindow: 60s
+```
+
+The matching range supplies `F_base`. Bounds are integer application payload bytes, with the lower bound included and the upper bound excluded. For KPL envelopes, use the decoded payload length. For raw messages, use the raw data length. In this example, 1,024–10,239 bytes get `0.5`, and 10,240 bytes (10 KiB) or more get `0.7`. For other sizes the node uses its current `hopwaveFactor` (here `0.4`). This fallback also supplies `F_base` when the policy has no size ranges.
+
+Ranges must be disjoint and each `factor` must be finite and in `[0, 1]`. Omit `minBytes` to start at zero or `maxBytes` to leave the upper bound open. An inline range list replaces the profile's list. Use `[]` to clear inherited ranges. A join can opt out of an inherited policy by disabling HopWave or GossipSub. The ranges and observation window are configured at Peer startup.
+
+| `retentionWindow` | Trough behavior |
+|---|---|
+| `0s` (default) | Apply `F_base` directly. |
+| `60s` | At each heartbeat the node observes its actual local mesh by topic. For each consecutive window, let `A` be the peer IDs at its start and `B` those at its end. The first heartbeat at or after the 60-second boundary completes the window. If `A` is nonempty, use the retained fraction `R` until the next window completes. Before a complete window, or when the window starts with an empty mesh, use `F_base` directly. |
+
+For a valid retention sample, `R = |A ∩ B| / |A|` and the Trough factor is `F = min(0.9, F_base + (1 − F_base) × (1 − R))`. If `A = {a,b}`, adding `c` retains both original neighbors and gives `R = 1`. Replacing `b` with `c` gives `R = 0.5`, raising a base factor of `0.5` to `0.75`. Losing both original neighbors gives `R = 0` and caps the factor at `0.9`. Only the node's observations for that topic enter this calculation. The scenario-wide churn parameter `C` has no role. The resulting factor feeds the existing Trough rounding and peer selection described above.
+
+Validate and run the [two-size Swarm example](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v5-adaptive-hopwave.yaml) to compare messages before and after replacing a worker. Use `retentionWindow: 0s` for a size-only comparison. The fixed-factor HopWave pilot analyzer groups runs by their static `I/F` labels. Give adaptive runs distinct names and keep them out of fixed-factor comparisons.
 
 ## All 32 GossipSub mesh parameters
 

@@ -10,7 +10,7 @@ English is the default language for code, the UI, and documentation. Korean wiki
 
 ## Core features
 
-- Version 1 through 4 YAML scenarios with joins, leaves, readiness barriers, publishing, repeated phases, background jobs, and seeded distributions
+- Version 1 through 5 YAML scenarios with joins, leaves, readiness barriers, publishing, repeated phases, background jobs, and seeded distributions
 - Kademlia configuration and selectable GossipSub, FloodSub, and RandomSub routers
 - Isolated Peer containers with per-Peer delay, jitter, loss, duplication, corruption, reordering, and bandwidth controls
 - Docker Swarm deployment with per-Agent capacity overrides and proportional Peer placement on one or more nodes
