@@ -20,7 +20,7 @@ Version 3의 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/scenar
 | `router` | `gossipsub`(기본), `floodsub`, `randomsub`. |
 | `hopwave` | 선택적 [HopWave 전달](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko#hopwave). 기본 비활성이며 `true`로만 켭니다. GossipSub router에서만 지원합니다. |
 | `meshFreeze` | 실행 중 [메시 프리즈 명령](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko#mesh-freeze)을 허용합니다. 기본 false이며 GossipSub가 활성화되어야 합니다. true는 이후 동결을 허용하는 설정으로, 명령 전까지 정상 메시 형성을 유지합니다. |
-| `topics` | 참여 topic 이름. 기본 `[kpl/default]`이며 topic별 설정은 정확히 같은 문자열을 사용합니다. |
+| `topics` | 참여할 토픽 이름이며 기본값은 `[kpl/default]`입니다. 빈 이름은 거부합니다. 중복 이름은 처음 등장한 순서대로 한 번만 가입합니다. 발행, 피어 검색, 지표 라벨은 앞뒤 공백을 포함한 이름을 그대로 사용합니다. |
 | `topicMode` | `subscribe`(기본), `relay`, `publish`. Relay는 애플리케이션 구독 없이 전달하며 publish는 참여하되 구독하지 않습니다. |
 | `subscribe` | 호환 설정. `topicMode`가 없을 때 false는 publish 모드를 선택합니다. |
 | `allowPublish` | 애플리케이션 발행 요청 허용. 기본 true. |

@@ -20,7 +20,7 @@ All fields in this section are under `gossipsub`. Omitted optional library setti
 | `router` | `gossipsub` (default), `floodsub`, or `randomsub`. |
 | `hopwave` | Optional [HopWave forwarding](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options#hopwave), disabled by default. Only `true` enables it; requires the GossipSub router. |
 | `meshFreeze` | Opt in to the runtime [mesh freeze command](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options#mesh-freeze). Defaults to false; requires enabled GossipSub. Setting true permits freezing later and leaves normal mesh formation active until the command. |
-| `topics` | Joined topic names; default `[kpl/default]`. Topic-specific configuration uses these exact strings. |
+| `topics` | Joined topic names, defaulting to `[kpl/default]`. Each name must be nonempty. Repeated names join once in the order of first occurrence. Publishing, discovery and metric labels preserve literal names, including surrounding spaces. |
 | `topicMode` | `subscribe` (default), `relay`, or `publish`. Relay forwards without an application subscription; publish joins without subscribing. |
 | `subscribe` | Compatibility switch. `false` selects publish mode when `topicMode` is absent. |
 | `allowPublish` | Allow application publication requests; default true. |

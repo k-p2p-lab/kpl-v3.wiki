@@ -24,7 +24,7 @@
 
 ## 노드 역할, 종류와 프로파일
 
-`role`은 Kademlia bootstrap discovery를 제어합니다. `boot` 노드는 Controller가 bootstrap peer로 제공하지만 `worker` 노드는 제공하지 않습니다. Topic transport discovery는 별도이며 동일 run·정확한 topic의 ready PubSub 참가자를 대상으로 합니다. `type`은 노드의 libp2p, Kademlia, PubSub 동작을 제어합니다. 이 개념들은 서로 독립적이므로 bootstrap 역할을 오용하지 않고 여러 종류의 worker를 한 실험에서 사용할 수 있습니다. `type`과 `profile`을 모두 생략하면 `role: boot`는 `boot` preset을, 그 밖의 role은 `full`을 선택합니다.
+`role`은 Kademlia bootstrap discovery를 제어합니다. `boot` 노드는 Controller가 bootstrap peer로 제공하지만 `worker` 노드는 제공하지 않습니다. Topic transport discovery는 별도이며 동일 run 세대·정확한 topic의 ready PubSub 참가자를 대상으로 합니다. `type`은 노드의 libp2p, Kademlia, PubSub 동작을 제어합니다. 이 개념들은 서로 독립적이므로 bootstrap 역할을 오용하지 않고 여러 종류의 worker를 한 실험에서 사용할 수 있습니다. `type`과 `profile`을 모두 생략하면 `role: boot`는 `boot` preset을, 그 밖의 role은 `full`을 선택합니다.
 
 | 내장 type | 동작 |
 |---|---|
@@ -42,7 +42,7 @@
 
 재사용할 노드 설정은 최상위 `profiles` 맵에 정의합니다. join phase의 설정 결합 순서는 내장 `type`, 이름이 지정된 `profile`, phase 안의 `node` override 순서입니다. Phase의 `type`을 생략하면 지정 profile의 `type`으로 preset을 선택하고, 이것도 없으면 role에 따른 기본값을 사용합니다. `profile`은 정의된 프로필이나 내장 preset의 이름이어야 하며, `type`을 명시해도 알 수 없는 이름은 검증에 실패합니다. Pointer 기반 boolean과 숫자 제어값은 명시적인 `false`와 `0`도 보존하므로 `historyGossip: 0`처럼 lazy gossip을 끄는 실험도 표현할 수 있습니다. Legacy flat 숫자 필드에서는 0이 생략을 뜻하므로 명시적으로 0으로 override하려면 중첩 제어값을 사용하십시오.
 
-내장 `boot` type은 `gossipsub.enabled: false`를 설정합니다. bootstrap 노드도 PubSub에 참여시킬 때는 profile이나 phase의 `node` 블록에서 이를 명시적으로 `true`로 설정하십시오. 활성화한 boot 노드에는 아래에서 설명하는 해당 router에 맞는 parameter, scoring, inspection 옵션을 사용할 수 있습니다. [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml)이 이 opt-in 구성을 보여 줍니다. PubSub가 활성화된 Peer는 시작 직후 동일 run·정확한 topic의 Controller registry를 조회하고 이후 3초 loop로 polling합니다. 각 Peer가 조건에 맞는 전체 후보를 rendezvous hash로 정렬하고 전체 connection budget과 retry backoff 범위에서 현재 topic Peer 수와 `DHigh`의 차이를 채웁니다. 주기와 대체 후보 동작은 [bootstrap과 topic discovery](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)를 참고하십시오. 실제 GRAFT mesh는 GossipSub가 구성하므로 DHT bootstrap, transport 후보, mesh 구성원은 서로 구분됩니다.
+내장 `boot` type은 `gossipsub.enabled: false`를 설정합니다. bootstrap 노드도 PubSub에 참여시킬 때는 profile이나 phase의 `node` 블록에서 이를 명시적으로 `true`로 설정하십시오. 활성화한 boot 노드에는 아래에서 설명하는 해당 router에 맞는 parameter, scoring, inspection 옵션을 사용할 수 있습니다. [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml)이 이 opt-in 구성을 보여 줍니다. PubSub가 활성화된 Peer는 시작 직후 동일 run 세대·정확한 topic의 Controller registry를 조회하고 이후 3초 loop로 polling합니다. 각 Peer가 조건에 맞는 전체 후보를 rendezvous hash로 정렬하고 전체 connection budget과 retry backoff 범위에서 현재 topic Peer 수와 `DHigh`의 차이를 채웁니다. 주기와 대체 후보 동작은 [bootstrap과 topic discovery](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)를 참고하십시오. 실제 GRAFT mesh는 GossipSub가 구성하므로 DHT bootstrap, transport 후보, mesh 구성원은 서로 구분됩니다.
 
 ```yaml
 version: 2
@@ -207,7 +207,7 @@ Profile을 덮어쓰면 `schedule` 전체를 교체하며 변경 목록을 이�
 
 Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설정을 바꾸면 이전 제한이 남지 않도록 KPL qdisc 구성을 다시 만들며, 이때 대기 패킷이 비워지거나 shaping이 잠시 끊길 수 있습니다. 성공 시 `network_config_applied`에 적용 조건·revision·지연 시간을 기록하고, 실행 중 `tc` 오류가 발생하면 `network_config_failed`를 기록한 뒤 해당 Peer를 실패 처리합니다. 적용 조건과 실제 트래픽 측정값의 차이는 [모니터링](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#지표의-의미)을 참고하십시오.
 
-타이머는 Peer 종료 시 함께 끝나며 취소·Run 마무리에도 적용합니다. 모든 새 Run은 자연 완료 시 Peer를 제거합니다. 원하는 관측 구간까지 시나리오를 활성 상태로 유지하십시오. `stop-all`로 generation을 명시적으로 끝낼 수도 있습니다. 전체 [`examples/network-schedule.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-schedule.yaml)은 두 기준, 조건 복원, 시간차 입장과 종료를 보여 줍니다. 이 문법을 사용하기 전에 Controller·Agent·Peer 이미지를 함께 업데이트하십시오.
+타이머는 Peer 종료 시 함께 끝나며 취소·Run 마무리에도 적용합니다. 모든 새 Run은 자연 완료 시 Peer를 제거합니다. 원하는 관측 구간까지 시나리오를 활성 상태로 유지하십시오. `stop-all`로 generation을 명시적으로 끝낼 수도 있습니다. 예제는 두 차례의 네트워크 변경 전후에 5초 간격으로 발행자 한 대에서 메시지를 발행합니다. 전체 [`examples/network-schedule.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/network-schedule.yaml)은 두 기준, 조건 복원, 시간차 입장과 종료를 보여 줍니다. 이 문법을 사용하기 전에 Controller·Agent·Peer 이미지를 함께 업데이트하십시오.
 
 ## 시나리오와 잡
 
@@ -218,16 +218,16 @@ Delay만 바꾸면 기존 netem qdisc를 그대로 갱신합니다. 다른 설�
 | `join` | Agent 용량을 고려하여 노드를 생성합니다. |
 | `wait-ready` | 필요하면 지정 job 완료 또는 `minCount` 하한을 먼저 확인한 뒤 그룹/type의 목표 준비율을 기다립니다. |
 | `publish` | 준비된 노드를 그룹에서 선택해 메시지를 발행합니다. `deliveryWindow`는 메시지별 수신 기한입니다(기본 `10s`, 양수, 최대 `1h`). |
-| `mesh-freeze` | Version 3과 4에서 지원합니다. 그룹, KPL node ID 또는 libp2p Peer ID로 선택한 Peer의 GossipSub 메시를 동결하고 적용 응답을 기다립니다. |
-| `schedule` | Version 3과 4에서 지원합니다. 지정한 시각에 선택한 기존·이후 입장 Peer의 런타임 profile 설정을 변경합니다. |
-| `topology` | Version 3과 4에서 지원합니다. 선택한 Peer에 그래프를 생성하고 연결을 준비한 뒤 지정 토픽의 메시를 설치하고 동결합니다. |
+| `mesh-freeze` | 버전 3 이상에서 지원합니다. 그룹, KPL node ID 또는 libp2p Peer ID로 선택한 Peer의 GossipSub 메시를 동결하고 적용 응답을 기다립니다. |
+| `schedule` | 버전 3 이상에서 지원합니다. 지정한 시각에 선택한 기존·이후 입장 Peer의 런타임 profile 설정을 변경합니다. |
+| `topology` | 버전 3 이상에서 지원합니다. 선택한 Peer에 그래프를 생성하고 연결을 준비한 뒤 지정 토픽의 메시를 설치하고 동결합니다. |
 | `leave` | 지정 그룹에서 노드를 선택해 종료합니다. |
 | `wait` / `sleep` | 지정 시간 동안 기다립니다. `sleep`은 v2 호환 alias입니다. |
 | `wait-jobs` | `jobs`에 지정한 background job을 기다리며, 목록이 비어 있으면 모든 job을 기다립니다. |
 | `log` | Controller 로그에 시나리오 메시지를 기록합니다. |
 | `stop-all` / `reset` | 모든 background job을 취소하고 종료될 때까지 기다린 뒤 run generation fence를 사용해 해당 실험의 현재 및 이전 Peer generation을 종료합니다. `reset`은 alias입니다. |
 
-`join`에서 `count`는 정확한 생성 작업 수입니다. `publish`와 `leave`에서는 조건에 맞는 후보 노드 수로 제한되는 최댓값이며, publish 후보는 PubSub와 발행이 활성화되어 있고 요청한 topic에 참여해야 합니다. `repeat`는 phase 전체를 반복합니다. 이 세 action에서 `parallel`은 replica의 순차 또는 동시 실행을 선택하며 `parallelism`으로 최대 동시 작업 수를 제한할 수 있습니다. `await`의 기본값은 `true`입니다. `false`로 설정하면 `job` 이름으로 추적되는 background job이 시작되어 churn이나 publish가 진행되는 동안 다음 phase를 실행할 수 있습니다. 이후 `wait-jobs`에서 이름으로 선택해 기다릴 수 있습니다.
+`publish`와 `leave`는 현재 Run 세대의 Peer 중에서 대상을 선택합니다. 발행 시 기록하는 수신 대상도 같은 세대로 제한합니다. `join`에서 `count`는 정확한 생성 작업 수입니다. `publish`와 `leave`에서는 조건에 맞는 후보 노드 수로 제한되는 최댓값이며, publish 후보는 PubSub와 발행이 활성화되어 있고 요청한 topic에 참여해야 합니다. `repeat`는 phase 전체를 반복합니다. 이 세 action에서 `parallel`은 replica의 순차 또는 동시 실행을 선택하며 `parallelism`으로 최대 동시 작업 수를 제한할 수 있습니다. `await`의 기본값은 `true`입니다. `false`로 설정하면 `job` 이름으로 추적되는 background job이 시작되어 churn이나 publish가 진행되는 동안 다음 phase를 실행할 수 있습니다. 이후 `wait-jobs`에서 이름으로 선택해 기다릴 수 있습니다.
 
 ### Profile schedules
 
@@ -271,7 +271,7 @@ Controller는 기존 대상 전체를 검사하고 모든 prepare 응답을 받�
 
 `stop-all`/`reset`은 schedule 잡을 취소하고 종료를 기다린 뒤 다음 세대의 상속 패치를 비웁니다. 중지·실패·자연 종료의 `onExit: cancel`은 남은 타이머를 취소합니다. 자연 Run 완료 시 Peer를 제거하고 워커 프로세스도 회수합니다. 재시도·이어하기·반복 Run은 원래 profile과 새 예약 상태로 시작합니다. 여러 schedule은 적용 시 직렬화하며 같은 기한에 겹치는 선택자의 순서를 seed로 고정하지 않습니다. 순서가 중요하면 하나의 변경 목록이나 명시적 잡 장벽을 사용하십시오.
 
-Controller `schedule_change`는 요청 패치·revision·단계·응답 수·지연을 보존합니다. Peer `profile_config_applied`는 확인한 유효 설정을, `profile_config_failed`는 불완전 적용을 기록합니다. 이는 설정 관측이며 측정 지연이나 메시 수렴을 의미하지 않습니다. [내부 명령 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#profile-update-command)와 [전체 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-schedule.yaml)를 참고하십시오. Controller·Agent·Peer 이미지를 함께 재빌드·배포해야 합니다.
+Controller `schedule_change`는 요청 패치·revision·단계·응답 수·지연을 보존합니다. Peer `profile_config_applied`는 확인한 유효 설정을, `profile_config_failed`는 불완전 적용을 기록합니다. 이는 설정 관측이며 측정 지연이나 메시 수렴을 의미하지 않습니다. 예제는 부트스트랩 Peer가 준비되면 기존 워커를 시작하고, 스케줄이 진행되는 동안 워커 두 대를 추가합니다. [내부 명령 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#profile-update-command)와 [전체 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-schedule.yaml)를 참고하십시오. Controller·Agent·Peer 이미지를 함께 재빌드·배포해야 합니다.
 
 ### Mesh freeze
 
@@ -301,7 +301,7 @@ phases:
   - action: stop-all
 ```
 
-다음 중 하나 이상의 선택자가 필요합니다.
+그룹 또는 ID로 대상을 지정하십시오. `mesh-freeze`에 `profile` 선택자를 지정하면 검증에 실패합니다.
 
 | 선택자 | 의미 |
 |---|---|
@@ -318,9 +318,11 @@ Phase는 선택한 모든 Peer의 적용 응답을 기다립니다. `timeout`은
 
 ### Topology formation
 
-도메인은 선택한 기존 Peer의 집합입니다. [Mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko#mesh-freeze)와 같은 `group`, `nodeIds`, `peerIds`, `type`, `role` 교집합 선택자를 사용합니다. 각 대상은 현재 Run·generation에서 ready 상태이며 연결 주소가 있고, GossipSub와 `meshFreeze: true`를 활성화하며 명시한 `topic`을 구독하거나 relay해야 합니다. `count`는 선택적이며 양수이면 선택한 Peer 수가 정확히 일치해야 합니다. Peer를 새로 만들거나 일부를 추출하는 값이 아니므로 앞선 `join`과 `wait-ready`로 개체 수를 준비하십시오.
+도메인은 선택한 기존 Peer의 집합입니다. [Mesh freeze](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko#mesh-freeze)와 같은 `group`, `nodeIds`, `peerIds`, `type`, `role` 교집합 선택자를 사용합니다. 각 대상은 현재 Run·generation에서 ready 상태이며 전송 주소가 1~32개 있고, GossipSub와 `meshFreeze: true`를 활성화하며 명시한 `topic`을 구독하거나 relay해야 합니다. 이웃이 없는 정점도 주소 끝에 `/p2p/<Peer ID>`가 있으면 대상 Peer의 ID와 일치해야 합니다. `count`는 선택적이며 양수이면 선택한 Peer 수가 정확히 일치해야 합니다. Peer를 새로 만들거나 일부를 추출하는 값이 아니므로 앞선 `join`과 `wait-ready`로 개체 수를 준비하십시오.
 
 명시적인 ID 없이 그룹으로 선택하면 시나리오 검증은 마지막 `stop-all`/`reset` 이후에 조건에 맞는 선행 `join`이 있는지 확인합니다. 해당하는 모든 join의 preset·profile·개별 override를 결합한 설정에 `gossipsub.meshFreeze: true`가 있어야 합니다. 생략하거나 `false`이면 topology phase, 그룹, 문제가 있는 join 이름을 포함한 오류로 검증에 실패합니다. `type`/`role` 필터를 반영하고 background join도 검사합니다. 검증 단계에서는 어떤 Peer가 살아남는지 예측하지 않으므로 `leave`나 lifetime 설정이 있어도 같은 reset 구간의 해당 join을 모두 보수적으로 검사합니다. ID 선택(group과 ID를 함께 지정한 경우 포함)은 실행 시 대상을 확정하고, 모든 선택 Peer를 검사한 뒤 명령을 보냅니다. `topology`가 이 기능을 자동으로 활성화하지는 않습니다.
+
+Controller는 연결 준비 전에 선택된 Peer가 보고한 토픽 모드와 정확한 토픽 목록을 확인합니다. 이전 버전의 인벤토리에는 이 필드가 없을 수 있습니다. 각 Peer는 준비 단계에서 실제 토픽 참여 여부를 확인합니다.
 
 선택한 Peer 500개에 Erdős–Rényi 그래프를 만드는 예입니다.
 
@@ -336,7 +338,7 @@ Phase는 선택한 모든 Peer의 적용 응답을 기다립니다. `timeout`은
     seed: 1001
 ```
 
-전체 [500-Peer 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-topology.yaml)는 생성·준비·발행·정리를 포함합니다. Worker와 bootstrap Peer를 수용할 Swarm 용량이 필요합니다. `topology`가 그래프 설치와 동결을 함께 수행하므로 별도 `mesh-freeze` phase는 필요하지 않습니다. 이미 동결한 다른 메시는 교체할 수 없으며, 다른 그래프에는 새 Peer 프로세스를 사용하십시오.
+전체 [500-Peer 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-topology.yaml)는 생성·준비·발행·정리를 포함합니다. 워커 500대와 부트스트랩 Peer 한 대를 수용할 슬롯이 필요합니다. 부트스트랩 Peer는 짧은 유예 시간이 지나면 초기 연결을 정리해 후속 워커의 접속을 받습니다. 그래프는 워커 사이에 설치됩니다. `topology`가 그래프 설치와 동결을 함께 수행하므로 별도 `mesh-freeze` phase는 필요하지 않습니다. 이미 동결한 다른 메시는 교체할 수 없으며, 다른 그래프에는 새 Peer 프로세스를 사용하십시오.
 
 `topology` 블록의 모델 키는 아래 소문자이며 표시된 파라미터를 모두 지정해야 합니다. 다른 모델의 파라미터는 거부합니다.
 
@@ -356,7 +358,7 @@ Phase는 선택한 모든 Peer의 적용 응답을 기다립니다. `timeout`은
 
 `timeout`은 대상 선택·그래프 생성·준비·적용을 합쳐 제한합니다. 생략하면 선택한 Peer 수 N에 따라 `2m + 5s × (ceil(N / 16) − 1)`로 계산합니다. 16개 이하는 `2m`, 500개는 `4m35s`, 1,000개는 `7m10s`입니다. 양수 timeout을 명시하면 그 값이 그대로 전체 상한이 됩니다. 기존 시나리오의 `timeout: 2m`도 자동으로 연장하지 않습니다. 선택 인원에 따른 기본값을 사용하려면 필드를 지우고, 그래프와 네트워크에 시간이 더 필요하면 더 긴 값을 지정하십시오.
 
-Peer 명령은 최대 16개를 동시에 실행하며 각 Peer의 동시 연결 시도는 최대 4개입니다. Controller는 일시적인 준비 실패만 같은 전체 제한시간 안에서 같은 생성 계획으로 재시도합니다. 적용은 자동 재시도하지 않습니다. 개별 요청 제한시간과 재시도 조건·간격은 [토폴로지 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#topology-command)에 정의합니다.
+Peer 명령은 최대 16개를 동시에 실행하며 각 Peer의 동시 연결 시도는 최대 4개입니다. 실행 워커가 명령 전송 중 만료된 Agent 상태를 발견하면 Controller에서 인벤토리를 다시 읽고 Peer ID와 세대, Agent 가용성을 재확인합니다. Controller는 일시적인 준비 실패만 같은 전체 제한시간 안에서 같은 생성 계획으로 재시도합니다. 적용은 자동 재시도하지 않습니다. 개별 요청 제한시간과 재시도 조건·간격은 [토폴로지 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#topology-command)에 정의합니다.
 
 모든 대상의 준비 응답을 받은 뒤에만 적용을 시작합니다. 각 Peer는 정확한 이웃을 다시 검사하고 한 번의 Router 작업에서 설치와 메시 동결을 수행합니다. 지정 토픽을 교체하며 다른 기존 토픽의 멤버십은 유지한 채 함께 동결합니다. 기존 degree·score·backoff 선택 규칙으로 다른 그래프를 만들지 않습니다. Direct peer, blacklist·filter로 거절한 이웃과 mesh 미지원 프로토콜은 거부합니다.
 
@@ -389,11 +391,11 @@ Peer 명령은 최대 16개를 동시에 실행하며 각 Peer의 동시 연결 
 
 Phase 목록이 자연스럽게 끝났을 때 background job을 처리하는 방식은 최상위 `onExit`으로 결정합니다. 기본값 `cancel`은 남은 job을 취소하고 종료될 때까지 기다리며 `onExit: drain`은 자연 완료를 기다립니다. 이후 모든 Run은 Peer 생성 차단·제거, 최종 telemetry 수신 확인과 Run 프로세스 회수를 수행합니다. 자연 종료한 단일 Run과 배치 마지막 회차에도 적용합니다. `onExit`은 job 정책이며 Peer 유지 옵션이 아닙니다. 명시적인 `stop-all`은 Run 안에서 새 generation으로 진행할 때도 사용할 수 있습니다. 이는 YAML phase의 `repeat`와 별개입니다.
 
-`jobShutdownTimeout`의 기본값은 `3m`입니다. 사용자 또는 API 요청이 scenario를 취소하거나 phase 또는 background job이 실패하면 Controller는 남은 job을 취소하고 이 제한 안에서 종료를 기다린 뒤, 모든 Agent에 현재 generation까지 generation fence를 설정하고 Peer를 정리하도록 요청합니다. 명시적인 `stop-all`도 같은 제한 시간 내 job 종료를 적용하고 job 추적 상태를 초기화한 뒤 현재 run generation을 fence로 설정합니다. Agent는 일치하는 컨테이너를 종료하기 전에 단조 증가하는 fence를 기록합니다. 따라서 generation N의 늦은 create는 fence보다 먼저 완료되어 cleanup에 포함되거나, generation이 fence 이하이므로 거부됩니다. `stop-all`이 성공하면 scenario는 generation N+1로 진행하므로 이후 phase에서 같은 run ID로 새 노드를 만들고 job ID도 다시 사용할 수 있습니다.
+`jobShutdownTimeout`의 기본값은 `3m`입니다. 사용자 또는 API 요청이 scenario를 취소하거나 phase 또는 background job이 실패하면 Controller는 남은 job을 취소하고 이 제한 안에서 종료를 기다린 뒤, 모든 Agent에 현재 generation까지 generation fence를 설정하고 Peer를 정리하도록 요청합니다. 명시적인 `stop-all`도 같은 제한 시간 내 job 종료를 적용하고 job 추적 상태를 초기화한 뒤 현재 run generation을 fence로 설정합니다. Agent는 일치하는 컨테이너를 종료하기 전에 단조 증가하는 fence를 기록합니다. 따라서 generation N의 늦은 create는 fence보다 먼저 완료되어 cleanup에 포함되거나, generation이 fence 이하이므로 거부됩니다. `repeat`로 반복하는 경우를 포함하여 `stop-all`이 한 번 성공할 때마다 scenario는 generation N+1로 진행하므로 이후 phase에서 같은 run ID로 새 노드를 만들고 job ID도 다시 사용할 수 있습니다.
 
 Peer 정리와 상태 갱신은 하나의 제한 시간을 사용하며 제거 성공 후 같은 길이의 새 제한 안에서 최종 telemetry를 수집합니다. Job 종료·Peer 정리·최종 수집은 별도 제한을 사용하고 상위 호출자의 기한도 적용합니다. 최종 전달·관측·journal과 요약 봉인·정상 워커 회수는 하나의 절대 마무리 기한을 공유합니다. 영구 부모 프로세스는 실행이 정상 종료할 때도 이 기한을 감시하며 진행 보고나 후속 인벤토리 동기화가 기한을 연장하지 않습니다. 인벤토리 동기화와 관측·요약·인덱스 재구축의 저장 잠금 대기는 호출자에게 남은 기한을 따릅니다. 시간 초과 시 관측 임시 파일을 회수하기 전에 프로세스 종료를 시작합니다. 실행 중 callback이나 멈춘 I/O가 있으면 실제 완료까지 다음 작업의 장벽을 유지합니다. 재시도·이어하기도 이전 시도의 정리와 로그 수집을 분리합니다. 제거·전달·프로세스 작업 종료 근거가 없으면 다음 작업을 막습니다. 수신 확인 규칙은 [Agent drain API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#내부-cluster-endpoint)를 따릅니다.
 
-`wait-ready`는 실패, 종료 중, 종료된 노드를 포함하여 현재 run generation에서 조건에 맞는 전체 cohort를 검사하며 이전 generation의 노드는 무시합니다. cohort에 실패한 노드가 하나라도 있으면 barrier는 성공하지 않으며, 준비 상태로 보고된 노드도 해당 Agent가 online일 때만 ready 수에 포함됩니다. 이 cohort 역시 지금까지 관측된 노드로만 구성되므로 `await: false` join 다음의 `wait-ready`에는 `jobs: [job-id]` 또는 `minCount` 중 하나가 필요합니다. `jobs`는 지정 producer job이 완료된 뒤 readiness를 검사합니다. `minCount`는 producer를 계속 실행하면서 일부만 생성된 그룹이 준비율을 너무 일찍 만족하지 못하게 합니다.
+`wait-ready`는 실패, 종료 중, 종료된 노드를 포함하여 현재 run generation에서 조건에 맞는 전체 cohort를 검사하며 이전 generation의 노드는 무시합니다. cohort에 실패한 노드가 하나라도 있으면 barrier는 성공하지 않으며, 준비 상태로 보고된 노드도 해당 Agent가 online일 때만 ready 수에 포함됩니다. 이 cohort에는 지금까지 관측된 노드만 들어갑니다. 대기 조건의 `group`과 `type`에 모두 맞는 background join이 남아 있으면 해당 job ID를 모두 `jobs`에 지정하거나 `minCount`를 설정하십시오. 그룹이나 타입을 생략하면 그 필드의 모든 값이 일치합니다. `jobs`는 지정 producer job이 완료된 뒤 readiness를 검사합니다. `minCount`는 producer를 계속 실행하면서 일부만 생성된 그룹이 준비율을 너무 일찍 만족하지 못하게 합니다.
 
 | `parallel` | `await` | 동작 |
 |---|---|---|

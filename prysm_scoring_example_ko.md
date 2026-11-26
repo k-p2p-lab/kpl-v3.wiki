@@ -4,19 +4,19 @@
 
 [문서 안내](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index_ko) · [소스 저장소](https://github.com/k-p2p-lab/kpl-v3)
 
-[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-churn-prysm-block.yaml)은 boot 10개, warm-up 5분, 4KiB의 기본 실험을 확장하여 세 그룹에서 동시에 churn을 실행합니다. 모든 worker가 `kpl/prysm/beacon_block` 토픽을 공유하며 발행 그룹을 돌아가면서 선택합니다.
+[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-churn-prysm-block.yaml)은 boot 10개를 시작하고 5분간 준비한 뒤 발행하며, 세 그룹에서 동시에 churn을 실행합니다. 모든 worker가 `kpl/prysm/beacon_block` 토픽을 공유하며 발행 그룹을 돌아가면서 선택합니다.
 
 ## 그룹과 실행 순서
 
 | 그룹/profile | 송신 P2P 지연 | Jitter | 패킷 손실 | 총 join 예산 | 평균 join 간격 |
 |---|---:|---:|---:|---:|---:|
-| `delay-low` | 25ms | 2ms | 0.5% | 3,334 | 0.3s |
-| `delay-medium` | 100ms | 2ms | 0.5% | 3,333 | 0.3s |
-| `delay-high` | 250ms | 2ms | 0.5% | 3,333 | 0.3s |
+| `delay-low` | 25ms | 2ms | 0.5% | 3,334 | 1s |
+| `delay-medium` | 100ms | 2ms | 0.5% | 3,333 | 1s |
+| `delay-high` | 250ms | 2ms | 0.5% | 3,333 | 1s |
 
 Worker profile 사이에서는 지연만 다릅니다. Balanced 배치로 각 그룹을 가용 Agent에 분산하므로 그룹이 특정 물리 서버를 뜻하지 않습니다. `scope: p2p`는 DHT를 포함한 송신 P2P TCP에 적용하고 Controller HTTP·telemetry는 제외합니다. 표의 지연은 송신 측 설정값으로 RTT가 아니며, 패킷 손실률도 애플리케이션 미도달률과 다릅니다.
 
-공통 수명은 Pareto `xm: 120s`, `alpha: 2.5`로 평균 **200초**입니다. 순차 producer 세 개가 평균 `0.3s` 지수분포 간격을 누적한 예약 시각에 따라 실행되어 이론상 전체 속도는 **초당 약 10개**입니다. 요청 처리 시간은 간격 안에 포함되며, 용량 대기로 늦어진 작업은 누락 없이 순서대로 따라잡습니다. 이론적 정상 상태는 **그룹당 약 667개, 전체 worker 약 2,000개 + boot 10개**입니다. 동시 실행 상한이나 실측 용량 보장이 아닙니다. 수명은 컨테이너 생성 성공부터 시작하여 startup 시간도 포함합니다.
+공통 수명은 Pareto `xm: 120s`, `alpha: 2.5`로 평균 **200초**입니다. 순차 producer 세 개가 평균 `1s` 지수분포 간격을 누적한 예약 시각에 따라 실행되어 이론상 전체 속도는 **초당 약 3개**입니다. 요청 처리 시간은 간격 안에 포함되며, 용량 대기로 늦어진 작업은 누락 없이 순서대로 따라잡습니다. 이론적 정상 상태는 **그룹당 약 200개, 전체 worker 약 600개 + boot 10개**입니다. 동시 실행 상한이나 실측 용량 보장이 아닙니다. 수명은 컨테이너 생성 성공부터 시작하여 startup 시간도 포함합니다.
 
 **여유 슬롯 40개로는 이 속도를 유지할 수 없습니다.** 기대 모집단보다 여유 있게 용량을 준비하고 호스트 부하를 확인하거나, 공통 `&churn` 간격을 조정하십시오. 평균 `10s`이면 worker 기대값 60개 + boot 10개, `30s`이면 worker 20개 + boot 10개입니다. 나머지 job도 이 값을 상속합니다. 용량 대기는 실제 도착률과 그룹 비율을 바꿀 수 있습니다. 10,000회는 세 그룹을 합한 예산입니다.
 
@@ -24,10 +24,10 @@ Worker profile 사이에서는 지연만 다릅니다. Balanced 배치로 각 �
 2. `churn-low`, `churn-medium`, `churn-high`를 `await: false`로 시작합니다. 각 job 내부는 `parallel: false`로 간격을 유지합니다. 세 실행은 겹치지만 첫 join을 같은 시각에 맞추는 barrier는 아닙니다.
 3. 공통 topic discovery와 GossipSub overlay에 참여하며 5분간 warm-up합니다. 이미 종료된 노드도 포함하는 누적 churn 그룹에는 readiness barrier를 적용하지 않습니다.
 4. **저지연 → 중지연 → 고지연**을 10회 순환하여 총 30 round를 실행합니다. 매 round는 해당 그룹의 조건에 맞는 publisher를 중복 없이 최대 10개 선택합니다. 그룹당 최대 100회이며 실제 성공은 churn으로 줄어들 수 있습니다. `group`은 발행자만 제한하고 다른 그룹의 구독자를 제외하지 않습니다.
-5. 원본처럼 4,096바이트 envelope, 수신 기한 `1s`, round 내부 평균 `1s` 지수분포 간격을 사용합니다. Round 사이에는 총 29번의 명시적 `10s` 대기를 두어 후보가 없어도 시간을 보냅니다.
+5. 200,000바이트 envelope, 수신 기한 `1s`, round 내부 평균 `12s` 지수분포 간격을 사용합니다. Round 사이에는 총 29번의 명시적 `10s` 대기를 두어 후보가 없어도 시간을 보냅니다.
 6. 마지막 30초 동안 더 수집한 뒤 `stop-all`로 남은 job을 취소하고 이 run의 Peer를 정리합니다. Churn은 유한한 join 예산이 남아 있는 동안 계속됩니다.
 
-매번 10개를 선택할 때 기본 시간은 `300 + 30×9 + 29×10 + 30 = 890초`, **약 14분 50초**이며 bootstrap·요청·정리 시간이 추가됩니다. 요청이 느리면 실행이 길어져 join 예산이 먼저 소진될 수도 있습니다. 원본의 전체 모집단 무작위 발행자 선택을 그룹별 동일 round 예산으로 바꿨습니다. [스케줄링·측정 상세](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_publish_example_ko)를 참고하십시오.
+매번 10개를 선택할 때 기본 시간은 `300 + 30×9×12 + 29×10 + 30 = 3,860초`, **약 64분 20초**이며 bootstrap·요청·정리 시간이 추가됩니다. 설정한 평균 도착률이면 약 56분에 그룹별 join 예산을 소진하므로 후반 round에서 발행자가 줄어들 수 있습니다. 원본의 전체 모집단 무작위 발행자 선택을 그룹별 동일 round 예산으로 바꿨습니다. [스케줄링·측정 상세](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_publish_example_ko)를 참고하십시오.
 
 ## Prysm 스코어 기준
 

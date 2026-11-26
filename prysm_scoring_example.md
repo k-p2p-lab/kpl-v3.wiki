@@ -4,19 +4,19 @@
 
 [Documentation index](https://github.com/k-p2p-lab/kpl-v3/wiki/documentation_index) · [Source repository](https://github.com/k-p2p-lab/kpl-v3)
 
-[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-churn-prysm-block.yaml) extends the baseline 10-boot, 5-minute warm-up, 4-KiB experiment with three concurrent churn jobs. All workers share `kpl/prysm/beacon_block`; publisher cohorts rotate while all three cohorts receive messages.
+[`examples/swarm-churn-prysm-block.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/swarm-churn-prysm-block.yaml) starts ten boot Peers, warms up for five minutes and runs three concurrent churn jobs. All workers share `kpl/prysm/beacon_block`; publisher cohorts rotate while all three cohorts receive messages.
 
 ## Cohorts and scheduling
 
 | Group/profile | Outbound P2P delay | Jitter | Packet loss | Total join budget | Mean join interval |
 |---|---:|---:|---:|---:|---:|
-| `delay-low` | 25ms | 2ms | 0.5% | 3,334 | 0.3s |
-| `delay-medium` | 100ms | 2ms | 0.5% | 3,333 | 0.3s |
-| `delay-high` | 250ms | 2ms | 0.5% | 3,333 | 0.3s |
+| `delay-low` | 25ms | 2ms | 0.5% | 3,334 | 1s |
+| `delay-medium` | 100ms | 2ms | 0.5% | 3,333 | 1s |
+| `delay-high` | 250ms | 2ms | 0.5% | 3,333 | 1s |
 
 Only delay differs between worker profiles. Balanced placement spreads each cohort across available Agents, so cohorts are not physical hosts. Network shaping covers outbound P2P TCP, including DHT, and excludes Controller HTTP/telemetry. Configured egress delays are not RTTs, and packet loss is not application delivery loss.
 
-Pareto lifetime `xm: 120s`, `alpha: 2.5` has mean **200s**. The three sequential producers use exponential mean `0.3s` gaps, preserving an ideal aggregate rate of **10 joins/s** on the cumulative arrival schedule. Request processing consumes the sampled intervals; capacity stalls can still delay arrivals, which catch up in order without being skipped. The stationary expectation is **667 workers/cohort, about 2,000 workers plus 10 boots**. This is not a concurrency cap or measured capacity guarantee. Lifetime includes startup after successful container creation.
+Pareto lifetime `xm: 120s`, `alpha: 2.5` has mean **200s**. The three sequential producers use exponential mean `1s` gaps, preserving an ideal aggregate rate of **3 joins/s** on the cumulative arrival schedule. Request processing consumes the sampled intervals; capacity stalls can still delay arrivals, which catch up in order without being skipped. The stationary expectation is **200 workers/cohort, about 600 workers plus 10 boots**. This is not a concurrency cap or measured capacity guarantee. Lifetime includes startup after successful container creation.
 
 **40 free slots cannot sustain this rate.** Provision headroom and measure host load, or change the shared `&churn` interval: mean `10s` gives an ideal 60 workers plus 10 boots; mean `30s` gives 20 workers plus 10 boots. Aliases inherit this setting. Capacity waiting can distort arrival rates and cohort balance. The three budgets sum to 10,000; they are not 10,000 each.
 
@@ -24,10 +24,10 @@ Pareto lifetime `xm: 120s`, `alpha: 2.5` has mean **200s**. The three sequential
 2. Start `churn-low`, `churn-medium`, and `churn-high` with `await: false`. Each job is sequential internally (`parallel: false`); the three executions overlap without a barrier synchronizing their first joins.
 3. Warm up for 5 minutes. Workers use the common Controller topic-discovery registry and GossipSub overlay. Do not wait for readiness of historical churn cohorts, which include expired nodes.
 4. Run 30 publish rounds, rotating **low → medium → high** ten times. Each round randomly selects up to ten distinct eligible publishers within its cohort. Each cohort gets at most 100 operations; churn can reduce successful publications. `group` filters publishers, not subscribers.
-5. Preserve 4,096-byte envelope payloads, `1s` delivery windows, exponential mean `1s` intra-round gaps, and 29 explicit `10s` inter-round waits. Empty cohorts still get the explicit wait.
+5. Use 200,000-byte envelope payloads, `1s` delivery windows, exponential mean `12s` intra-round gaps, and 29 explicit `10s` inter-round waits. Empty cohorts still get the explicit wait.
 6. Collect for another 30 seconds, then `stop-all` cancels remaining jobs and removes this run's peers. Churn continues while its finite join budgets last.
 
-With ten publishers every round, nominal waiting time is `300 + 30×9 + 29×10 + 30 = 890s`, **14m50s**, plus bootstrap, requests, and cleanup. Slow requests can extend the run and exhaust join budgets earlier. Publisher rotation replaces the baseline pooled random selection with equal per-cohort round budgets. See [scheduling and measurement details](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_publish_example).
+With ten publishers every round, nominal waiting time is `300 + 30×9×12 + 29×10 + 30 = 3,860s`, **64m20s**, plus bootstrap, requests, and cleanup. At the nominal join rate, each cohort uses its budget after about 56 minutes. Later rounds can therefore have fewer publishers. Publisher rotation replaces the baseline pooled random selection with equal per-cohort round budgets. See [scheduling and measurement details](https://github.com/k-p2p-lab/kpl-v3/wiki/churn_publish_example).
 
 ## Prysm baseline
 
