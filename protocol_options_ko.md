@@ -64,9 +64,10 @@ gossipsub:
   params:
     hopwaveFactor: 0.5
     hopwaveInterval: 3
+    hopwaveStart: crest
 ```
 
-Peer adapter는 서드파티 Go API의 `WithHopwavePublish(true)`로 기능을 켜고 파라미터를 `GossipSubParams.HopwaveFactor`와 `HopwaveInterval`에 연결합니다. `WithHopwave()`는 메타정보만 활성화합니다. Go 식별자는 `hopwave`를 한 단어로 쓰며 공개 이름에 필요한 첫 글자만 대문자로 표기합니다.
+Peer는 서드파티 Go API의 `WithHopwavePublish(true)`로 기능을 켭니다. `GossipSubParams`에 `HopwaveFactor`와 `HopwaveInterval`을 설정하고, `hopwaveStart`가 `crest`이면 `HopwaveCrestStart`를 켭니다. `WithHopwave()`는 메타정보만 활성화합니다. Go 식별자는 `hopwave`를 한 단어로 쓰며 공개 이름에 필요한 첫 글자만 대문자로 표기합니다.
 
 전체 [HopWave 시나리오](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/hopwave.yaml)는 Swarm에서 실행합니다. `kpl scenario validate --scenario examples/hopwave.yaml`로 검증하십시오.
 
@@ -74,8 +75,11 @@ Peer adapter는 서드파티 Go API의 `WithHopwavePublish(true)`로 기능을 �
 |---|---|---|
 | `hopwaveFactor` | `1` | `[0, 1]`의 유한한 비율. 전체 전송 사이에는 무작위로 섞은 후보에서 `floor(유효 대상 수 × 비율)`개를 선택합니다. 양수 비율은 후보가 있으면 최소 하나를 선택합니다. 0은 전체 전송 사이의 eager 전달을 끕니다. |
 | `hopwaveInterval` | `1` | `[1, 2147483647]`의 정수. 전체 전송 사이의 hop 단계 수이며 실제 시간이나 heartbeat 주기와 독립적입니다. |
+| `hopwaveStart` | `trough` | Peer 기동 시 설정합니다. 이 Peer가 발행하는 메시지의 첫 송신을 `crest` 또는 `trough`로 시작합니다. |
 
-새 발행은 카운터 0으로 시작합니다. 각 송신은 캐시에 보존한 수신 카운터에서 한 단계 진행하고 설정한 주기에 도달하면 0으로 되돌립니다. 송신 카운터가 0이면 유효한 발행 대상 전체에 보내며 나머지 값에서는 비율을 적용합니다. 기존 발신자·원저자 제외와 protocol·score·IDONTWANT 규칙을 적용한 뒤 direct peer와 flood-publish 대상에도 선택을 적용합니다. IWANT 응답은 비율 선택을 거치지 않으며 기존 요청 자격과 재전송 한도를 유지합니다. 활성화만 하고 조정하지 않으면 기본 `1`/`1`이 전체 전송을 유지합니다.
+발행자의 첫 송신을 1홉으로 셉니다. `hopwaveInterval: 3`일 때 `crest`는 **C–T–T–C–T–T–C…**, `trough`는 **T–T–C–T–T–C…** 순서로 전파합니다. 지원하는 모든 시나리오 버전에서 `hopwaveStart`를 생략하면 `trough`를 사용합니다. 주기가 1이면 어느 설정에서나 모든 홉이 Crest입니다.
+
+Crest에서는 송신 카운터가 0이고 유효한 대상 전체를 eager 전송 대상으로 선택합니다. Trough에서는 송신 카운터가 양수이고 전달 비율로 대상을 선택합니다. 중계 Peer는 수신한 카운터를 한 단계 진행시키고 주기에 도달하면 0으로 되돌립니다. 따라서 중계 Peer의 시작 설정이 달라도 발행자가 시작한 주기를 이어갑니다. 기존 발신자·원저자 제외와 protocol·score·IDONTWANT 규칙을 적용한 뒤 direct peer와 flood-publish 대상에도 선택을 적용합니다. IWANT 응답은 송신 카운터를 담고 비율 선택을 거치지 않으며 기존 요청 자격과 재전송 한도를 따릅니다. 활성화만 하고 조정하지 않으면 기본 `1`/`1`이 전체 전송을 유지합니다.
 
 일반 발행 전달은 `eager-push`, IWANT 응답은 `lazy-pull`을 보고합니다. 송신용 복사본을 사용하므로 구독자·캐시의 수신 값·대기 중인 push는 유지되며 반복 pull 응답도 카운터를 누적하지 않습니다. 누락·음수·overflow 카운터는 unknown을 유지하고 전체 발행 전달을 사용합니다.
 

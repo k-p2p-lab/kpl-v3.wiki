@@ -64,9 +64,10 @@ gossipsub:
   params:
     hopwaveFactor: 0.5
     hopwaveInterval: 3
+    hopwaveStart: crest
 ```
 
-The Peer adapter enables the vendored Go API with `WithHopwavePublish(true)` and maps the parameters to `GossipSubParams.HopwaveFactor` and `HopwaveInterval`. `WithHopwave()` enables metadata alone. Go identifiers treat `hopwave` as one word, with an initial capital where required for exported names.
+The Peer adapter enables the vendored Go API with `WithHopwavePublish(true)`. It sets `HopwaveFactor` and `HopwaveInterval` on `GossipSubParams` and enables `HopwaveCrestStart` when `hopwaveStart` is `crest`. `WithHopwave()` enables metadata alone. Go identifiers treat `hopwave` as one word, with an initial capital where required for exported names.
 
 The complete [HopWave scenario](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/hopwave.yaml) runs on Swarm. Validate it with `kpl scenario validate --scenario examples/hopwave.yaml`.
 
@@ -74,8 +75,11 @@ The complete [HopWave scenario](https://github.com/k-p2p-lab/kpl-v3/blob/master/
 |---|---|---|
 | `hopwaveFactor` | `1` | Finite fraction in `[0, 1]`. Between full waves, select `floor(eligible recipients × factor)` shuffled recipients; a positive factor selects at least one when candidates exist. Zero disables eager forwarding between full waves. |
 | `hopwaveInterval` | `1` | Integer in `[1, 2147483647]`. Hop steps between full waves; independent of wall-clock time and heartbeat intervals. |
+| `hopwaveStart` | `trough` | At Peer startup, choose `crest` or `trough` for the first outgoing hop of each message this Peer publishes. |
 
-New publications seed the counter at zero. Each outgoing transmission advances the cached arrival counter once; reaching the configured interval resets it to zero. A zero outgoing counter sends to all eligible publication recipients, while other values use the factor. Selection includes direct peers and flood-publish targets after the existing sender/author exclusions and protocol/score/IDONTWANT rules. IWANT replies bypass the factor and keep normal request eligibility and retransmission limits. Defaults `1`/`1` preserve full forwarding when enabled without tuning.
+Count the publisher's first transmission as hop 1. With `hopwaveInterval: 3`, `crest` produces **C–T–T–C–T–T–C…** and `trough` produces **T–T–C–T–T–C…**. Omitting `hopwaveStart` selects `trough` in every supported scenario version. With interval 1, every hop is a Crest in either mode.
+
+On a Crest the outgoing counter is zero and the Peer selects all eligible recipients for eager forwarding. On a Trough the outgoing counter is positive and the Peer selects recipients using the forwarding factor. Each forwarding Peer advances the received counter once and wraps it to zero at the interval, continuing the publisher's wave even when its own start setting differs. Selection includes direct peers and flood-publish targets after the existing sender/author exclusions and protocol/score/IDONTWANT rules. IWANT replies carry the outgoing counter, bypass the forwarding factor and keep the usual request eligibility and retransmission limits. Defaults `1`/`1` preserve full forwarding when enabled without tuning.
 
 Normal publication forwarding reports `eager-push`; IWANT responses report `lazy-pull`. Outgoing copies leave subscribers, cached arrivals and queued pushes unchanged, and repeated pull replies do not accumulate the counter. Missing, negative or overflowing counters remain unknown and use full publication forwarding.
 
