@@ -36,7 +36,7 @@ Version 3의 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/scenar
 | `seenMessagesTTL` | PubSub seen-message cache 보존 시간. 라이브러리 기본 `2m`이며 score 전달 기록 TTL과 구분합니다. |
 | `seenMessagesStrategy` | `first-seen`(라이브러리 기본) 또는 `last-seen` cache 만료 전략. |
 | `messageId` | `default`는 author·sequence, `sha256`은 메시지 데이터 hash, `topic-sha256`은 길이를 앞에 붙인 topic과 데이터의 hash를 사용합니다. 내용이 같은 raw 발행은 같은 PubSub 메시지로 합쳐질 수 있습니다. |
-| `scoreInspectInterval` | 점수 관측 주기입니다. 스코어링을 명시적으로 켜면 기본값은 `1s`이며 `0s`는 관측을 끕니다. 이 필드만으로 스코어링을 켜지 않습니다. 관측 중인 Peer는 정상 종료 시 진행 중인 콜백과 마지막 점수 표본 처리가 끝나기를 기다린 후 전송 큐를 닫습니다. 대기 시간은 PubSub 종료 기한 5초에 포함됩니다. 강제 종료 시에는 마지막 표본이 누락될 수 있습니다. |
+| `scoreInspectInterval` | 점수 관측 주기입니다. 스코어링을 명시적으로 켜면 기본값은 `1s`이며 `0s`는 관측을 끕니다. 이 필드만으로 스코어링을 켜지 않습니다. 관측 중인 Peer는 정상 종료 시 진행 중인 콜백과 마지막 점수 표본 처리가 끝나기를 기다린 후 전송 큐를 닫습니다. 대기 시간은 PubSub 종료 기한 5초에 포함됩니다. 기한이 지났을 때도 끝나지 않은 콜백이 있는 경우에만 시간 초과로 처리합니다. 강제 종료 시에는 마지막 표본이 누락될 수 있습니다. |
 
 GossipSub mesh parameter, HopWave, mesh freeze, 활성 scoring, flood 발행, peer exchange, direct peer와 PeerGater는 GossipSub router에 적용됩니다. FloodSub는 mesh feature 없는 사용자 지정 protocol ID를 사용할 수 있으며 RandomSub는 사용자 지정 protocol 목록을 지원하지 않습니다. 공통 filter, validator, message ID, publication과 discovery 정책은 공통 PubSub API를 사용합니다.
 
@@ -298,7 +298,7 @@ Scoring은 계속 명시적으로 활성화해야 합니다(`gossipsub.score.ena
 | Topic cap | 모든 topic 기여도를 합산한 뒤의 상한 조정값. 상한에 걸리지 않으면 0. |
 | Total | 같은 측정 쌍에 대한 실제 router 총점. |
 
-Topic 항목은 점수를 매기는 topic 전체를 합산합니다. 가중치가 0이면 측정된 0이며, 측정 누락·inspection 비활성은 빈 구간입니다. Router inspector와 동일하게 연결 해제 후 보존 중인 상대 Peer 점수도 포함합니다. P3는 prune 후에도 활성 상태일 수 있으며, P3b는 상한이 적용된 총점에서 정확히 역산할 수 없습니다. 고정한 libp2p-pubsub 소스에 [점수 관측 확장](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)을 적용하여 실제 활성 flag·누적 counter·snapshot 시각을 제공합니다. Router의 점수·감쇠·라우팅 산식은 유지하며, 늦게 실행된 callback이 최신 측정을 되돌리지 못하도록 합니다.
+각 관측에서 P5 애플리케이션 점수와 P6 IP colocation factor는 라우터가 해당 총점 계산에 사용한 값을 그대로 씁니다. Topic 항목은 점수를 매기는 topic 전체를 합산합니다. 가중치가 0이면 측정된 0이며, 측정 누락·inspection 비활성은 빈 구간입니다. Router inspector와 동일하게 연결 해제 후 보존 중인 상대 Peer 점수도 포함합니다. P3는 prune 후에도 활성 상태일 수 있으며, P3b는 상한이 적용된 총점에서 정확히 역산할 수 없습니다. 고정한 libp2p-pubsub 소스에 [점수 관측 확장](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)을 적용하여 실제 활성 flag·누적 counter·snapshot 시각을 제공합니다. Router의 점수·감쇠·라우팅 산식은 유지하며, 늦게 실행된 callback이 최신 측정을 되돌리지 못하도록 합니다.
 
 Inspection마다 관측 Peer당 `peer_score` 이벤트 하나에 유효한 상대 Peer들의 항목별 count/mean/min/max를 기록합니다. 개별 상대 Peer·topic 행렬은 직렬화하지 않아 관측자·상대·topic 조합 수만큼 이벤트 크기가 늘어나지 않도록 합니다. 기존 telemetry 버퍼·유실 보고와 로컬 우선 결과 저장을 따릅니다. Node 상태에는 최신 `scoreSample`도 보고하며, Controller는 기존 5초 관측 주기에 측정 쌍 수로 가중한 그룹 통계를 `observations.jsonl`에 기록합니다. `max(30초, inspection 간격 × 2 + 5초)`보다 오래된 표본은 제외합니다. 그룹은 평가받는 상대가 아닌 **관측자** 기준입니다.
 
@@ -384,7 +384,7 @@ Connector 블록이 없으면 libp2p 기본 connector를 사용합니다. Routin
 | 필드 | 동작 |
 |---|---|
 | `readinessMinPeers` | Payload·timestamp 생성 전에 검사하는 0 이상 최소 `pubsub.ListPeers(topic)` 수. 알려진 원격 topic Peer 수이며 upstream `MinTopicSize`의 mesh 조건이나 수렴 보장이 아닙니다. |
-| `readinessTimeout` | 최대 `10s`인 선택적 양수 timeout. `readinessMinPeers`가 필요하며 전체 발행 요청 예산 안에서 적용합니다. |
+| `readinessTimeout` | 최대 `10s`인 선택적 양수 시간입니다. `readinessMinPeers`가 필요합니다. 라우터가 연결된 토픽 Peer 수를 집계하는 대기 시간도 포함하며 전체 발행 요청 기한 안에서 적용합니다. |
 | `local` | 기본 false. True는 local publication을 요청하고 원격 readiness 검사를 건너뛰며 해당 발행을 원격 세션 전달 지표에서 제외합니다. |
 | `validatorData` | 프로세스 내부 map. 지원하는 `result`는 accept/reject/ignore이며 `useValidatorData`인 validator가 필요합니다. P2P wire에 직렬화하지 않습니다. |
 | `author` | 같은 identity 필드를 사용하는 발행별 author override. Private key와 signing 정책이 필수이며 `noAuthor` 또는 `local: true`와 함께 사용할 수 없습니다. |

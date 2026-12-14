@@ -416,6 +416,8 @@ v2 호환을 위해 `interval`을 생략한 `publish` phase에는 특수 기본�
 
 수명 만료는 컨테이너 생성 성공 직후 기록한 단조 시계를 기준으로 계산합니다. Agent metadata 잠금이나 타이머 goroutine 실행을 기다리는 시간도 sample된 수명에 포함됩니다. 이미 지난 마감은 대기 코드가 실행되는 즉시 종료를 요청하지만, CPU 경합과 cleanup 때문에 실제 제거는 늦어질 수 있습니다. 프로세스 취소 시 타이머를 해제하고, 이미 취소된 프로세스에는 수명 종료를 다시 호출하지 않습니다.
 
+실행 중인 Peer의 수명이 끝나면 [컨테이너의 정상 종료](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#장애업데이트종료)를 요청합니다. 제거가 확인될 때까지 슬롯을 사용하므로 이탈과 합류가 겹치는 시간을 고려해 용량을 정하십시오.
+
 ```yaml
 phases:
   - name: background churn

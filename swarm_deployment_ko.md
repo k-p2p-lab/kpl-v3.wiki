@@ -503,6 +503,14 @@ Run-process Agent는 중단된 daemon create의 결과를 확인하지 못하면
 
 Peer 프로세스의 결과와 컨테이너 정리는 별도로 취급합니다. 원래의 시작 실패나 비정상 종료는 이후 제거에 성공해도 오류와 함께 `failed`로 유지합니다. 정상 중지에서 컨테이너 제거만 실패했다면 제거 확인 후 `stopped`로 복구할 수 있습니다. 제거에 실패하면 사용 중 용량과 미완료 정리를 유지하며, 제거가 확인되어야 용량을 반환합니다. 따라서 정리 성공만으로 Peer 프로세스나 실험의 성공을 확정할 수는 없습니다.
 
+Agent는 정확한 컨테이너 ID로 [Peer 컨테이너의 종료를 기다립니다](https://github.com/moby/moby/blob/v28.1.1/api/swagger.yaml#L8573-L8615). 종료 대기 또는 중지 요청 중 연결이 끊기거나 Engine이 HTTP 500, 502, 503, 504를 반환하면 기존 기한 안에서 250ms 후 해당 요청을 한 번 더 보냅니다. 취소되거나 권한 오류가 발생하면 대기를 바로 끝냅니다.
+
+중지 요청으로 종료 대기가 취소되거나 Engine에서 종료를 확인할 수 없으면 Agent는 Docker에 같은 컨테이너의 중지를 요청합니다. 종료 유예 시간은 35초입니다. Peer는 이 시간 동안 콜백을 마치고 대기 중인 telemetry를 보낼 수 있습니다. 시작 도중 요청에 따라 취소된 경우는 정상 중지로 처리합니다. 별도의 종료 오류가 함께 있으면 0이 아닌 종료 코드를 반환합니다.
+
+Docker Engine 중지 요청과 종료 코드 확인에는 2분의 제거 시간 중 최대 40초를 사용합니다. 중지에 성공했거나 이미 정지된 컨테이너라면 제거 전에 최대 5초 동안 종료 코드를 확인합니다. 중지 요청이나 종료 코드 확인에 실패하면 Agent는 경고를 기록하고 강제 제거를 시도합니다. 시작 실패를 정리하거나 남은 컨테이너를 복구할 때도 강제 제거할 수 있습니다. [강제 제거](https://docs.docker.com/reference/cli/docker/container/rm/) 시 Agent가 아직 받지 못한 telemetry는 유실될 수 있습니다.
+
+Engine 중지 요청이나 후속 종료 코드 확인이 끝내 실패하면 `events.jsonl`에서 Agent의 `measurement_terminated` 이벤트에 `fields.peerShutdownUnconfirmed`가 있는지 확인합니다. 이 표시는 제거 전에 Agent가 Peer 종료를 확인하지 못했다는 뜻입니다. 예를 들어 컨테이너가 이미 제거된 경우 Docker가 중지 요청에 `404`를 반환할 수 있습니다. Peer가 직접 보낸 `measurement_stop` 이벤트는 별도로 확인합니다.
+
 전체 철거와 비정상 서비스 복구에는 `kpl swarm remove`를 사용하십시오. Controller의 최종 telemetry 수집 성공을 서비스 삭제의 필수 조건으로 삼지는 않습니다. network-manager가 있으면 먼저 Manager·Agent 종료 확인을 시도하여 standalone gateway 제거 여부를 결정하며, 종료를 확인하지 못하면 앞의 제거 계약에 따라 gateway를 보존합니다. 실제 컨테이너 종료는 Docker가 설정된 종료 유예에 따라 처리합니다. 명령 성공은 Manager에 stack 서비스가 남지 않았다는 뜻이며, offline 호스트의 모든 컨테이너가 종료되었다는 뜻은 아닙니다. Agent 비정상 종료 후 standalone Peer가 남을 수 있으므로 해당 호스트를 점검하거나 같은 소유 범위로 재시작하여 회수하십시오. 계획된 종료라면 철거 전에 실험을 완료·취소하고 결과를 다운로드하십시오.
 
 SIGTERM을 받으면 Controller는 새 실험 수락을 중단하고 HTTP 연결, 실험 job, Peer 정리, 최종 telemetry 수집과 최종 상태 저장을 기다립니다. 기본 `jobShutdownTimeout: 3m`은 job 종료·Peer 정리·최종 수집에 각각 적용합니다. 최종 전달, observation, journal·summary 확정과 정상 Run 워커 회수는 최종 수집의 동일한 기한을 공유합니다. 실패한 워커의 복구는 Peer 정리와 최종 전달에 각각 별도 3분을 사용합니다. Stack은 취소·실패 워커 복구·최종 서비스 정리를 포함하도록 Controller 종료 유예를 `20m`로 설정합니다. 정상 종료는 검사가 끝나는 즉시 완료합니다. Agent에는 최대 175초의 Peer 정리, HTTP handler 종료와 제한된 telemetry drain을 포함하는 `4m`를 제공합니다. 시나리오의 `jobShutdownTimeout`을 늘리면 Controller 유예도 함께 늘리고 외부 서비스 관리자가 이 시간을 단축하지 않도록 하십시오. 이 제한은 협력적으로 처리하는 작업 예산이며, 멈춘 파일시스템 syscall을 Go context로 강제 취소하지는 못합니다.

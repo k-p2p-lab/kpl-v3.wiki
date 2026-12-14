@@ -273,6 +273,8 @@ Agent는 Run별 프로세스 수명을 지원하면 `runProcesses: true`를 추�
 
 `GET /api/v1/experiments`, Dashboard snapshot/SSE와 접수 응답(신규 제출·재시도·이어하기·추가 Run·동일 접수 키 재응답)의 실시간 experiment 객체에는 `timing`이 포함될 수 있습니다. 필드는 `estimatedFinishAt`(UTC), 음수가 아닌 `remainingSeconds`, `basis`(`scenario` 또는 `observed-runs`), `observedRuns`, `overdue`입니다. 그룹 예측이 가능한 진행 중인 반복 Run에는 `batchEstimatedFinishAt`, `batchRemainingSeconds`, `batchOverdue`도 포함됩니다(0·false인 선택 필드는 생략 가능). 이 그룹 예측은 실행 ID가 달라도 같은 `batchId`의 모든 대기·실행 구성원을 포함합니다. 예측 불가능한 구성원이 있으면 알려진 개별 예측은 유지하고 그룹 예측만 생략합니다. 대기 Run의 종료 시각에는 FIFO의 모든 선행 제출과 현재 실행에서 앞선 Run의 시간이 포함됩니다. 실행 ID로 과거 실패 시도와 새 실행을 구분합니다. 선행 작업의 시간이 불명확하거나 중지 중인 경우, 실제 정리·저장 공간 대기 중에는 영향을 받는 예측을 생략합니다. 완료·실패·취소된 Run이나 시간 정보가 부족한 경우 `timing`을 생략하며 결과 manifest에 저장하지 않습니다. 계산 방식과 불확실성은 [예상 종료 시각](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#예상-종료-시각)을 참고하십시오.
 
+신규 제출·재시도·이어하기·추가 실행의 접수 응답은 해당 워커가 준비를 시작하기 직전의 대기열 상태를 담습니다. 진행 중인 Run에 대해 같은 접수 키로 다시 요청하면 현재 상태를 반환합니다. 따라서 워커가 정리를 기다리는 동안 조회하거나 같은 키로 요청하면 접수 당시의 예상 종료 시각이 생략될 수 있습니다.
+
 중지 endpoint는 cleanup 완료 전, 취소 요청을 접수하면 `202`와 JSON `{"runId":"run-id","status":"stopping"}`을 반환합니다. Dashboard는 snapshot에서 실행·대기 중인 구성원이 없음을 확인할 때까지 해당 실행 또는 배치의 버튼을 **Stopping…**으로 비활성화하며, 접수 응답만으로 버튼을 다시 활성화하지 않습니다. `/api/v1/experiments` 또는 snapshot에서 최종 상태를 확인하십시오. 취소 handle이 더 이상 없는 run은 `404`입니다. 경량·기존 스트림 계약은 [Dashboard SSE](#dashboard-sse)를 참고하십시오. `/api/v1/events`는 현재 Controller 상태에서 가장 최근 event 최대 300개를 포함합니다.
 
 저장소 루트에서 실행합니다. 호스트는 `access`가 표시한 Controller 주소로 바꾸고, 먼저 [인증](#인증) 절차로 `KPL_COOKIE_JAR`를 생성하십시오.
@@ -498,7 +500,11 @@ Controller 확인 이후 백그라운드 작업은 최근 종료 기록 64개만
 
 Controller 확인·로컬 정리를 기다리는 종료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 새 Peer 생성은 `Retry-After: 1`과 함께 `503`을 반환합니다. 기존 Peer와 미전달 증거는 유지하고 Docker 제거 실패는 계속 용량을 점유합니다. 이력 조회·저장 I/O는 Agent 상태 잠금 밖에서 수행하며, 차단/이력 변경 번호를 재확인하여 디스크 조회와 정리가 교차할 때 오래된 생성 요청이 통과하지 못하게 합니다.
 
+Engine 중지 요청이나 후속 종료 코드 확인이 해당 재시도 후에도 실패하면 Agent는 노드의 `metadata.peerShutdownUnconfirmed`에 문자열 `"true"`를, `measurement_terminated`의 `fields.peerShutdownUnconfirmed`에 불리언 `true`를 기록합니다. 컨테이너가 이미 사라져 중지 요청에 `404`를 받고 종료 코드를 확인하지 못한 경우도 포함합니다. 저장된 종료 기록을 다시 보낼 때도 두 선택 필드를 유지합니다. 이 표시는 종료 결과를 확인하지 못했다는 뜻입니다. `cleanupComplete`는 제거 여부를 나타내며, 경고 표시가 없다는 사실만으로 telemetry가 전부 전달됐다고 판단할 수는 없습니다.
+
 telemetry 요청은 이벤트 5000개와 JSON 본문 10 MiB로 제한됩니다. Peer와 Agent는 이스케이프와 envelope를 포함한 인코딩 바이트 수로 batch를 나눕니다. 재시도에도 원본 순서와 이벤트 식별자를 유지합니다. 전송자는 수락된 앞부분을 제거한 후 나머지를 보냅니다.
+
+Peer는 telemetry 종료 처리에 20초를 사용합니다. 이미 전송 중인 요청은 원래 요청 제한인 5초와 남은 종료 시간 중 더 이른 기한까지 응답을 기다립니다. `204`를 받으면 다음 배치를 전송합니다. 종료 중 받은 `503`에도 `Retry-After`가 있으면 지정된 시각까지 재시도를 기다립니다. 응답과 재시도를 기다리는 시간은 모두 20초에 포함됩니다.
 
 요청 최상위의 `events`와 `agentId` 필드는 각각 한 번만 사용할 수 있습니다. Agent와 Controller는 대소문자만 다른 필드 이름도 같은 이름으로 봅니다. 중복되면 이벤트를 하나도 저장하지 않고 `400`을 반환합니다. 이 검사는 배치 최상위 필드에 적용합니다. 각 이벤트에는 별도의 `agentId`를 넣을 수 있습니다.
 
@@ -515,6 +521,8 @@ Spool 복구는 파일 위치/Run 인덱스와 최대 5,000개 / 직렬화 기�
 `POST /api/v1/nodes`의 입장 전 거절에는 `X-KPL-Admission-Retry: not-created`와 `Retry-After`를 붙입니다. Controller는 예약을 반환하고 해당 Agent를 잠시 제외한 뒤 시나리오 context 안에서 재시도합니다. 미지정 배치는 다른 Agent를 사용할 수 있고, 지정/single-agent 배치는 대상을 유지합니다. 순차 업데이트 중에는 기존 telemetry·종료 증거 적체 오류 두 종류도 `Retry-After`가 있을 때 인식합니다. 일반 503/timeout은 무조건 재배치하지 않습니다.
 
 새 spool은 4 MiB 목표 `.jsonl` 파일에 batch를 모으고 체크섬 ACK journal을 사용하며, 기존 `.json`도 복구합니다. `format-v2.json` 표식으로 구버전 Agent가 새 형식의 미전달 자료를 무시하지 못하도록 합니다. 시작할 때 미전달 JSONL 기록이 있고 표식이 없으면 요청을 받기 전에 표식을 다시 만듭니다. 표식을 만들거나 검증할 수 없으면 시작하지 않습니다. 전달을 마친 정상 종료에서 표식과 빈 활성 파일을 제거합니다. 시작 시 Agent 데이터 디렉터리 잠금을 보유한 상태에서 큐를 복구한 뒤, 최종 이름으로 바꾸기 전에 남은 `.spool-<숫자>` 임시 파일과 본문이 이미 제거된 Agent 생성 ACK 파일을 정리합니다. 미전달 본문에 연결된 ACK는 보존합니다.
+
+Agent는 JSONL 큐에서 전송할 구간을 읽을 때 인덱스에 기록된 각 이벤트와 줄 끝의 개행 문자를 확인합니다. 레코드를 읽지 못하거나 줄 경계가 손상됐으면 해당 구간의 전송을 중단하고 이벤트를 대기 상태로 유지합니다.
 
 Agent 정상 종료 또는 `DELETE /api/v1/nodes`의 telemetry drain은 마지막 Peer 이벤트를 포함해 대기 큐와 이미 전송 중인 batch 모두 Controller의 수신 확인을 받을 때까지 기다립니다. 실패한 batch는 순서를 유지해 재시도하며, 제한 시간 내 수신 확인을 완료하지 못하면 drain 실패를 보고합니다.
 
@@ -544,6 +552,8 @@ Agent는 Controller가 cleanup에 사용하는 다음 endpoint도 제공합니�
 Scoring과 inspection이 활성화되면 Peer 상태에 `scoreSample: {observedAt, sequence, intervalSeconds, components}`를 포함합니다. 각 항목은 해당 관측 Peer가 평가한 유효한 상대 Peer 표본의 `{count, mean, min, max}`입니다. 키는 `p1`, `p2`, `p3`, `p3b`, `p4`, `p5`, `p6`, `p7`, `topicCap`, `total`입니다. Agent는 snapshot을 복사해 보존하고 오래된 구성 항목 보고를 거부합니다. 전체 node/network/snapshot REST에는 제공하지만 Dashboard SSE에서는 구성 항목 요약을 제외합니다. `peer_score` 이벤트는 같은 `scoreSample`을 소스 식별자·이벤트 sequence와 함께 `events.jsonl`에 저장하며 최근 네트워크 이벤트 목록을 채우지 않습니다. 기존 상대 Peer별 `peerScores` 총점도 유지합니다. 이 값은 요약 통계이며 개별 상대 Peer·topic 쌍의 전체 행렬을 저장하지는 않습니다.
 
 선택적 표본 `sequence`는 Peer 프로세스 안에서 증가하는 양수 inspection 순번이며 바깥 이벤트의 sequence와 독립적입니다. Agent는 이 값으로 Controller 시계 offset이 뒤로 보정된 뒤에도 더 최신인 관측과 빈 snapshot을 받아들입니다. `observedAt`은 보정한 snapshot 시각을 유지합니다. 순번이 없거나 0인 기존 표본은 순번 있는 표본이 도착할 때까지 `observedAt`으로 정렬하며, 순번 있는 표본을 덮어쓰지 못합니다. 새 Peer 프로세스는 Agent가 관리하는 상태 수명도 새로 시작합니다.
+
+Agent는 `peerScores`와 `scoreSample`을 함께 갱신합니다. 새 관측에 평가 대상이 없으면 기존 상대 Peer별 총점도 지웁니다. Agent가 요약을 한 번 받으면 이후 상태 보고가 토폴로지를 갱신하더라도 요약이 오래됐거나, 중복됐거나, 누락됐거나, 유효하지 않으면 두 점수 필드를 모두 유지합니다. 구버전 Peer는 첫 유효 요약이 도착할 때까지 총점만 보낼 수 있습니다.
 
 ### Mesh freeze command
 
