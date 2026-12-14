@@ -24,7 +24,7 @@ All fields in this section are under `gossipsub`. Omitted optional library setti
 | `topicMode` | `subscribe` (default), `relay`, or `publish`. Relay forwards without an application subscription; publish joins without subscribing. |
 | `subscribe` | Compatibility switch. `false` selects publish mode when `topicMode` is absent. |
 | `allowPublish` | Allow application publication requests; default true. |
-| `randomDegree`, `randomNetworkSize` | Positive RandomSub degree target and estimated network size. Each Peer container has its own process-global RandomSub degree. |
+| `randomDegree`, `randomNetworkSize` | Each RandomSub router has its own minimum forwarding target and estimated network size. Both must be positive. |
 | `floodPublish`, `peerExchange` | GossipSub flood publishing and PRUNE peer exchange. Both preserve explicit false. |
 | `maxMessageSize` | Maximum serialized PubSub RPC size in bytes; default 1 MiB. A zero limit is passed through, not treated as unlimited. |
 | `peerOutboundQueueSize` | Positive per-peer outbound RPC queue size; library default 32. |
@@ -36,7 +36,7 @@ All fields in this section are under `gossipsub`. Omitted optional library setti
 | `seenMessagesTTL` | PubSub seen-message cache lifetime; library default `2m`. This differs from the score delivery-record TTL. |
 | `seenMessagesStrategy` | `first-seen` (library default) or `last-seen` cache expiry strategy. |
 | `messageId` | `default` uses author and sequence number; `sha256` hashes message data; `topic-sha256` hashes a length-prefixed topic followed by data. Content-identical raw messages can therefore collapse into the same PubSub message. |
-| `scoreInspectInterval` | Score snapshot period, default `1s` only when scoring is explicitly enabled. `0s` disables inspection. Setting this field alone does not enable scoring. |
+| `scoreInspectInterval` | Score snapshot period. Defaults to `1s` when scoring is explicitly enabled. `0s` disables inspection. This field alone does not enable scoring. On graceful shutdown, a Peer with inspection enabled waits for outstanding callbacks and the final snapshot before closing its telemetry queue. The wait shares the 5-second PubSub shutdown budget. Forced termination can omit the final snapshot. |
 
 GossipSub mesh parameters, HopWave, mesh freeze, active scoring, flood publishing, peer exchange, direct peers, and PeerGater apply to the GossipSub router. FloodSub can use custom protocol IDs without mesh features; RandomSub does not support a custom protocol list. Shared filters, validation, message IDs, publication, and discovery policies apply through the common PubSub API.
 
@@ -171,24 +171,24 @@ The router retains its address book until cancellation even if its event subscri
 | `heartbeatInterval` | `1s` | Mesh maintenance interval. |
 | `slowHeartbeatWarning` | 0.1 | Fraction of heartbeat interval used for slow-heartbeat warnings. |
 | `fanoutTTL` | `1m` | Retention of inactive fanout state. |
-| `prunePeers` | 16 | Peer-exchange entries offered in PRUNE. |
-| `pruneBackoff` | `1m` | Backoff after pruning a mesh peer. |
+| `prunePeers` | 16 | Maximum peer-exchange entries offered in PRUNE. Zero omits entries and preserves the backoff. |
+| `pruneBackoff` | `1m` | Backoff after pruning. The sweep runs every 15 heartbeats and allows two local heartbeat intervals of slack after expiration. |
 | `unsubscribeBackoff` | `10s` | PRUNE backoff after unsubscribe. |
-| `connectors` | 8 | Concurrent connection workers for peers obtained through PX. |
-| `maxPendingConnections` | 128 | Pending PX connection queue limit. |
+| `connectors` | 8 | Concurrent workers shared by peer exchange (PX) and direct peers. |
+| `maxPendingConnections` | 128 | Queue limit shared by PX and direct connection requests. |
 | `connectionTimeout` | `30s` | Timeout for those connections. |
-| `directConnectTicks` | 300 | Heartbeats between direct-peer reconnect checks. |
-| `directConnectInitialDelay` | `1s` | Initial direct-peer connection delay. |
+| `directConnectTicks` | 300 | Heartbeats between direct-peer reconnect checks. The Peer queues immediate dials first when there is room for the entire set of pending direct peers. |
+| `directConnectInitialDelay` | `1s` | Time before queuing the first direct connections. For each initial or retry batch the larger Peer ID waits at most 20 ms from the start of the batch to reduce simultaneous dials. |
 | `opportunisticGraftTicks` | 60 | Heartbeats between opportunistic graft checks. |
-| `opportunisticGraftPeers` | 2 | Peers selected by an opportunistic graft. |
+| `opportunisticGraftPeers` | 2 | Maximum peers selected by an opportunistic graft. Zero disables this graft. |
 | `graftFloodThreshold` | `10s` | Interval used to penalize early repeated GRAFT requests. |
-| `maxIHaveLength` | 5000 | Maximum IDs included in IHAVE and accepted/requested from a peer per heartbeat. |
-| `maxIHaveMessages` | 10 | IHAVE handling limit per peer per heartbeat. |
-| `maxIDontWantLength` | 10 | Maximum IDONTWANT message-ID count included or accepted. |
-| `maxIDontWantMessages` | 1000 | IDONTWANT handling limit per peer per heartbeat. |
+| `maxIHaveLength` | 5000 | Maximum IDs per outgoing IHAVE and maximum IDs requested per peer per heartbeat. Zero disables IHAVE announcements and requests based on IHAVE. |
+| `maxIHaveMessages` | 10 | RPCs containing IHAVE handled per peer per heartbeat. |
+| `maxIDontWantLength` | 10 | Maximum IDs per outgoing IDONTWANT list or received RPC. Zero suppresses sending and processing IDONTWANT. |
+| `maxIDontWantMessages` | 1000 | RPCs containing IDONTWANT handled per peer per heartbeat. |
 | `iWantFollowupTime` | `3s` | Time to fulfill an IWANT promise before a behavioral penalty. |
 | `iDontWantMessageThreshold` | 1024 | Message-size threshold in bytes for generating IDONTWANT. |
-| `iDontWantMessageTTL` | 3 | Heartbeats retaining IDONTWANT state. |
+| `iDontWantMessageTTL` | 3 | Heartbeats retaining incoming IDONTWANT IDs. Zero stores no IDs. Outgoing messages use the size threshold and ID count limit. |
 
 Degree constraints include `dLow <= d <= dHigh`, `0 <= dScore <= d`, `dOut < dLow`, and `dOut <= d/2`. History requires `0 <= historyGossip <= historyLength`; `d`, `dHigh`, and `historyLength` are positive. Heartbeat interval and both tick counters are positive; other counts and durations are nonnegative. Gossip factor is finite and in `[0,1]`; slow-heartbeat warning is finite and nonnegative. Zero values can suppress activity and are not automatically replaced by defaults.
 

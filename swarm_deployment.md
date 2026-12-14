@@ -105,7 +105,7 @@ Bare deploy/restart reuses existing Agent labels; initial placement needs `--wor
 
 Use `kpl version [--json]` for this operator executable and `kpl config version [--json]` for the executable plus the effective `KPL_IMAGE`. Neither contacts Docker. JSON contains `cli: {version, revision, modified, goVersion, binaryHash, buildTime?}` and, for configuration lookup, optional `configuredImage` and `imageDigest`. A tagged configuration leaves `imageDigest` absent even after deployment because the resolved digest is not written back to configuration. `kpl config show` adds build metadata as comments while preserving its redacted setting output. These values describe the operator and current configuration, not necessarily the services already running.
 
-Use `kpl image inspect [REF]` to inspect the selected Docker daemon's local image ID and recorded registry digests, without pulling or changing it. Omitting `REF` selects configured `KPL_IMAGE`. An Image ID is local content identity and cannot replace a registry manifest/index digest for cluster deployment. The Dashboard's **Version** details report the running Controller's separate [version API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#runtime-version) identity.
+Use `kpl image inspect [REF]` to inspect the selected Docker daemon's local image ID and recorded registry digests, without pulling or changing it. Omitting `REF` selects configured `KPL_IMAGE`. If only an explicit `REF` is available, the configured image is shown as `unknown`. An Image ID is local content identity and cannot replace a registry manifest/index digest for cluster deployment. The Dashboard's **Version** details report the running Controller's separate [version API](https://github.com/k-p2p-lab/kpl-v3/wiki/api#runtime-version) identity.
 
 ## Bash completion
 
@@ -334,7 +334,7 @@ The [common command entry points](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm
 | `kpl image login` | Log in interactively to the registry inferred from the configured image |
 | `kpl image publish [--platforms CSV]` | Build and push the configured tag; optional platforms use the existing Buildx builder |
 | `kpl image inspect [REF]` | Read local Image ID and RepoDigests without pulling or changing images |
-| `kpl swarm check` | Rerun deployment preflight with loaded settings |
+| `kpl swarm check` | Rerun deployment preflight with loaded settings, including the required `GRAFANA_ADMIN_PASSWORD`. Choose a `KPL_PEER_NETWORK` distinct from `<stack>_control` and `<stack>_monitoring`. |
 | `kpl swarm access` | Print control-node URLs and every selected Agent node's metrics URL; does not test reachability or service readiness |
 | `kpl swarm logs [COMPONENT] [--tail N\|all]` | Show the last 100 lines by default: service logs for controller/agent/prometheus/grafana; web JSONL files for access/auth |
 | `kpl scenario show [FILE]` | Print YAML for the web form; defaults to the distributed smoke example and does not submit it |
@@ -460,10 +460,10 @@ Finish or cancel analyses and verify Agent cleanup before changing Agent address
 
 Validate actual CPU, network and storage throughput before raising resource settings or adding Agent hosts. Compare analysis of the same saved inputs, including total analysis time, Controller resource use and aggregate NAS traffic. Verify that a subsequent experiment starts after all analyses in the active group finish and release their resources. Remote calculation still uses Controller storage reads and network bandwidth. [Docker overlay encryption](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
 
-The reference tests compare complete child-produced analysis JSON and churn research JSON using execution budgets of 1 and 16. Version 10 baselines retain the version 9 checksums as provenance; the evaluated change preserves the full-analysis structure and values except its computation version, with seven research means/deviations differing by at most seven ULP on the fixed fixture. The following benchmarks separate the in-process calculation engine, the actual child/IPC/output path and churn-heavy research projection. Use the same Go toolchain and CPU budget for both revisions, and compare completed JSON as well as elapsed time and allocation counts. Their captured inputs are synthetic and held in memory; NAS and external network throughput require separate measurement.
+The reference tests compare complete child-produced analysis JSON and churn research JSON using execution budgets of 1 and 16. The version 11 reference uses the version 10 result with only its computation version updated. Both sides of each timestamp pair in the fixed inputs already use compatible clock bases. Separate tests cover mixed clock bases. The following benchmarks separate the in-process calculation engine, the actual child/IPC/output path and churn-heavy research projection. Use the same Go toolchain and CPU budget for both revisions, and compare completed JSON as well as elapsed time and allocation counts. Their captured inputs are synthetic and held in memory; NAS and external network throughput require separate measurement.
 
 ```sh
-go test ./internal/controller -run '^(TestAnalysis|TestResearch)PerformancePreservesVersion10Reference$' -count=1
+go test ./internal/controller -run '^(TestAnalysis|TestResearch)PerformancePreservesVersion11Reference$' -count=1
 GOMAXPROCS=16 go test ./internal/controller -run '^$' -bench '^BenchmarkAnalysisPipeline(ChildCPU|CPU)$' -benchtime=2x -count=3
 GOMAXPROCS=16 go test ./internal/controller -run '^$' -bench '^BenchmarkResearchMessageProjection$' -benchtime=1x -count=3
 ```

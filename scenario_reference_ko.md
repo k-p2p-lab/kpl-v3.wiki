@@ -42,7 +42,7 @@
 
 재사용할 노드 설정은 최상위 `profiles` 맵에 정의합니다. join phase의 설정 결합 순서는 내장 `type`, 이름이 지정된 `profile`, phase 안의 `node` override 순서입니다. Phase의 `type`을 생략하면 지정 profile의 `type`으로 preset을 선택하고, 이것도 없으면 role에 따른 기본값을 사용합니다. `profile`은 정의된 프로필이나 내장 preset의 이름이어야 하며, `type`을 명시해도 알 수 없는 이름은 검증에 실패합니다. Pointer 기반 boolean과 숫자 제어값은 명시적인 `false`와 `0`도 보존하므로 `historyGossip: 0`처럼 lazy gossip을 끄는 실험도 표현할 수 있습니다. Legacy flat 숫자 필드에서는 0이 생략을 뜻하므로 명시적으로 0으로 override하려면 중첩 제어값을 사용하십시오.
 
-내장 `boot` type은 `gossipsub.enabled: false`를 설정합니다. bootstrap 노드도 PubSub에 참여시킬 때는 profile이나 phase의 `node` 블록에서 이를 명시적으로 `true`로 설정하십시오. 활성화한 boot 노드에는 아래에서 설명하는 해당 router에 맞는 parameter, scoring, inspection 옵션을 사용할 수 있습니다. [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml)이 이 opt-in 구성을 보여 줍니다. PubSub가 활성화된 Peer는 시작 직후 동일 run 세대·정확한 topic의 Controller registry를 조회하고 이후 3초 loop로 polling합니다. 각 Peer가 조건에 맞는 전체 후보를 rendezvous hash로 정렬하고 전체 connection budget과 retry backoff 범위에서 현재 topic Peer 수와 `DHigh`의 차이를 채웁니다. 주기와 대체 후보 동작은 [bootstrap과 topic discovery](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)를 참고하십시오. 실제 GRAFT mesh는 GossipSub가 구성하므로 DHT bootstrap, transport 후보, mesh 구성원은 서로 구분됩니다.
+내장 `boot` type은 `gossipsub.enabled: false`를 설정합니다. bootstrap 노드도 PubSub에 참여시킬 때는 profile이나 phase의 `node` 블록에서 이를 명시적으로 `true`로 설정하십시오. 활성화한 boot 노드에는 아래에서 설명하는 해당 router에 맞는 parameter, scoring, inspection 옵션을 사용할 수 있습니다. [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml)이 이 opt-in 구성을 보여 줍니다. PubSub가 활성화된 Peer는 시작 직후와 이후 3초마다 topic별 Peer 수를 확인합니다. `DHigh`에 미달한 topic만 Controller에서 동일 run 세대·topic의 후보를 조회합니다. 각 Peer가 조건에 맞는 전체 후보를 rendezvous hash로 정렬하고 전체 connection budget과 retry backoff 범위에서 현재 topic Peer 수와 `DHigh`의 차이를 채웁니다. 주기와 대체 후보 동작은 [bootstrap과 topic discovery](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)를 참고하십시오. 실제 GRAFT mesh는 GossipSub가 구성하므로 DHT bootstrap, transport 후보, mesh 구성원은 서로 구분됩니다.
 
 ```yaml
 version: 2
@@ -106,11 +106,13 @@ GossipSub 전용 설정(`params`, `hopwave`, `meshFreeze`, 활성 score/inspecti
 
 기본 mesh 설정은 `D=6`, `DLow=5`, `DHigh=12`, `DScore=4`, `DOut=2`, `DLazy=6`, history `5/3`, gossip factor `0.25`, heartbeat `1s`입니다. PubSub를 활성화한 `boot` preset은 `DScore=3`을 사용합니다. `full`/`worker`와 역할별 GossipSub worker preset은 v2에서 가져온 `DLow=5`, `DScore=3`, `maxIHaveLength=5500`, 초기 heartbeat `1s`를 상속합니다. 대부분의 worker preset은 v2의 hard connection limit `55`도 사용하며 `light`는 `32`를 사용합니다. Kademlia의 기본 bucket size는 `20`, protocol prefix는 `/k-p2p-lab/v3`입니다. 적용되는 기본값은 [`internal/model/config.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/config.go), 분리된 typed schema는 [프로토콜 설정 구현 위치](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko#구현-경계)를 참고하십시오.
 
-`libp2p.connectionLimit`는 전체 연결 수에 적용되는 resource manager hard cap일 뿐이며 soft connection manager를 암묵적으로 생성하지 않습니다. soft low-water/high-water 정리는 `libp2p.connectionManager` 블록을 명시했을 때만 설치되며 그 블록의 `lowWater`, `highWater`, `gracePeriod`를 사용합니다. 따라서 profile마다 hard cap, soft manager 또는 둘 다를 독립적으로 선택할 수 있습니다.
+양수 `libp2p.connectionLimit`은 자원 관리자의 전체 연결 수 상한을 정합니다. 방향별 한도와 시스템 자원 한도도 함께 적용됩니다. 전체 상한을 높여도 같은 수의 인바운드 연결을 수용할 수 있다고 보장할 수 없습니다.
+
+`libp2p.connectionManager`는 호스트가 연결을 정리하는 기준을 지정합니다. 이 블록을 생략하면 go-libp2p v0.41.1의 기본 관리자가 `lowWater: 160`, `highWater: 192`, 유예 시간 1분을 적용합니다. `connectionLimit`만 지정한 경우에도 이 기본값이 적용됩니다. 정리 기준을 바꾸려면 블록에 `lowWater`와 `highWater`를 지정하고 필요하면 `gracePeriod`도 설정합니다. 동시에 많은 노드가 합류하면 기존 연결의 유예 시간이 끝나기 전에 부트스트랩 Peer의 인바운드 연결 수가 상한에 도달할 수 있습니다. 이때는 연결 수와 준비 상태, 부트스트랩 오류를 함께 확인하세요.
 
 v2 설정을 이식할 때는 이름과 달리 prefix로 사용됐던 v2 `protocol_id`를 v3 `kademlia.protocolPrefix`로 옮기십시오. v3의 `kademlia.protocolId`는 Kademlia V1 wire protocol ID 전체를 정확히 override하며 `protocolPrefix`, `protocolExtension`과 함께 사용할 수 없으므로 v2 prefix 값을 이 필드에 복사하면 안 됩니다. 기본 prefix `/k-p2p-lab/v3`는 의도적으로 새로 분리한 protocol namespace입니다. v2 namespace 호환이 필요한 실험에서만 `protocolPrefix: /k-p2p-lab/kad-dht`를 사용하십시오.
 
-RandomSub에서 `randomDegree`는 libp2p의 process-global `RandomSubD`를 통해 최소 연결/degree 목표를 설정합니다. KPL은 Peer마다 별도 컨테이너를 사용하므로 이 global 값은 Peer 하나에만 적용됩니다. `randomNetworkSize`는 `NewRandomSub`에 별도로 전달되는 추정 전체 네트워크 크기입니다.
+RandomSub에서 각 Peer는 `randomDegree`를 준비 여부 판단의 기본값과 최소 전달 목표로 사용합니다. 추정 네트워크 크기를 `randomNetworkSize`로 지정하면 전달 가능한 RandomSub Peer 중 최대 `max(randomDegree, ceil(sqrt(randomNetworkSize)))`개를 선택합니다. 전달 가능한 FloodSub Peer에도 모두 전송합니다.
 
 스코어링은 **기본 비활성**입니다. `gossipsub.score.enabled: true`로만 활성화하며 score 블록이나 관측 주기만으로 켜지지 않습니다. 명시적으로 켜면 `scoreInspectInterval`의 기본값은 `1s`이며 `0s`는 관측을 끕니다. inspection이 실행될 때마다 노드의 `peerScores` 맵이 갱신됩니다. 이 값은 `/api/v1/nodes`, `/api/v1/network`, `/api/v1/snapshot`, SSE snapshot stream에서 제공되며 topology의 노드를 선택하면 세부 정보에 관측한 score 수와 평균이 표시됩니다.
 
@@ -265,7 +267,7 @@ Version 3의 `schedule`은 선택한 Peer와 같은 Run 세대에서 이후 입�
 
 나열한 런타임 설정을 지원하며 router·topics·heartbeat timer·queue 크기·scoring 등의 생성 설정은 이 액션으로 바꿀 수 없습니다. GossipSub 변경에는 활성 GossipSub가 필요합니다. Degree 조정은 일반 heartbeat를 따르며 이미 동결된 메시 멤버십은 유지합니다. 설정 변경이 즉시 목표 degree 달성을 보장하지는 않습니다. HopWave factor/interval 변경은 기존 활성화 상태를 유지합니다.
 
-Group/profile 선택은 validation에서 현재 세대의 이후 join을 포함한 모든 해당 join과 이 schedule의 누적 설정을 검사합니다. ID 선택은 실제 대상을 runtime에서 검사합니다. 네트워크 변경 대상이 될 수 있는 join에는 초기 제한이 없어도 `NET_ADMIN`을 자동 준비합니다. 활성 `network.schedule`이 있는 Peer에는 `schedule`의 네트워크 패치를 함께 적용할 수 없으며 GossipSub만 바꾸는 경우에는 기존 로컬 네트워크 타이머와 병행할 수 있습니다. Delay만 바꾸면 qdisc 구조를 유지하고 구조적 변경은 기존 netem 교체 동작을 따릅니다.
+그룹이나 프로필을 선택하면 현재 세대에서 이후에 합류하는 대상까지 모든 해당 join을 검증합니다. 실행 순서가 정해진 schedule은 앞에서 완료한 변경을 누적해 검사합니다. 백그라운드 schedule은 해당 작업 또는 전체 작업을 기다리는 `wait-jobs`나 해당 작업을 명시한 `wait-ready` 이후에 반영합니다. 준비 비율만으로는 완료를 보장하지 않습니다. 네트워크와 메시 설정은 각각 검증합니다. 예를 들어 앞서 설정한 지연과 높아진 메시 차수 상한이 모두 필요한 변경은 두 작업을 모두 기다려야 합니다. HopWave 간격 변경은 이 의존 관계에 영향을 주지 않습니다. 같은 설정을 동시에 변경하거나 ID로 일부만 선택하면 Peer별로 최종 설정이 달라질 수 있어 실행 시 Controller와 Peer가 실제 대상을 검사합니다. 네트워크 변경 대상이 될 수 있는 join에는 초기 제한이 없어도 `NET_ADMIN`을 자동 준비합니다. 활성 `network.schedule`이 있는 Peer에는 `schedule`의 네트워크 패치를 함께 적용할 수 없으며 GossipSub만 바꾸는 경우에는 기존 로컬 네트워크 타이머와 병행할 수 있습니다. Delay만 바꾸면 qdisc 구조를 유지하고 구조적 변경은 기존 netem 교체 동작을 따릅니다.
 
 Controller는 기존 대상 전체를 검사하고 모든 prepare 응답을 받은 다음 같은 준비 값을 적용합니다. 동시 요청은 최대 16개입니다. 이 작업과 신규 입장을 조정하여 이미 접수한 Peer는 대상에 포함하고 이후 입장 Peer에는 성공한 패치를 적용합니다. 개별 요청 한도는 Peer 8초·Agent 10초·Controller 12초입니다. HTTP·OS 스케줄링과 네트워크 조건으로 적용이 늦어질 수 있으며 클러스터 전체의 동시 적용을 보장하지 않습니다. Apply가 시작된 후 실패하거나 응답이 누락되면 일부만 적용됐을 수 있습니다. 액션과 Run은 실패하며 자동 apply 재시도나 분산 롤백은 수행하지 않습니다. 적용 실패 Peer는 후속 profile 변경을 거부합니다. Agent가 네트워크 적용을 확인하지 못하면 다시 관측될 때까지 현재 조건을 pending으로 표시합니다.
 
@@ -379,7 +381,7 @@ Peer 명령은 최대 16개를 동시에 실행하며 각 Peer의 동시 연결 
 | `role`, `profile`, `node` | `join` | Role은 `boot` 또는 기본값 `worker`이며 profile과 inline node 설정으로 preset을 조정합니다. |
 | `placement`, `agentId` | `join` | 기본값 `balanced`는 다음 Peer를 포함한 예상 점유량/유효 Agent capacity(웹 예외값 포함)가 가장 낮은 곳을 선택하고 `random`은 노드마다, `single-agent`는 batch마다 Agent 하나를 선택합니다. 명시적 `agentId`는 배치를 고정하며 admission은 가용 용량을 기다립니다. |
 | `parallel`, `parallelism` | `join`, `publish`, `leave` | 기본값은 순차 실행입니다. Parallel을 켜고 parallelism을 생략하거나 0으로 설정하면 batch 전체의 동시 실행을 허용합니다. 명시한 값은 실행 중인 작업뿐 아니라 worker goroutine 수도 제한하며, 대기 중인 publish의 지연 시간은 batch 시작 시점 기준을 유지합니다. |
-| `interval`, `lifetime` | 간격이 있는 작업; lifetime은 `join`만 | 아래 시간 규칙을 따릅니다. Peer lifetime은 컨테이너 생성 성공 후 시작하므로 설정 복사, start, bootstrap을 포함하며 background job 완료와 독립적입니다. |
+| `interval`, `lifetime` | `interval`은 `join`, `publish`, `leave`에서, `lifetime`은 `join`에서만 적용합니다. | 아래 시간 규칙을 따릅니다. Peer lifetime은 컨테이너 생성 성공 후 시작하므로 설정 복사, start, bootstrap을 포함하며 background job 완료와 독립적입니다. |
 | `topic`, `payloadSize`, `payloadEncoding` | `publish` | Topic 기본값은 publisher의 첫 설정 topic이며 `'*'`는 설정한 모든 topic으로 발행합니다. 0 이하 `payloadSize`는 `32`로 처리하며 16 MiB를 초과하는 값은 시나리오 검증에서 거부합니다. 기본값 `envelope`는 JSON/base64 metadata를 추가하고 `raw`는 PubSub data를 정확히 `payloadSize` byte로 만듭니다. |
 | `deliveryWindow`, `onError` | `publish`; `onError`는 `leave`에도 적용 | Window 기본값은 `10s`입니다. 기본값 `onError: fail` 대신 `continue`를 사용하면 개별 작업 실패를 기록하고 churn을 계속합니다. Publish 후보가 없을 때 `continue`는 아무 작업 없이 성공합니다. |
 | `group`, `type`, `readyRatio`, `minCount`, `jobs`, `timeout` | `wait-ready` | 빈 group/type은 현재 generation의 모든 노드에 대응합니다. Ratio 기본값은 `1`이며 유한한 `(0, 1]` 값이어야 합니다. Timeout 기본값은 `1m`이며 job 대기와 readiness를 함께 제한합니다. `minCount`는 cohort 크기의 하한입니다. |

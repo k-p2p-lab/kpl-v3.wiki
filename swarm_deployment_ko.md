@@ -105,7 +105,7 @@ Go CLI가 설정 파싱·이미지 게시·배포 검사·서비스 수명 관�
 
 운영 실행 파일의 정보는 `kpl version [--json]`, 실행 파일과 유효 `KPL_IMAGE`는 `kpl config version [--json]`으로 확인하십시오. 두 명령은 Docker에 접속하지 않습니다. JSON은 `cli: {version, revision, modified, goVersion, binaryHash, buildTime?}`를 반환하며, 설정 조회에는 선택적 `configuredImage`·`imageDigest`도 포함합니다. 배포 시 확정한 digest를 설정에 다시 쓰지 않으므로 태그 설정의 `imageDigest`는 배포 후에도 생략합니다. `kpl config show`는 비밀 값을 가린 설정 출력에 빌드 정보 주석을 추가합니다. 이는 운영 실행 파일과 현재 설정을 설명하며 이미 실행 중인 서비스와 일치한다고 보장하지 않습니다.
 
-`kpl image inspect [REF]`는 이미지를 pull하거나 변경하지 않고 선택한 Docker daemon의 로컬 Image ID와 기록된 registry digest를 조회합니다. `REF`를 생략하면 설정된 `KPL_IMAGE`를 사용합니다. Image ID는 로컬 콘텐츠 식별자이므로 클러스터 배포용 registry manifest/index digest를 대신할 수 없습니다. 대시보드의 **Version**은 실행 중 Controller의 별도 [버전 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#런타임-버전) 정보를 표시합니다.
+`kpl image inspect [REF]`는 이미지를 pull하거나 변경하지 않고 선택한 Docker daemon의 로컬 Image ID와 기록된 registry digest를 조회합니다. `REF`를 생략하면 설정된 `KPL_IMAGE`를 사용합니다. 명시한 `REF`만 있고 설정 이미지가 없으면 설정값을 `unknown`으로 표시합니다. Image ID는 로컬 콘텐츠 식별자이므로 클러스터 배포용 registry manifest/index digest를 대신할 수 없습니다. 대시보드의 **Version**은 실행 중 Controller의 별도 [버전 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#런타임-버전) 정보를 표시합니다.
 
 ## Bash 자동완성
 
@@ -336,7 +336,7 @@ kpl swarm node remove --all-excluding-self
 | `kpl image login` | 설정된 이미지에서 추론한 registry에 대화형 로그인 |
 | `kpl image publish [--platforms CSV]` | 설정 태그로 빌드·push. 플랫폼 지정 시 기존 Buildx builder 사용 |
 | `kpl image inspect [REF]` | pull·이미지 변경 없이 로컬 Image ID와 RepoDigests 조회 |
-| `kpl swarm check` | 불러온 설정으로 배포 사전 검사 재실행 |
+| `kpl swarm check` | 필수 `GRAFANA_ADMIN_PASSWORD` 등 불러온 설정으로 배포 사전 검사를 다시 실행합니다. `KPL_PEER_NETWORK`는 `<stack>_control`, `<stack>_monitoring`과 다른 이름을 사용하십시오. |
 | `kpl swarm access` | control 노드 URL과 선택된 각 Agent 노드의 metrics URL 출력. 접근 가능 여부나 서비스 readiness는 검사하지 않음 |
 | `kpl swarm logs [COMPONENT] [--tail N\|all]` | 기본 최근 100줄. controller·agent·prometheus·grafana 서비스 로그 또는 access·auth 웹 JSONL 파일 조회 |
 | `kpl scenario show [FILE]` | 웹 폼에 넣을 YAML 출력. 기본은 분산 smoke 예제이며 실행 요청은 하지 않음 |
@@ -464,10 +464,10 @@ Agent 주소나 로그인 자격 증명을 바꾸기 전에 분석을 마치거�
 
 자원 설정을 높이거나 Agent 호스트를 추가하기 전에 실제 CPU·네트워크·저장소 처리량을 확인하십시오. 동일한 저장 입력을 분석해 전체 분석 시간, Controller 자원 사용량과 NAS 총 트래픽을 비교합니다. 실행 중인 분석 묶음이 모두 끝나고 자원을 정리한 뒤 다음 실험이 시작되는지 확인합니다. 원격 계산도 Controller의 저장소 읽기와 네트워크 대역폭을 사용합니다. [Docker 오버레이 암호화](https://docs.docker.com/engine/network/drivers/overlay/#encrypt-traffic-on-an-overlay-network)
 
-기준 회귀 테스트는 실행 수 1과 16에서 자식 프로세스가 만든 전체 분석 JSON과 churn 연구 JSON을 비교합니다. 버전 10 기준에도 버전 9 체크섬을 출처로 보존합니다. 고정 입력의 독립 비교에서는 전체 분석의 계산 버전 외 구조와 값이 같고, 연구 평균·편차 일곱 값만 최대 7 ULP 차이가 있습니다. 다음 벤치마크는 프로세스 내부 계산 엔진, 실제 자식 프로세스·IPC·산출물 경로, churn을 포함한 연구 계산을 구분합니다. 두 리비전에 같은 Go 도구체인과 CPU 상한을 적용하고 완료 JSON, 경과 시간과 할당 횟수를 함께 비교합니다. 입력은 메모리에 고정한 합성 데이터이므로 NAS와 외부 네트워크 처리량은 별도로 측정합니다.
+기준 회귀 테스트는 실행 수 1과 16에서 자식 프로세스가 만든 전체 분석 JSON과 churn 연구 JSON을 비교합니다. 버전 11의 기준 결과는 버전 10 결과에서 계산 버전만 바꾼 값입니다. 고정 입력의 발행과 수신은 서로 비교할 수 있는 시각 기준을 사용합니다. 기준이 섞인 경우는 별도 테스트에서 확인합니다. 다음 벤치마크는 프로세스 내부 계산 엔진, 실제 자식 프로세스·IPC·산출물 경로, churn을 포함한 연구 계산을 구분합니다. 두 리비전에 같은 Go 도구체인과 CPU 상한을 적용하고 완료 JSON, 경과 시간과 할당 횟수를 함께 비교합니다. 입력은 메모리에 고정한 합성 데이터이므로 NAS와 외부 네트워크 처리량은 별도로 측정합니다.
 
 ```sh
-go test ./internal/controller -run '^(TestAnalysis|TestResearch)PerformancePreservesVersion10Reference$' -count=1
+go test ./internal/controller -run '^(TestAnalysis|TestResearch)PerformancePreservesVersion11Reference$' -count=1
 GOMAXPROCS=16 go test ./internal/controller -run '^$' -bench '^BenchmarkAnalysisPipeline(ChildCPU|CPU)$' -benchtime=2x -count=3
 GOMAXPROCS=16 go test ./internal/controller -run '^$' -bench '^BenchmarkResearchMessageProjection$' -benchtime=1x -count=3
 ```

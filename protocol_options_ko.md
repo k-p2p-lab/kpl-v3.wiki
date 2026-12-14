@@ -24,7 +24,7 @@ Version 3의 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/scenar
 | `topicMode` | `subscribe`(기본), `relay`, `publish`. Relay는 애플리케이션 구독 없이 전달하며 publish는 참여하되 구독하지 않습니다. |
 | `subscribe` | 호환 설정. `topicMode`가 없을 때 false는 publish 모드를 선택합니다. |
 | `allowPublish` | 애플리케이션 발행 요청 허용. 기본 true. |
-| `randomDegree`, `randomNetworkSize` | 양수인 RandomSub degree 목표와 추정 전체 네트워크 크기. 각 Peer 컨테이너에는 독립된 process-global degree가 적용됩니다. |
+| `randomDegree`, `randomNetworkSize` | RandomSub 라우터마다 최소 전달 목표와 추정 네트워크 크기를 설정합니다. 두 값 모두 양수여야 합니다. |
 | `floodPublish`, `peerExchange` | GossipSub flood 발행과 PRUNE peer exchange. 명시적인 false를 보존합니다. |
 | `maxMessageSize` | 직렬화된 PubSub RPC 최대 바이트 수. 기본 1 MiB이며 0도 실제 제한값으로 전달합니다. |
 | `peerOutboundQueueSize` | 양수인 Peer별 송신 RPC 큐 크기. 라이브러리 기본 32. |
@@ -36,7 +36,7 @@ Version 3의 [profile schedules](https://github.com/k-p2p-lab/kpl-v3/wiki/scenar
 | `seenMessagesTTL` | PubSub seen-message cache 보존 시간. 라이브러리 기본 `2m`이며 score 전달 기록 TTL과 구분합니다. |
 | `seenMessagesStrategy` | `first-seen`(라이브러리 기본) 또는 `last-seen` cache 만료 전략. |
 | `messageId` | `default`는 author·sequence, `sha256`은 메시지 데이터 hash, `topic-sha256`은 길이를 앞에 붙인 topic과 데이터의 hash를 사용합니다. 내용이 같은 raw 발행은 같은 PubSub 메시지로 합쳐질 수 있습니다. |
-| `scoreInspectInterval` | 점수 snapshot 주기. 스코어링을 명시적으로 켰을 때만 기본 `1s`; `0s`는 관측을 끕니다. 이 필드만으로 스코어링을 켜지 않습니다. |
+| `scoreInspectInterval` | 점수 관측 주기입니다. 스코어링을 명시적으로 켜면 기본값은 `1s`이며 `0s`는 관측을 끕니다. 이 필드만으로 스코어링을 켜지 않습니다. 관측 중인 Peer는 정상 종료 시 진행 중인 콜백과 마지막 점수 표본 처리가 끝나기를 기다린 후 전송 큐를 닫습니다. 대기 시간은 PubSub 종료 기한 5초에 포함됩니다. 강제 종료 시에는 마지막 표본이 누락될 수 있습니다. |
 
 GossipSub mesh parameter, HopWave, mesh freeze, 활성 scoring, flood 발행, peer exchange, direct peer와 PeerGater는 GossipSub router에 적용됩니다. FloodSub는 mesh feature 없는 사용자 지정 protocol ID를 사용할 수 있으며 RandomSub는 사용자 지정 protocol 목록을 지원하지 않습니다. 공통 filter, validator, message ID, publication과 discovery 정책은 공통 PubSub API를 사용합니다.
 
@@ -171,24 +171,24 @@ Router는 주소록 이벤트 구독이 실패하거나 닫혀도 취소 시점�
 | `heartbeatInterval` | `1s` | Mesh 유지보수 주기. |
 | `slowHeartbeatWarning` | 0.1 | 느린 heartbeat 경고에 사용하는 heartbeat 주기의 비율. |
 | `fanoutTTL` | `1m` | 비활성 fanout 상태 보존 시간. |
-| `prunePeers` | 16 | PRUNE에 포함하는 peer exchange 항목 수. |
-| `pruneBackoff` | `1m` | Mesh Peer pruning 후 backoff. |
+| `prunePeers` | 16 | PRUNE에 포함하는 peer exchange 항목 수의 상한. 0이면 항목은 생략하고 backoff는 유지합니다. |
+| `pruneBackoff` | `1m` | Mesh Peer pruning 후 backoff. 15회 heartbeat마다 만료 항목을 정리하며, 만료 후 해당 Peer의 heartbeat 2회분을 여유로 둡니다. |
 | `unsubscribeBackoff` | `10s` | 구독 해제 뒤 PRUNE backoff. |
-| `connectors` | 8 | PX로 얻은 Peer의 동시 연결 worker 수. |
-| `maxPendingConnections` | 128 | PX 연결 대기 큐 한도. |
+| `connectors` | 8 | Peer 교환(PX)과 직접 연결에 함께 사용하는 동시 연결 worker 수. |
+| `maxPendingConnections` | 128 | PX와 직접 연결 요청이 공유하는 대기 큐 한도. |
 | `connectionTimeout` | `30s` | 해당 연결의 timeout. |
-| `directConnectTicks` | 300 | Direct peer 재연결 검사 사이 heartbeat 수. |
-| `directConnectInitialDelay` | `1s` | 최초 direct peer 연결 지연. |
+| `directConnectTicks` | 300 | Direct peer 재연결 검사 사이 heartbeat 수. 재접속 대상 전체가 큐에 들어갈 때는 대기 없이 접속할 이웃부터 처리합니다. |
+| `directConnectInitialDelay` | `1s` | 최초 직접 연결 요청을 큐에 넣기 전 대기 시간. 첫 연결과 재접속 모두 양쪽의 동시 접속을 줄이기 위해 ID가 큰 쪽이 해당 회차 시작부터 최대 20 ms 기다립니다. |
 | `opportunisticGraftTicks` | 60 | Opportunistic graft 검사 사이 heartbeat 수. |
-| `opportunisticGraftPeers` | 2 | Opportunistic graft에서 선택할 Peer 수. |
+| `opportunisticGraftPeers` | 2 | Opportunistic graft에서 선택할 최대 Peer 수. 0이면 이 보충 방식을 끕니다. |
 | `graftFloodThreshold` | `10s` | 이른 반복 GRAFT에 penalty를 적용하는 기준 시간. |
-| `maxIHaveLength` | 5000 | IHAVE에 넣거나 heartbeat당 Peer에서 수락·요청하는 최대 ID 수. |
-| `maxIHaveMessages` | 10 | Peer별 heartbeat당 IHAVE 처리 한도. |
-| `maxIDontWantLength` | 10 | IDONTWANT에 포함하거나 수락하는 최대 메시지 ID 수. |
-| `maxIDontWantMessages` | 1000 | Peer별 heartbeat당 IDONTWANT 처리 한도. |
+| `maxIHaveLength` | 5000 | 발신 IHAVE당 ID 수와 heartbeat당 각 Peer에 요청하는 ID 수의 상한. 0이면 IHAVE 전송과 이를 통한 요청을 끕니다. |
+| `maxIHaveMessages` | 10 | Peer별 heartbeat당 처리하는 IHAVE 포함 RPC 수의 상한. |
+| `maxIDontWantLength` | 10 | 보내는 IDONTWANT 목록 하나 또는 받은 RPC 하나당 ID 수의 상한. 0이면 IDONTWANT 전송과 처리를 끕니다. |
+| `maxIDontWantMessages` | 1000 | Peer별 heartbeat당 처리하는 IDONTWANT 포함 RPC 수의 상한. |
 | `iWantFollowupTime` | `3s` | IWANT 약속을 이행하지 않아 행동 penalty를 부여하기 전 대기 시간. |
 | `iDontWantMessageThreshold` | 1024 | IDONTWANT 생성 기준 메시지 바이트 수. |
-| `iDontWantMessageTTL` | 3 | IDONTWANT 상태를 보존하는 heartbeat 수. |
+| `iDontWantMessageTTL` | 3 | 받은 IDONTWANT의 ID를 보존하는 heartbeat 수. 0이면 저장하지 않습니다. 발신에는 메시지 크기와 ID 수 기준을 적용합니다. |
 
 Degree에는 `dLow <= d <= dHigh`, `0 <= dScore <= d`, `dOut < dLow`, `dOut <= d/2` 제약이 있습니다. History는 `0 <= historyGossip <= historyLength`이며 `d`, `dHigh`, `historyLength`는 양수입니다. Heartbeat interval과 두 tick counter도 양수이고 나머지 count와 duration은 0 이상입니다. Gossip factor는 유한한 `[0,1]`, slow-heartbeat warning은 유한한 0 이상 값입니다. 0은 동작을 억제할 수 있으며 자동으로 기본값으로 바꾸지 않습니다.
 

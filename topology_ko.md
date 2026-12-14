@@ -52,11 +52,13 @@ transport 연결, DHT가 아는 Peer, 로컬에서 알려진 PubSub topic Peer(`
 
 Bootstrap transport 연결과 GossipSub topic discovery는 서로 다른 절차입니다. 각 Peer는 먼저 `/api/v1/bootstrap`으로 같은 run·세대의 ready `boot` Peer를 조회합니다. Worker는 DHT를 비활성화했더라도 seed 기반으로 섞은 순서에서 첫 연결 성공까지 시도합니다. Boot 노드는 제공된 Peer에 연결을 시도하며 비어 있는 네트워크로 시작할 수도 있습니다. Kademlia bootstrap은 DHT가 활성화된 경우에만 수행합니다. 내장 boot type은 PubSub를 실행하지 않으므로 이 연결만으로 GossipSub mesh가 생기지는 않습니다.
 
-PubSub가 시작되면 Peer는 설정한 정확한 topic마다 Controller의 `/api/v1/discovery` registry를 즉시 조회하고 이후 3초 polling loop로 다시 조회합니다. Registry는 동일 run·세대·topic에서 ready 상태이고 PubSub가 활성화되어 있으며 Agent가 online인 모든 Peer를 반환합니다. Peer가 rendezvous hash로 순서를 정하고 publish-only·relay 후보보다 실제 subscriber를 우선합니다. 현재 PubSub `ListPeers(topic)` 수를 `DHigh`에서 빼고, 전체 hard connection cap의 여유 범위 안에서 부족한 연결을 채웁니다. Dial이 실패하면 다음 순위 후보를 시도하고 실패한 Peer ID에는 15초 retry backoff를 적용합니다. Registry 요청과 각 dial round의 제한 시간은 5초이므로 느린 round는 다음 polling을 늦출 수 있습니다. 이 방식은 churn 중 후보 연결을 보강하며 의도적으로 all-to-all graph를 만들지는 않습니다. 수신 연결이나 다른 프로토콜 연결로 topic별 discovery 목표보다 많은 연결이 생길 수는 있습니다.
+PubSub가 시작되면 Peer는 설정된 topic별 연결 수를 즉시 확인하고 이후 3초 간격으로 점검합니다. `DHigh`에 미달한 topic만 Controller의 `/api/v1/discovery` registry에서 조회하고 연결 시도 전에 부족분을 다시 계산합니다. Registry는 동일 run·세대·topic에서 ready 상태이고 PubSub가 활성화되어 있으며 Agent가 online인 모든 Peer를 반환합니다. Peer가 rendezvous hash로 순서를 정하고 publish-only·relay 후보보다 실제 subscriber를 우선합니다. 현재 PubSub `ListPeers(topic)` 수를 `DHigh`에서 빼고, 전체 hard connection cap의 여유 범위 안에서 부족한 연결을 채웁니다. 여러 topic의 후보인 Peer에 연결되면 연결 슬롯 하나를 사용하고 해당 topic마다 부족분을 한 개씩 줄입니다. 다음 후보를 선택할 때 각 topic에서 이미 시도 중인 연결을 반영하며 탐색이 취소되면 후보 선택을 멈춥니다. Dial이 실패하면 다음 순위 후보를 시도하고 실패한 Peer ID에는 15초 retry backoff를 적용합니다. Registry 요청과 각 dial round의 제한 시간은 5초이므로 느린 round는 다음 polling을 늦출 수 있습니다. 이 방식은 churn 중 후보 연결을 보강하며 의도적으로 all-to-all graph를 만들지는 않습니다. 수신 연결이나 다른 프로토콜 연결로 topic별 discovery 목표보다 많은 연결이 생길 수는 있습니다.
 
 각 discovery 회차는 시작 시점에 가장 최근 적용을 완료한 런타임 profile의 `DHigh`를 사용합니다. 갱신을 준비하는 단계에서는 목표를 바꾸지 않습니다. 값을 낮추면 이후 discovery 시도를 제한하며 기존 transport 연결을 강제로 끊지는 않습니다.
 
 Registry는 주소와 설정된 topic 참여 정보만 제공하며 전달 결과를 조회하거나 선택하지 않습니다. 발견한 연결은 libp2p 연결이 완료된 뒤 회색 transport 레이어에 나타납니다. GossipSub는 해당 Peer의 메시를 동결하기 전까지 수락된 GRAFT로 mesh에 들어갈 topic Peer를 결정합니다. 동결된 구성원은 위의 설명처럼 재연결 시 활성 선을 복원할 수 있지만 새 transport 후보는 동결된 mesh에 들어가지 못합니다. DHT routing-table entry는 별도의 청록 선입니다. 따라서 `DHigh`는 discovery 목표이며 화면에 정확히 그 수의 transport 또는 mesh 이웃이 표시된다는 보장은 아닙니다.
+
+PubSub는 이미 열려 있는 연결에서 스트림을 생성하고 복구합니다. 마지막 연결이 닫히면 대기 중이던 스트림 요청이 해당 Peer에 새로 접속하지 않습니다. 탐색, 직접 연결 Peer 설정, 명시적인 접속 요청으로는 새 연결을 만들 수 있습니다. 새 연결에서 Peer를 식별하는 동안 이전 스트림 생성 시도가 실패하면 PubSub는 새 연결 상태를 다시 확인한 뒤 스트림을 엽니다.
 
 ## 갱신과 노드 수명
 

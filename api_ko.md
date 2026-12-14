@@ -352,7 +352,9 @@ ZIP 요청에 성공하면 `201`과 `{"url":"/api/v1/downloads/<ticket>","count"
 
 `POST /api/v1/result-storage/reconnect`는 로그인과 JSON `{"confirmCurrentArchive":true}`를 요구합니다. 선택적 `allowMissingRuns`의 기본값은 `false`이며 이때 참조 객체가 없거나 변경되었거나 검증할 수 없으면 식별자를 유지합니다. `{"confirmCurrentArchive":true,"allowMissingRuns":true}`이면 누락된 Run 디렉터리·객체를 `storage.state: "unavailable"`로 영속 기록한 뒤 현재 대상을 받아들일 수 있습니다. 대시보드는 마운트 확인 후 이 옵션을 사용하므로 다른 적격 결과는 정상 보관을 계속합니다. 존재하는 객체는 크기와 SHA-256이 일치해야 하며 잘못된 참조·SHA-256이 없는 이전 참조·미완료 가져오기·접근 오류·식별자나 디렉터리 변경은 계속 재연결을 차단합니다. 누락 데이터는 해결되지 않은 참조로 보존하며 삭제하거나 완전한 보관으로 취급하지 않습니다. 격리한 원격 원본 읽기는 작업자가 복원된 모든 객체를 검증할 때까지 차단합니다. 기존 완료 분석 산출물은 요청한 객체의 크기와 전체 SHA-256이 기록된 값과 일치하면 계속 다운로드할 수 있으며 원본 격리 상태는 해제하지 않습니다. 해당 Run의 개별 원본 ZIP 요청은 `503`이며 다른 읽기 실패는 기존 동작을 유지합니다.
 
-이 endpoint는 `202`와 `{"state":"queued"}` 또는 진행 중 상태를 반환하며 요청 처리 중 NAS I/O를 하지 않습니다. queued/running 상태의 중복 요청은 하나로 합치고 첫 요청의 누락 Run 정책을 유지합니다. 원격 참조가 하나도 없으면 명시적 확인을 근거로 현재 마운트한 아카이브를 받아들일 수 있습니다. 접수 응답은 완료를 뜻하지 않으며 GET 상태로 결과를 확인합니다. 실패한 요청은 자동 재시도하지 않습니다. 원인을 점검한 뒤 재연결을 다시 요청하십시오. 운영 절차는 [아카이브 재연결](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관)을 참고하십시오.
+이 endpoint는 `202`와 `{"state":"queued"}` 또는 진행 중 상태를 반환하며 요청 처리 중 NAS I/O를 하지 않습니다. queued/running 상태의 중복 요청은 하나로 합치고 첫 요청의 누락 Run 정책을 유지합니다. 접수 대기 중 요청이 취소되면 `408`, Controller가 종료 중이면 `503`을 반환합니다. 두 경우 모두 새 작업을 등록하지 않습니다.
+
+원격 참조가 하나도 없으면 명시적 확인을 근거로 현재 마운트한 아카이브를 받아들일 수 있습니다. GET 상태로 완료 여부를 확인합니다. 실패한 요청은 자동 재시도하지 않습니다. 원인을 점검한 뒤 재연결을 다시 요청하십시오. 운영 절차는 [아카이브 재연결](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#로컬-기록과-nas-보관)을 참고하십시오.
 
 결과 행에는 `local`, `pending`, `archiving`, `archived`, `unavailable`(**Archive missing**) 중 하나인 `storage: {state, error?, updatedAt}`를 포함합니다. 누락 상태는 재시작 후에도 유지하며 모든 참조 객체를 검증할 때까지 복구 대기열 항목을 유지합니다. 저장 상태는 실험 상태나 배치 평균 구성을 바꾸지 않습니다. `sourceBytes`는 NAS 로그 조각과 로컬 후속 기록을 각각 한 번만 셉니다. 보관한 원본 다운로드·분석에는 NAS 응답이 필요하지만 목록·메모는 로컬 인덱스를 사용합니다. 기존 NAS 결과는 시작 시·주기적 백그라운드 인덱스가 발견하면서 화면에 나타납니다.
 
@@ -387,7 +389,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 | 상태 필드 | 의미 |
 |---|---|
 | `id`, `runId` | 분석 시도 ID와 원본 실행 ID. 재시도·갱신으로 새 시도가 생길 수 있음 |
-| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `10`. 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개 |
+| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `11`. 시나리오 버전, 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개입니다. |
 | `phase`, `processedBytes`, `totalBytes`, `progress` | 현재 단계와 로그 읽기 바이트 진행률(0–100). 읽기 100% 뒤에도 그래프·전파 계산과 저장이 남으므로 `state: completed`를 확인 |
 | `createdAt`, `startedAt`, `updatedAt`, `finishedAt` | 작업 시각. 아직 도달하지 않은 단계의 시각에는 의미가 없음 |
 | `sourceHash`, `sourceRevision`, `reused` | 원본 표본의 해시, 가벼운 변경 감지용 값, 해시 확인 후 기존 분석 재사용 여부 |
@@ -430,7 +432,7 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 통합 결과의 `reliability`는 `attempts`, `failed`, `canceled`, `interrupted`, `retries`, `failedAttemptRate`, `unknownAttempts`, `unverifiedRuns`, `incompleteRuns`, `environments`, `environmentChanged`, `warnings`를 제공합니다. 실제 시작한 시도와 삭제 후 보존된 시도 이력을 집계하며 미시작 대기 기록은 제외합니다. 실패율은 `failed / attempts`이고 지표 평균은 계속 최신 완료 회차만 사용합니다. 환경별 fingerprint, Run ID, Agent 스냅샷과 Controller 빌드 정보를 제공하지만 호스트 부하·미기록 네트워크 차이는 fingerprint 범위 밖입니다.
 
-결과는 `version: 1`, `analysisVersion: 10`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko#같은-실험의-반복-run-통합-평균)을 참고하십시오.
+결과는 `version: 1`, `analysisVersion: 11`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko#같은-실험의-반복-run-통합-평균)을 참고하십시오.
 
 `excluded`는 배열이며 모든 대상 Run이 기여하면 `[]`입니다. 기존 버전-1 저장 파일에서 제외 목록이 생략되거나 `null`이면 빈 목록으로 읽습니다. 저장 차트에도 이 해석을 적용하며 분석 JSON 다운로드는 원본 파일의 바이트를 보존합니다.
 
@@ -462,7 +464,7 @@ epoch는 준비 요청 하나를 식별합니다. 재사용하려면 Run ID, 요
 |---|---|---|---|
 | Agent → Controller | `POST` | `/api/v1/agents/register` | Agent instance 등록 |
 | Agent → Controller | `POST` | `/api/v1/agents/heartbeat` | Agent와 Peer snapshot 보고 |
-| Agent → Controller | `POST` | `/api/v1/events/batch` | batch당 최대 5000개 event 전달 |
+| Agent → Controller | `POST` | `/api/v1/events/batch` | 배치당 이벤트를 최대 5000개 전달합니다. Agent는 Controller가 `204`를 반환해야 배치 수신을 확인합니다. 프록시가 `202`를 반환하면 재시도를 위해 배치를 보관합니다. [저널 인덱스 갱신](results_ko.md) 중 `503`을 받으면 배치를 보관하고 다시 전송합니다. |
 | Controller → Agent | `GET` | `/api/v1/status` | Agent와 Peer 상태 갱신 |
 | Controller → Agent | `GET` | `/api/v1/status?view=agent` | Peer snapshot 없이 현재 Agent 인스턴스와 기능 지원 조회 |
 | Controller → Agent | `POST` | `/api/v1/registration/refresh` | 설정된 Controller에 인증된 재등록 후 Agent·Peer 상태 반환; Peer 재시작 없음 |
@@ -471,8 +473,8 @@ epoch는 준비 요청 하나를 식별합니다. 재사용하려면 Run ID, 요
 | Controller → Agent | `DELETE` | `/api/v1/nodes/{nodeId}` | Peer 하나의 종료 요청 |
 | Controller → Agent | `POST` | `/api/v1/nodes/{nodeId}/publish` | publish 요청 중계 |
 | Controller → Agent | `POST` | `/api/v1/nodes/{nodeId}/mesh-freeze` | ready Peer에서 허용한 GossipSub 메시 동결을 적용하고 응답 반환 |
-| Peer → Agent | `POST` | `/api/v1/nodes/{nodeId}/status` | 해당 Peer의 최신 상태 보고 |
-| Peer → Agent | `POST` | `/api/v1/telemetry` | telemetry batch 제출 |
+| Peer → Agent | `POST` | `/api/v1/nodes/{nodeId}/status` | 해당 Peer의 최신 상태를 보고합니다. 최초 준비 완료 보고 요청의 시간이 초과되면 실행 중인 Peer가 한 번 재시도합니다. |
+| Peer → Agent | `POST` | `/api/v1/telemetry` | telemetry 배치를 제출합니다. Agent 큐에 저장됐음을 확인하는 응답은 `204`입니다. 이 응답을 받을 때까지 Peer는 처음 보낸 요청 본문과 이벤트 ID를 그대로 재사용합니다. `503`의 `Retry-After`는 초 단위와 HTTP 날짜 형식을 모두 지원하며, 종료 시 남은 데이터를 보내는 20초 동안에도 적용합니다. |
 | Agent → Peer | `GET` / `POST` | `/health` / `/publish` | Peer HTTP API로 readiness 확인 또는 publish |
 | Agent → Peer | `POST` | `/mesh-freeze` | 해당 node·Run·generation에 메시 동결 적용 |
 
@@ -496,9 +498,15 @@ Controller 확인 이후 백그라운드 작업은 최근 종료 기록 64개만
 
 Controller 확인·로컬 정리를 기다리는 종료 기록 또는 이벤트 큐 진입을 기다리는 종료 표식이 각각 4,096개에 도달하면 새 Peer 생성은 `Retry-After: 1`과 함께 `503`을 반환합니다. 기존 Peer와 미전달 증거는 유지하고 Docker 제거 실패는 계속 용량을 점유합니다. 이력 조회·저장 I/O는 Agent 상태 잠금 밖에서 수행하며, 차단/이력 변경 번호를 재확인하여 디스크 조회와 정리가 교차할 때 오래된 생성 요청이 통과하지 못하게 합니다.
 
-telemetry 요청은 이벤트 5000개와 JSON 본문 10 MiB로 제한됩니다. Peer와 Agent는 이스케이프와 envelope를 포함한 인코딩 바이트 수로 batch를 나누며, 재시도에도 원본 순서와 이벤트 식별자를 유지합니다. 수락된 앞부분은 제거한 후 나머지를 전송합니다. 두 수신자는 admission 전에 모든 이벤트를 검사합니다. 단일 이벤트가 인코딩된 10 MiB batch에 들어갈 수 없으면 `413`을 반환하며 해당 요청의 이벤트는 하나도 수락하지 않습니다. Agent는 자신의 식별자로 정규화한 뒤 검사합니다. Controller에 직접 제출한 이벤트도 이 검사를 거치므로 저장 분석에서 읽을 수 없는 과대 로그 행을 만들지 않습니다.
+telemetry 요청은 이벤트 5000개와 JSON 본문 10 MiB로 제한됩니다. Peer와 Agent는 이스케이프와 envelope를 포함한 인코딩 바이트 수로 batch를 나눕니다. 재시도에도 원본 순서와 이벤트 식별자를 유지합니다. 전송자는 수락된 앞부분을 제거한 후 나머지를 보냅니다.
 
-Controller는 디코딩부터 영구 저장까지 telemetry 요청을 최대 두 개 수락합니다. 추가 요청은 최대 64개까지 본문을 읽지 않은 채 최대 1초 대기하며, 취소되면 대기를 해제합니다. 포화 시 `503`, `Retry-After: 1`을 반환하고 수신 확인을 하지 않으므로 Agent는 해당 batch를 보관하고 재시도합니다. 영구 저장 잠금을 기다리는 동안 취소되면 이벤트 수신 확인이나 쓰기 실패 기록 없이 디코더 슬롯을 반환합니다. 저장을 시작한 요청은 클라이언트 시간 초과 후 완료될 수 있지만 이벤트 식별자로 재시도의 이중 집계를 막습니다. 이 제한은 동시에 디코딩한 본문의 수를 제한하며 전체 Go heap 상한은 아닙니다.
+요청 최상위의 `events`와 `agentId` 필드는 각각 한 번만 사용할 수 있습니다. Agent와 Controller는 대소문자만 다른 필드 이름도 같은 이름으로 봅니다. 중복되면 이벤트를 하나도 저장하지 않고 `400`을 반환합니다. 이 검사는 배치 최상위 필드에 적용합니다. 각 이벤트에는 별도의 `agentId`를 넣을 수 있습니다.
+
+두 수신자는 접수 전에 모든 이벤트를 검사합니다. 이벤트 하나라도 인코딩된 10 MiB batch에 들어갈 수 없으면 `413`을 반환하고 해당 요청 전체를 거부합니다. Agent는 자신의 ID를 적용하고 Controller가 추가할 수 있는 나노초 정밀도의 UTC 수신 시각과 종료 메타데이터까지 고려합니다. Controller는 누락된 Agent ID를 채우고 수신 시각 규칙을 적용한 뒤 최종 크기를 검사합니다. 대역폭 표본에는 원본 측정 시각이 필요합니다.
+
+Agent와 Controller는 HTTP 수신부터 저장까지 이벤트 `fields`의 숫자를 보존합니다. 2⁵³을 초과하는 정수 리비전도 포함합니다. Controller가 중단된 저널 쓰기를 복구할 때는 최근 이벤트 목록에서도 이 정수를 보존합니다. 양쪽 모두 `1e400`처럼 저널 판독기의 부동소수점 범위를 넘는 값에는 `400`을 반환합니다. 원본 이벤트를 내보낼 때는 큰 정수를 보존하는 판독기를 사용하세요. 이전 로그에는 이미 반올림된 값이 있을 수 있습니다.
+
+각 Agent와 Controller는 디코딩부터 영구 저장까지 각각 최대 두 개의 telemetry 요청을 처리합니다. 추가 요청은 수신자별 최대 64개까지 본문을 읽지 않은 채 최대 1초 동안 기다립니다. 포화 시 수신 확인 없이 `503`과 `Retry-After: 1`을 반환하므로 송신자는 배치를 보관하고 재시도합니다. 큐 또는 영구 저장 잠금을 기다리다가 취소되면 이벤트 수신 확인이나 쓰기 실패 기록 없이 디코더 슬롯을 반환합니다. 이미 시작한 저장은 클라이언트 시간 초과 후에 완료될 수 있습니다. 재시도 시 이벤트 식별자로 이중 집계를 막습니다. 이 제한은 동시에 디코딩한 본문의 수에 적용됩니다. 전체 Go 힙 사용량에는 다른 메모리 할당도 포함됩니다.
 
 Agent는 수신 확인 전에 `<agent-data-dir>/telemetry-spool/`에 telemetry batch를 영구 저장합니다. 확인된 앞부분의 cursor를 저장하여 재시작 시 나머지를 재전송하고 Controller도 로컬 이벤트 batch를 디스크에 동기화한 뒤 수신 확인합니다. Agent에서 Controller로 보내는 이벤트는 시도마다 최대 30초를 사용하며 호출자의 제한 시간이 더 짧으면 그 제한을 따릅니다. 일반 heartbeat·제어 요청 제한은 유지합니다. Agent 교체 시 데이터 volume을 유지해야 합니다. 최소 한 번 전달 방식이므로 재전송 때 이벤트 ID를 유지하며, Peer에서 수락하지 못한 이벤트나 잃어버린 volume의 자료는 복원하지 못합니다.
 
@@ -506,7 +514,7 @@ Spool 복구는 파일 위치/Run 인덱스와 최대 5,000개 / 직렬화 기�
 
 `POST /api/v1/nodes`의 입장 전 거절에는 `X-KPL-Admission-Retry: not-created`와 `Retry-After`를 붙입니다. Controller는 예약을 반환하고 해당 Agent를 잠시 제외한 뒤 시나리오 context 안에서 재시도합니다. 미지정 배치는 다른 Agent를 사용할 수 있고, 지정/single-agent 배치는 대상을 유지합니다. 순차 업데이트 중에는 기존 telemetry·종료 증거 적체 오류 두 종류도 `Retry-After`가 있을 때 인식합니다. 일반 503/timeout은 무조건 재배치하지 않습니다.
 
-새 spool은 4 MiB 목표 `.jsonl` 파일에 batch를 모으고 체크섬 ACK journal을 사용하며, 기존 `.json`도 복구합니다. `format-v2.json` 표식으로 구버전 Agent가 새 형식의 미전달 자료를 무시하지 못하도록 합니다. 전달을 마친 정상 종료에서 표식과 빈 활성 파일을 제거합니다.
+새 spool은 4 MiB 목표 `.jsonl` 파일에 batch를 모으고 체크섬 ACK journal을 사용하며, 기존 `.json`도 복구합니다. `format-v2.json` 표식으로 구버전 Agent가 새 형식의 미전달 자료를 무시하지 못하도록 합니다. 시작할 때 미전달 JSONL 기록이 있고 표식이 없으면 요청을 받기 전에 표식을 다시 만듭니다. 표식을 만들거나 검증할 수 없으면 시작하지 않습니다. 전달을 마친 정상 종료에서 표식과 빈 활성 파일을 제거합니다. 시작 시 Agent 데이터 디렉터리 잠금을 보유한 상태에서 큐를 복구한 뒤, 최종 이름으로 바꾸기 전에 남은 `.spool-<숫자>` 임시 파일과 본문이 이미 제거된 Agent 생성 ACK 파일을 정리합니다. 미전달 본문에 연결된 ACK는 보존합니다.
 
 Agent 정상 종료 또는 `DELETE /api/v1/nodes`의 telemetry drain은 마지막 Peer 이벤트를 포함해 대기 큐와 이미 전송 중인 batch 모두 Controller의 수신 확인을 받을 때까지 기다립니다. 실패한 batch는 순서를 유지해 재시도하며, 제한 시간 내 수신 확인을 완료하지 못하면 drain 실패를 보고합니다.
 
@@ -520,7 +528,7 @@ Agent는 Controller가 cleanup에 사용하는 다음 endpoint도 제공합니�
 
 | Method | Agent path | 설명 |
 |---|---|---|
-| `POST` | `/api/v1/runs/{runId}/drain` | 해당 Run의 대기·전송 중 telemetry가 Controller에 수신 확인될 때까지 대기하며 기본 제한은 30초입니다. 선택 필드 `timeout`은 `2m` 이하의 양수 Go duration이며 잘못된 값은 `400`입니다. 성공 `204`, 실패 `503`입니다. 다른 Run의 전체 전달 완료를 요구하지 않으며 전송 순서는 유지합니다. |
+| `POST` | `/api/v1/runs/{runId}/drain` | 해당 Run의 대기·전송 중 telemetry를 Controller가 수신 확인할 때까지 대기하며 기본 제한은 30초입니다. 선택 필드 `timeout`은 `2m` 이하의 양수 Go duration이며 잘못된 값은 `400`입니다. 성공 `204`, 실패 `503`입니다. 워커가 종료된 뒤에도 재요청하면 저장된 `run_worker_failed` 오류를 반환합니다. Controller는 배치를 이어가기 전에 이전 시도를 정리할 때만 `cleanupOnly=true`를 사용합니다. 자원 정리와 telemetry 검증을 모두 통과한 뒤 해당 시도의 실패를 확인 처리합니다. 다른 Run의 전체 전달 완료를 요구하지 않으며 전송 순서는 유지합니다. |
 | `DELETE` | `/api/v1/runs/{runId}/nodes?generation=N` | unsigned `generation`이 필수이며, run fence를 N까지 원자적으로 높이고 이후 generation N 이하의 create를 거부하며 해당 generation의 기존 노드를 종료한 뒤 `202 Accepted`를 반환합니다. |
 
 수신 확인을 받지 못한 이벤트가 남은 채 drain 제한 시간이 끝나면 Agent는 `503`, `Retry-After: 1`과 `{"error":"run logs not fully delivered (175 remaining): context deadline exceeded","code":"run_telemetry_pending","remainingEvents":175}`를 반환합니다. 수치는 파일·바이트가 아니라 전송 중인 자료를 포함한 해당 Run의 이벤트 개수이며 전달 완료를 뜻하지 않습니다. Controller는 요청별 최대값과 남은 수집 시간 중 짧은 값을 요청하고 [최종 수집 제한](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko) 안에서 확인된 대기 응답을 재시도합니다. 동시에 요청하는 Agent는 최대 4개입니다. 이전 Agent의 `run logs not fully delivered (N remaining): ...` 응답도 재시도하며 그 외 실패는 오류로 유지합니다. 저장소 오류는 별도 오류로 유지하고 수락한 이벤트는 전달이 확인될 때까지 보존합니다.
@@ -578,7 +586,11 @@ Node metadata의 문자열 값 `meshFreezeEnabled`는 설정된 허용 여부, `
 
 Controller는 Peer별 준비 명령을 최대 세 번(최초 요청과 두 번의 재시도) 보냅니다. 일시적인 HTTP `503`/`504`, 네트워크 오류, 개별 요청 timeout만 재시도합니다. 재시도 전 각각 250 ms와 500 ms를 기다리며 취소 시 대기도 종료합니다. 매 시도마다 선택한 Peer의 실행 세대를 다시 검사하고 같은 계획을 보냅니다. 모든 시도는 같은 전체 phase 제한시간을 공유합니다. 검증 오류, Peer `409` 같은 영구 충돌과 잘못된 적용 응답은 재시도하지 않습니다. 정확한 계획의 prepare 응답을 모든 대상에서 받은 뒤에만 apply를 시작하며, apply는 자동 재시도하지 않습니다.
 
-준비 중 각 Peer는 최대 네 이웃에 동시에 연결합니다. 일시적인 연결 실패는 기존 명령 제한시간 안에서 재시도하며, 대기 간격은 250 ms부터 최대 2초까지 늘어납니다. 첫 시도에서 libp2p dial backoff가 발생하면 재시도 전에 해당 이웃의 backoff를 한 번 해제합니다. 이후 시도에서 발생한 backoff는 유지하며 다른 Peer나 전역 연결 설정은 바꾸지 않습니다. 취소 시 재시도 대기도 종료하고, 설정한 transport 연결 timeout을 계속 적용합니다. 이후 backoff가 발생해도 Peer의 timeout 진단에는 앞서 확인한 실제 연결 실패 원인을 보존합니다. 도달할 수 없는 Peer나 연결·자원 한도 문제는 재시도만으로 해결되지 않습니다.
+준비 중 각 Peer는 최대 네 이웃에 동시에 연결합니다. 즉시 접속할 수 있는 이웃이 대기 중인 이웃 네 개에 가로막히지 않도록 자신보다 Peer ID의 바이트 값이 큰 이웃부터 접속합니다. 아직 연결되지 않았다면 큰 쪽은 최대 20 ms 기다립니다. 한 번에 연결을 요청한 이웃 전체가 이 대기 시간을 공유합니다. 남은 제한시간이 20 ms 이하면 바로 시도합니다.
+
+일시적으로 연결에 실패하면 ID가 작은 쪽은 250 ms, 큰 쪽은 300 ms 후에 재시도합니다. 대기 간격은 최대 2초까지 두 배씩 늘어나므로 두 Peer가 같은 시점에 연결을 시도하다 실패해도 재시도 시점은 달라집니다. 첫 시도에서 libp2p dial backoff가 발생하면 해당 이웃의 backoff만 한 번 해제합니다. 이후 시도에서 발생한 backoff는 유지하며 시간 초과 진단에는 앞서 확인한 실제 연결 실패 원인을 보존합니다.
+
+구독을 기다리는 동안에는 500 ms마다 계획에 포함된 이웃 중 연결이 끊긴 Peer를 확인해 해당 이웃에게만 다시 연결을 시도합니다. 취소 요청과 기존 명령 제한시간, 설정한 연결 제한시간은 그대로 적용합니다. 이미 적용한 계획을 재시도할 때는 동결된 구성을 유지하며 끊긴 이웃에 다시 연결하지 않습니다.
 
 Agent는 잘못된 입력에 `400`, 대상 검사 실패·영구 Peer 오류·잘못된 적용 응답에 `502`를 반환합니다. Peer의 일시적인 `503`/`504` 응답은 그대로 전달하고, 일시적인 전달 오류는 `503`, 자체 요청 timeout은 `504`로 반환합니다. Peer는 잘못된 필드에 `400`, 식별자·기능 허용·계획 충돌에 `409`, 취소에 `503`, timeout에 `504`를 반환합니다. 두 endpoint 모두 내부 인증(`401`)과 POST(`405`)를 요구합니다. Controller의 prepare 단계 오류에는 apply가 시작되지 않았음을 표시합니다. 취소되거나 실패한 apply도 이미 적용되었을 수 있으며 분산 rollback은 제공하지 않습니다.
 
