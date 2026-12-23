@@ -22,7 +22,7 @@ Pareto lifetime `xm: 120s`, `alpha: 2.5` has mean **200s**. The three sequential
 
 1. Start ten stable boot peers with PubSub disabled and wait for their readiness.
 2. Start `churn-low`, `churn-medium`, and `churn-high` with `await: false`. Each job is sequential internally (`parallel: false`); the three executions overlap without a barrier synchronizing their first joins.
-3. Warm up for 5 minutes. Workers use the common Controller topic-discovery registry and GossipSub overlay. Do not wait for readiness of historical churn cohorts, which include expired nodes.
+3. Warm up for 5 minutes. Check worker connectivity and GossipSub mesh formation. The example leaves Controller topic discovery off. Do not wait for readiness of historical churn cohorts, which include expired nodes.
 4. Run 30 publish rounds, rotating **low → medium → high** ten times. Each round randomly selects up to ten distinct eligible publishers within its cohort. Each cohort gets at most 100 operations; churn can reduce successful publications. `group` filters publishers, not subscribers.
 5. Use 200,000-byte envelope payloads, `1s` delivery windows, exponential mean `12s` intra-round gaps, and 29 explicit `10s` inter-round waits. Empty cohorts still get the explicit wait.
 6. Collect for another 30 seconds, then `stop-all` cancels remaining jobs and removes this run's peers. Churn continues while its finite join budgets last.
@@ -48,7 +48,7 @@ Parameters come from **Prysm v7.1.8**, commit `51b5a75ebbadf05af22bd2601b5baf7a9
 
 Per-slot decay for `E` epochs is `0.01^(1/(32×E))`: P2 uses 20 epochs, P4 50, P7 10. The inactive mesh terms retain 5-epoch decay, threshold `16`, cap `160`, activation `25m36s`, and window `2s`. Keep both mesh weights zero for this baseline. Inspection runs every `1s`, independently of the `12s` decay interval.
 
-This is **KPL synthetic traffic with Prysm scoring**, using KPL discovery, Kademlia, envelopes, and the configured mesh degree `6/5/12` with `dScore: 3`. It does not reproduce Ethereum SSZ/snappy blocks, fork digests, consensus validation, or mainnet block timing. Ordinary transaction gossip belongs to Ethereum's [execution network](https://ethereum.org/developers/docs/networking-layer/); the selected baseline is the consensus `beacon_block` topic.
+This is **KPL synthetic traffic with Prysm scoring**, using Kademlia, KPL envelopes, and the configured mesh degree `6/5/12` with `dScore: 3`. It does not reproduce Ethereum SSZ/snappy blocks, fork digests, consensus validation, or mainnet block timing. Ordinary transaction gossip belongs to Ethereum's [execution network](https://ethereum.org/developers/docs/networking-layer/); the selected baseline is the consensus `beacon_block` topic.
 
 Lower delay may improve P2 first-delivery rewards; P1 also depends on mesh age. Measure that hypothesis rather than assuming a ranking. With P3/P3b disabled, slow delivery alone does not cause a delivery-deficit penalty. Valid synthetic traffic does not exercise Ethereum-specific P4 failures. Shared apparent IPs or protocol behaviour penalties can affect scores independently of delay. Short-lived peers rarely reach the one-hour P1 cap. `retainScore` is router policy for disconnected peers, not historical logging or persistence across new Peer IDs.
 

@@ -186,6 +186,8 @@ python3 scripts/ext/kpl_path_extract.py INPUT --out EMPTY_DIR --workers 4
 
 로컬 Run 디렉터리 또는 단일 Run ZIP에서는 확정된 `events-segment-*.jsonl`과 `observations-segment-*.jsonl`을 해당 활성 로그보다 먼저 읽습니다. 같은 원본을 중복 지정하지 마십시오. 지정한 Run ID에 해당하는 이벤트가 있어야 하며, NAS 입력은 아카이브의 Run ID와 선택한 ID도 일치해야 합니다. 같은 메시지 식별자로 독립 발행이 여러 번 일어나면 발행을 특정할 수 없으므로 해당 발행자에서 수신자까지의 시간 표본을 제외합니다. 같은 Agent에서도 시계 기준이 서로 다르면 직접 비교하지 않습니다.
 
+추출기는 `duplicate_candidates.csv.gz`에서 로컬로 표시된 사본과 발행 노드가 하나로 확인될 때 그 노드로 되돌아온 사본을 제외합니다. 익명 raw 발행에도 같은 규칙을 적용합니다. `1.1.2-nas`로 다시 처리할 때는 새 출력 디렉터리를 사용하십시오. `--check-existing`은 이전 버전에서 생성한 결과를 거부합니다.
+
 NAS 디렉터리는 `.kpl-archive.json`에 확정된 아카이브 객체와 조각을 입력으로 선택합니다. 아직 보관하지 않은 로컬 후속 기록을 포함하려면 `--local-current-root`를 사용하고, 선택적으로 전체 해시를 검증하려면 `--verify-archive-sha256`을 사용하십시오. 해시 검증은 원본 데이터를 한 차례 더 읽습니다. 이 옵션을 사용하면 선택된 모든 아카이브 로그 조각에 유효한 예상 SHA-256이 있어야 하며, 해시 누락이나 빈 값도 검증 실패로 처리합니다. 옵션을 생략하면 해시가 없는 기존 manifest도 계속 읽을 수 있습니다. `--work-dir`로 임시 SQLite 저장소를 로컬 SSD에 두십시오. 추출 완료를 기록하기 직전에 입력 목록과 메타데이터를 다시 확인합니다. 처리 중 새 조각이 생기면 기록이 끝난 뒤 다시 시도하십시오.
 
 [NAS Run 래퍼](https://github.com/k-p2p-lab/kpl-v3/blob/master/scripts/ext/kpl_extract_nas.py)는 manifest에 있는 여러 Run을 동시에 처리합니다. 기본 manifest는 `scripts/ext/kpl_extract_manifest.csv`입니다. 다음 예시는 최대 4개 Run을 동시에 실행하고 각 Run에 추출 워커 2개를 사용합니다.

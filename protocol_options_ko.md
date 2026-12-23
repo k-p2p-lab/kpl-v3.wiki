@@ -159,7 +159,7 @@ Router는 주소록 이벤트 구독이 실패하거나 닫혀도 취소 시점�
 |---|---|---|
 | `d` | 6 | 목표 mesh degree. |
 | `dLow` | 5 | Mesh 보충 기준. |
-| `dHigh` | 12 | Mesh pruning 기준. |
+| `dHigh` | 12 | GossipSub의 메시 정리, 수신 GRAFT 허용 및 라우터의 `EnoughPeers` 판정에 쓰는 메시 상한입니다. KPL의 연결 수나 탐색량을 설정하지 않습니다. |
 | `dScore` | 4 | Pruning할 때 유지할 고득점 Peer 수. |
 | `dOut` | 2 | 최소 outbound mesh 연결 수. |
 | `dLazy` | 6 | 최소 gossip 대상 수. |
@@ -177,8 +177,8 @@ Router는 주소록 이벤트 구독이 실패하거나 닫혀도 취소 시점�
 | `connectors` | 8 | Peer 교환(PX)과 직접 연결에 함께 사용하는 동시 연결 worker 수. |
 | `maxPendingConnections` | 128 | PX와 직접 연결 요청이 공유하는 대기 큐 한도. |
 | `connectionTimeout` | `30s` | 해당 연결의 timeout. |
-| `directConnectTicks` | 300 | Direct peer 재연결 검사 사이 heartbeat 수. 재접속 대상 전체가 큐에 들어갈 때는 대기 없이 접속할 이웃부터 처리합니다. |
-| `directConnectInitialDelay` | `1s` | 최초 직접 연결 요청을 큐에 넣기 전 대기 시간. 첫 연결과 재접속 모두 양쪽의 동시 접속을 줄이기 위해 ID가 큰 쪽이 해당 회차 시작부터 최대 20 ms 기다립니다. |
+| `directConnectTicks` | 300 | Direct peer 재연결 검사 사이 heartbeat 수. |
+| `directConnectInitialDelay` | `1s` | 최초 직접 연결 요청을 큐에 넣기 전 대기 시간. |
 | `opportunisticGraftTicks` | 60 | Opportunistic graft 검사 사이 heartbeat 수. |
 | `opportunisticGraftPeers` | 2 | Opportunistic graft에서 선택할 최대 Peer 수. 0이면 이 보충 방식을 끕니다. |
 | `graftFloodThreshold` | `10s` | 이른 반복 GRAFT에 penalty를 적용하는 기준 시간. |
@@ -300,7 +300,7 @@ Scoring은 계속 명시적으로 활성화해야 합니다(`gossipsub.score.ena
 
 각 관측에서 P5 애플리케이션 점수와 P6 IP colocation factor는 라우터가 해당 총점 계산에 사용한 값을 그대로 씁니다. Topic 항목은 점수를 매기는 topic 전체를 합산합니다. 가중치가 0이면 측정된 0이며, 측정 누락·inspection 비활성은 빈 구간입니다. Router inspector와 동일하게 연결 해제 후 보존 중인 상대 Peer 점수도 포함합니다. P3는 prune 후에도 활성 상태일 수 있으며, P3b는 상한이 적용된 총점에서 정확히 역산할 수 없습니다. 고정한 libp2p-pubsub 소스에 [점수 관측 확장](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md)을 적용하여 실제 활성 flag·누적 counter·snapshot 시각을 제공합니다. Router의 점수·감쇠·라우팅 산식은 유지하며, 늦게 실행된 callback이 최신 측정을 되돌리지 못하도록 합니다.
 
-Inspection마다 관측 Peer당 `peer_score` 이벤트 하나에 유효한 상대 Peer들의 항목별 count/mean/min/max를 기록합니다. 개별 상대 Peer·topic 행렬은 직렬화하지 않아 관측자·상대·topic 조합 수만큼 이벤트 크기가 늘어나지 않도록 합니다. 기존 telemetry 버퍼·유실 보고와 로컬 우선 결과 저장을 따릅니다. Node 상태에는 최신 `scoreSample`도 보고하며, Controller는 기존 5초 관측 주기에 측정 쌍 수로 가중한 그룹 통계를 `observations.jsonl`에 기록합니다. `max(30초, inspection 간격 × 2 + 5초)`보다 오래된 표본은 제외합니다. 그룹은 평가받는 상대가 아닌 **관측자** 기준입니다.
+Inspection마다 관측 Peer당 `peer_score` 이벤트 하나에 유효한 상대 Peer들의 항목별 count/mean/min/max를 기록합니다. 개별 상대 Peer·topic 행렬은 직렬화하지 않아 관측자·상대·topic 조합 수만큼 이벤트 크기가 늘어나지 않도록 합니다. 기존 telemetry 버퍼·유실 보고와 로컬 우선 결과 저장을 따릅니다. Node 상태에는 최신 `scoreSample`도 보고하며, Controller는 기존 5초 관측 주기에 측정 쌍 수로 가중한 그룹 통계를 `observations.jsonl`에 기록합니다. 측정 시각이 `max(30초, 검사 간격 × 2 + 5초)`보다 오래됐거나 관측 시각보다 5초 넘게 앞서면 전체 및 그룹별 관측에서 해당 구성요소와 함께 측정한 대상별 총점을 모두 제외합니다. 최신 상태 보고는 `reporting`에 계속 포함합니다. 총점만 보내는 구버전 Peer는 상태 보고 시각을 기준으로 합니다. 그룹은 **관측자** 기준입니다.
 
 점수 표본은 각 Peer 프로세스 내 inspection 순번을 포함하므로 시계 offset이 뒤로 보정되어도 Agent가 더 최신인 표본이나 빈 snapshot을 거부하지 않습니다. `observedAt`은 신선도 판단과 분석에 사용할 실제 보정 시각을 유지하며, 순서를 맞추려고 앞으로 당기지 않습니다. [점수 API 필드](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#score-components)를 참고하십시오.
 
@@ -360,7 +360,9 @@ Inspection마다 관측 Peer당 `peer_score` 이벤트 하나에 유효한 상�
 
 ### Discovery, author와 publication
 
-`discovery` 블록을 생략하면 기존 KPL의 용량을 고려하는 Controller discovery loop를 유지합니다. 명시적 `discovery.mode: controller`(`{}`도 동일)는 Controller 후보를 libp2p discovery pipeline으로 연결하고, `routing`은 Kademlia를 사용하며 namespace 앞에 run ID를 붙입니다. `none`은 topic discovery를 끕니다. Routing discovery에는 Kademlia와 provider 기능·저장소가 필요합니다. 이 설정은 별도 최초 bootstrap 연결 절차를 제거하지 않습니다.
+`gossipsub.discovery`를 생략하거나 `mode: none`으로 지정하면 토픽 탐색이 꺼집니다. `discovery: {mode: controller}`를 지정하면 Controller 후보를 libp2p에 제공합니다. 빈 블록 `{}`을 명시해도 `controller`를 사용합니다. `routing` 모드는 Kademlia를 사용하고 namespace 앞에 run ID를 붙입니다. 이 모드에는 Kademlia와 provider 기능·저장소가 필요합니다. [최초 bootstrap](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)은 독립적으로 동작합니다.
+
+탐색을 켜면 [libp2p PubSub](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/discovery.go)가 참여 중인 각 토픽을 약 1초마다 확인합니다. 라우터의 `EnoughPeers(topic, 0)`이 false인 동안 조회를 반복할 수 있습니다. 예를 들어 한 토픽에 GossipSub 피어 4명만 있으면 각 피어의 메시 이웃은 최대 3명으로 `dLow` 기본값 5보다 적습니다. 따라서 모두 연결된 상태에서도 조회가 이어질 수 있습니다. `limit`은 조회 한 번에 받을 후보 수를 제한합니다. 커넥터는 실제 연결 시도에 별도로 backoff를 적용합니다.
 
 `discovery.ttl`은 양수 advertisement TTL이며 `limit`은 요청할 양수 결과 한도입니다. Controller discovery의 TTL은 실제 광고를 새로 만들지 않는 callback의 갱신 주기이며 Controller 생존 판단은 계속 Agent 보고를 따릅니다. 선택적인 `connector`는 지수 connection backoff를 설정합니다.
 
@@ -385,7 +387,7 @@ Connector 블록이 없으면 libp2p 기본 connector를 사용합니다. Routin
 |---|---|
 | `readinessMinPeers` | Payload·timestamp 생성 전에 검사하는 0 이상 최소 `pubsub.ListPeers(topic)` 수. 알려진 원격 topic Peer 수이며 upstream `MinTopicSize`의 mesh 조건이나 수렴 보장이 아닙니다. |
 | `readinessTimeout` | 최대 `10s`인 선택적 양수 시간입니다. `readinessMinPeers`가 필요합니다. 라우터가 연결된 토픽 Peer 수를 집계하는 대기 시간도 포함하며 전체 발행 요청 기한 안에서 적용합니다. |
-| `local` | 기본 false. True는 local publication을 요청하고 원격 readiness 검사를 건너뛰며 해당 발행을 원격 세션 전달 지표에서 제외합니다. |
+| `local` | 기본값은 false입니다. true이면 현재 프로세스 안에서만 발행하고 원격 준비 확인을 건너뜁니다. 세션 지표와 연구 지표 모두 이 발행을 원격 전달 계산에서 제외합니다. |
 | `validatorData` | 프로세스 내부 map. 지원하는 `result`는 accept/reject/ignore이며 `useValidatorData`인 validator가 필요합니다. P2P wire에 직렬화하지 않습니다. |
 | `author` | 같은 identity 필드를 사용하는 발행별 author override. Private key와 signing 정책이 필수이며 `noAuthor` 또는 `local: true`와 함께 사용할 수 없습니다. |
 

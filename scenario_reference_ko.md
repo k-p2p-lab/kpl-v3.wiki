@@ -42,7 +42,7 @@
 
 재사용할 노드 설정은 최상위 `profiles` 맵에 정의합니다. join phase의 설정 결합 순서는 내장 `type`, 이름이 지정된 `profile`, phase 안의 `node` override 순서입니다. Phase의 `type`을 생략하면 지정 profile의 `type`으로 preset을 선택하고, 이것도 없으면 role에 따른 기본값을 사용합니다. `profile`은 정의된 프로필이나 내장 preset의 이름이어야 하며, `type`을 명시해도 알 수 없는 이름은 검증에 실패합니다. Pointer 기반 boolean과 숫자 제어값은 명시적인 `false`와 `0`도 보존하므로 `historyGossip: 0`처럼 lazy gossip을 끄는 실험도 표현할 수 있습니다. Legacy flat 숫자 필드에서는 0이 생략을 뜻하므로 명시적으로 0으로 override하려면 중첩 제어값을 사용하십시오.
 
-내장 `boot` type은 `gossipsub.enabled: false`를 설정합니다. bootstrap 노드도 PubSub에 참여시킬 때는 profile이나 phase의 `node` 블록에서 이를 명시적으로 `true`로 설정하십시오. 활성화한 boot 노드에는 아래에서 설명하는 해당 router에 맞는 parameter, scoring, inspection 옵션을 사용할 수 있습니다. [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml)이 이 opt-in 구성을 보여 줍니다. PubSub가 활성화된 Peer는 시작 직후와 이후 3초마다 topic별 Peer 수를 확인합니다. `DHigh`에 미달한 topic만 Controller에서 동일 run 세대·topic의 후보를 조회합니다. 각 Peer가 조건에 맞는 전체 후보를 rendezvous hash로 정렬하고 전체 connection budget과 retry backoff 범위에서 현재 topic Peer 수와 `DHigh`의 차이를 채웁니다. 주기와 대체 후보 동작은 [bootstrap과 topic discovery](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)를 참고하십시오. 실제 GRAFT mesh는 GossipSub가 구성하므로 DHT bootstrap, transport 후보, mesh 구성원은 서로 구분됩니다.
+내장 `boot` type은 `gossipsub.enabled: false`를 설정합니다. bootstrap 노드도 PubSub에 참여시킬 때는 profile이나 phase의 `node` 블록에서 이를 명시적으로 `true`로 설정하십시오. 활성화한 boot 노드에는 아래에서 설명하는 해당 router에 맞는 parameter, scoring, inspection 옵션을 사용할 수 있습니다. [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml)이 이 opt-in 구성을 보여 줍니다. 토픽 탐색을 생략하면 KPL은 연결을 자동 보충하지 않습니다. [bootstrap과 topic discovery](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)를 참고하십시오.
 
 ```yaml
 version: 2
@@ -273,7 +273,7 @@ Controller는 기존 대상 전체를 검사하고 모든 prepare 응답을 받�
 
 `stop-all`/`reset`은 schedule 잡을 취소하고 종료를 기다린 뒤 다음 세대의 상속 패치를 비웁니다. 중지·실패·자연 종료의 `onExit: cancel`은 남은 타이머를 취소합니다. 자연 Run 완료 시 Peer를 제거하고 워커 프로세스도 회수합니다. 재시도·이어하기·반복 Run은 원래 profile과 새 예약 상태로 시작합니다. 여러 schedule은 적용 시 직렬화하며 같은 기한에 겹치는 선택자의 순서를 seed로 고정하지 않습니다. 순서가 중요하면 하나의 변경 목록이나 명시적 잡 장벽을 사용하십시오.
 
-Controller `schedule_change`는 요청 패치·revision·단계·응답 수·지연을 보존합니다. Peer `profile_config_applied`는 확인한 유효 설정을, `profile_config_failed`는 불완전 적용을 기록합니다. 이는 설정 관측이며 측정 지연이나 메시 수렴을 의미하지 않습니다. 예제는 부트스트랩 Peer가 준비되면 기존 워커를 시작하고, 스케줄이 진행되는 동안 워커 두 대를 추가합니다. [내부 명령 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#profile-update-command)와 [전체 예제](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/scenario-v3-schedule.yaml)를 참고하십시오. Controller·Agent·Peer 이미지를 함께 재빌드·배포해야 합니다.
+Controller `schedule_change`는 요청 패치·revision·단계·응답 수·지연을 보존합니다. Peer `profile_config_applied`는 확인한 유효 설정을, `profile_config_failed`는 불완전 적용을 기록합니다. 이는 설정 관측이며 측정 지연이나 메시 수렴을 의미하지 않습니다. [내부 명령 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#profile-update-command)를 참고하십시오. Controller·Agent·Peer 이미지를 함께 재빌드·배포해야 합니다.
 
 ### Mesh freeze
 
@@ -456,8 +456,10 @@ phases:
 
 0이 아닌 scenario seed는 초기 상태, 조건에 맞는 후보 집합, readiness/job barrier가 같을 때 sample된 delay와 분포 sample, 무작위 선택 및 순서를 재현합니다. Peer identity는 `(run ID, 노드별 seed)` 조합마다 결정됩니다. 같은 조합은 같은 Peer ID를 만들지만, run ID가 다르면 실행 간 identity 충돌을 막기 위해 의도적으로 다른 Peer ID를 만듭니다. 따라서 같은 scenario seed는 실행 간 sampling과 순서를 재현하지만 run ID가 다르면 Peer ID까지 같아지지는 않습니다. `seed: 0`은 의도적으로 실행 시각 기반 seed를 선택합니다. 먼저 [`examples/smoke.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/smoke.yaml)을 확인하고, custom profile, 이종 worker type, 제한된 병렬 batch, background paced job은 [`examples/mixed-workers.yaml`](https://github.com/k-p2p-lab/kpl-v3/blob/master/examples/mixed-workers.yaml)을 참고하십시오.
 
+`mixed-workers.yaml` 예제는 발행 후 3초간 기다립니다. 기본 `deliveryWindow`는 10초입니다. 마감 전 시점에 수집한 분석에서는 발행이 대기 중으로 표시됩니다. 원본이 같은 저장 분석을 다시 열면 기존 분석 시점이 유지됩니다. 마감 후 같은 기록을 다시 판정하려면 **Analysis tools → Reanalyze**를 선택하십시오. 실행이 이미 종료됐어도 발행이 확정될 수 있습니다. 모든 구독자가 마감 전에 떠났다면 발행 시점 도달률과 수신 이벤트가 있어도 연속 구독 기준 도달률은 `N/A`입니다. 연속 구독 기준으로 측정하려면 마지막 전달 기간이 끝날 때까지 구독을 유지하세요.
+
 ## 실행 및 보존 한계
 
-Docker 런타임은 Peer마다 네트워크를 격리하고 노드별 P2P egress 조건을 지원합니다. `wait-ready`는 Peer 초기화와 API 준비 완료를 확인하며 mesh 수렴을 검증하지 않습니다. 주기적 topic discovery가 churn 중 transport 후보를 보강하지만 GossipSub heartbeat와 GRAFT 처리에는 여전히 수렴 시간이 필요합니다. 필요한 실험에는 별도 안정화 대기 단계를 추가하십시오. scenario seed는 앞서 설명한 조건에서 애플리케이션 sampling과 순서를 재현하지만, 커널의 packet impairment나 네트워크 타이밍까지 동일하게 재현하지는 않습니다. 선택적 [HopWave 전달](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko#hopwave)은 호환 빌드와 명시적 활성화가 필요합니다.
+Docker 런타임은 Peer마다 네트워크를 격리하고 노드별 P2P egress 조건을 지원합니다. `wait-ready`는 Peer 초기화와 API 준비 완료를 확인하며 mesh 수렴을 검증하지 않습니다. churn 중 GossipSub heartbeat와 GRAFT 처리로 메시가 수렴하려면 같은 토픽의 Peer 간 연결과 시간이 필요합니다. 필요한 실험에는 별도 안정화 대기 단계를 추가하십시오. scenario seed는 앞서 설명한 조건에서 애플리케이션 sampling과 순서를 재현하지만, 커널의 packet impairment나 네트워크 타이밍까지 동일하게 재현하지는 않습니다. 선택적 [HopWave 전달](https://github.com/k-p2p-lab/kpl-v3/wiki/protocol_options_ko#hopwave)은 호환 빌드와 명시적 활성화가 필요합니다.
 
 Agent는 확인된 종료 이력을 제한된 메모리 캐시에 남기고 오래된 기록은 로컬에 보관하며, 재등록 시 제한된 페이지로 다시 전송합니다. 한도와 복구 규칙은 [Agent 이력 보존](https://github.com/k-p2p-lab/kpl-v3/wiki/monitoring_ko#kpl-cpu와-메모리)을 참고하십시오. 완료 Run의 노드 신원은 수명 차단을 위해 로컬 디스크에 보존하며 초기화를 확인하면 Controller 전체 snapshot에서 큰 실행 이력을 해제합니다. 평상시 부분 heartbeat, discovery, dashboard SSE는 활성 노드와 전송할 변경 사항을 사용하여 전체 이력의 반복 처리를 피합니다. 대규모 parallel phase에는 `parallelism`을 명시하십시오. 생략하면 여전히 batch 전체의 동시 실행을 허용합니다.

@@ -65,9 +65,9 @@ Controller는 웹 접근과 인증 시도를 `<data-dir>/logs/access.jsonl`, `au
 | `POST` | `/api/v1/experiments/{id}/stop` | `X-KPL-Execution`으로 지정한 실행을 취소한 뒤 제한 시간 내 job 종료와 generation-fenced Peer cleanup 수행. 누락·과거 실행 ID는 `409` |
 | `POST` | `/api/v1/work-queue/{id}/cancel` | 실시간 실행 큐의 고유 작업 취소; 실행 중 정리는 슬롯 유지 |
 
-`/api/v1/bootstrap`의 `runId` query parameter는 필수입니다. Peer는 두 registry를 조회할 때 현재 `generation`을 함께 보냅니다. 선택 매개변수인 `generation`에는 양의 정수 하나를 지정하며, 이때 해당 세대의 Peer만 반환합니다. 값을 생략한 기존 클라이언트는 run 전체를 조회합니다. registry는 해당 run에서 준비 상태이고 유효한 identity와 address 정보가 있는 `boot` 노드만 반환하므로 동시에 실행되는 실험끼리 bootstrap peer를 발견하지 않습니다. `/api/v1/discovery`에는 표시된 query 세 개가 모두 필요하며 요청자 자신을 제외하고 실제 전달·mesh 결과가 아닌 설정상 topic 참가자를 반환합니다. `/api/v1/prometheus/agent-targets`는 기본 Swarm Prometheus 설정이 사용하는 읽기 전용 운영 endpoint이며 offline Agent와 유효한 metrics URL이 없는 Agent는 제외합니다.
+`/api/v1/bootstrap`의 `runId` query parameter는 필수입니다. Peer는 두 registry를 조회할 때 현재 `generation`을 함께 보냅니다. 선택 매개변수인 `generation`에는 양의 정수 하나를 지정하며, 이때 해당 세대의 Peer만 반환합니다. 값을 생략한 기존 클라이언트는 run 전체를 조회합니다. registry는 해당 run에서 준비 상태이고 유효한 identity와 address 정보가 있는 `boot` 노드만 반환하므로 동시에 실행되는 실험끼리 bootstrap peer를 발견하지 않습니다. `/api/v1/discovery`에는 표시된 query 세 개가 모두 필요하며 요청자 자신을 제외하고 설정상 topic 참가자를 `nodeId` 오름차순으로 반환합니다. `subscribed`는 설정한 구독 여부만 표시하며 선택 순서에 영향을 주지 않습니다. 실제 전달 결과와 mesh 관측값은 목록에 영향을 주지 않습니다. `/api/v1/prometheus/agent-targets`는 기본 Swarm Prometheus 설정이 사용하는 읽기 전용 운영 endpoint이며 offline Agent와 유효한 metrics URL이 없는 Agent는 제외합니다.
 
-Bootstrap 응답은 `{nodeId, peerId, addresses}` 항목 배열이며 비어 있으면 `null`입니다. Discovery와 달리 bootstrap은 Agent online 상태로 필터링하지 않습니다. Discovery는 후보가 없을 때 빈 배열을 반환하며 각 항목에는 `subscribed` flag도 포함합니다. 조건에 맞는 전체 후보를 반환하고, 요청하는 Peer가 [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)에 설명한 rendezvous 순위, connection budget과 retry를 적용합니다.
+Bootstrap 응답은 `{nodeId, peerId, addresses}` 항목 배열이며 비어 있으면 `null`입니다. Discovery와 달리 bootstrap은 Agent online 상태로 필터링하지 않습니다. Discovery는 후보가 없을 때 빈 배열을 반환하며 각 항목에는 `subscribed` flag도 포함합니다. Controller 탐색을 명시한 Peer는 `subscribed`에 우선순위를 주지 않고 전체 후보의 순위를 정한 뒤 요청한 결과 한도를 적용합니다. [토폴로지](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)를 참고하십시오.
 
 `/api/v1/prometheus/controller-targets`는 Controller의 `--metrics-url` (`KPL_CONTROLLER_METRICS_URL`)을 광고하며 미설정 시 `[]`를 반환합니다. 인증 없이 조회하는 읽기 전용 endpoint입니다. URL은 HTTP(S)의 `/metrics` 경로여야 하며 인증정보·query·fragment·loopback/unspecified 주소를 허용하지 않습니다. Swarm helper가 control 노드 주소와 `KPL_HTTP_PORT`로 자동 설정합니다.
 
@@ -127,7 +127,9 @@ Agent 레코드에는 선택적으로 `host: {nodeId, hostname, bootId, rebootEn
 
 브라우저는 `GET /api/v1/stream?view=dashboard&topology=0`으로 시작합니다. **Overview**를 켜면 `topology=1`로 새 연결을 열고, 끄면 `topology=0`으로 돌아갑니다. 연결마다 첫 데이터 snapshot은 선택한 **대시보드 view의 전체 기준 데이터**를 담은 `event: snapshot`이며, 이를 한 번 보낸 뒤, 변경이 있으면 최대 초당 1회 `event: snapshot_delta`를 보냅니다. 재접속은 항상 전체 데이터로 시작하므로 `Last-Event-ID` 재전송이 필요하지 않습니다. 유휴 연결도 시간에 따라 달라지는 값을 갱신하며, 15초 동안 변경이 없으면 `event: heartbeat`, `data: {}`를 보냅니다. SSE 주석과 달리 브라우저가 받을 수 있어 연결 무응답 감지에 사용합니다.
 
-`topology=0`은 상세 노드 projection과 간선 계산을 생략하며 `nodes: []`, `edges: []`를 보냅니다. 두 dashboard 모드는 모두 `topology: {included, total, ready, starting, other}`를 포함하고, 피어 수 정의는 [토폴로지 수명 상태 규칙](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#화면-사용법)을 따릅니다. 비활성 Agent와 stopping·stopped·failed Peer는 제외하며 레이어·topic 필터는 피어 수를 바꾸지 않습니다. Agent, 실험 진행 정보, 지표와 이벤트 요약은 두 모드 모두 제공합니다. 브라우저는 Overview가 Off이거나 로딩 중일 때 Transport links를 미상으로 표시합니다. `topology`를 생략하면 기존 dashboard 클라이언트를 위해 그래프를 포함합니다.
+`topology=0`은 상세 노드 projection과 간선 계산을 생략하며 `nodes: []`, `edges: []`를 보냅니다. 두 dashboard 모드는 모두 `topology: {included, total, ready, starting, other, peerGroups}`를 포함하고, 피어 수 정의는 [토폴로지 수명 상태 규칙](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#화면-사용법)을 따릅니다. 비활성 Agent와 stopping·stopped·failed Peer는 제외하며 레이어·topic 필터는 피어 수를 바꾸지 않습니다. Agent, 실험 진행 정보, 지표와 이벤트 요약은 두 모드 모두 제공합니다. 브라우저는 Overview가 Off이거나 로딩 중일 때 Transport links를 미상으로 표시합니다. `topology`를 생략하면 기존 dashboard 클라이언트를 위해 그래프를 포함합니다.
+
+선택 필드 `topology.peerGroups`는 표시 대상 피어 수를 `{runId, group, total, ready, starting, other}`로 나타냅니다. `metrics.peerGroups`가 있으면 측정 중인 실행의 그룹별 `{group, metrics}`를 포함합니다. 각 행에는 상위와 같은 측정 정의를 적용하고 그룹을 중첩하지 않습니다. 이벤트 지표가 없어도 토폴로지에 피어 수가 있을 수 있습니다. 누락된 행은 결측입니다. 최상위 지표는 실행 전체의 값을 유지합니다.
 
 snapshot 계산은 raw view, 그래프를 포함하는 dashboard view, 그래프를 제외하는 dashboard view별로 최대 하나씩 공유합니다. 그래프를 제외하는 view는 진행 중인 그래프 계산을 기다리지 않습니다. 취소된 조회는 즉시 대기를 끝내고 재접속은 해당 모드의 기존 계산을 기다립니다. 계산 중에는 첫 snapshot 이전에도 15초마다 heartbeat를 보냅니다. 초기 대기 중 heartbeat는 30초 연결 감시 타이머를 다시 설정하지만 Dashboard를 Live로 표시하거나 기존 화면 데이터를 교체하지는 않습니다. 지표 재구성은 Run별 잠금을 사용하며 Agent heartbeat·배치가 사용하는 Controller 인벤토리 잠금 밖에서 수행합니다.
 
@@ -384,14 +386,14 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 접수 단계는 보존된 로컬 메타데이터와 원본 revision만 확인하며 NAS 원본 파일을 열거나 NAS 읽기 슬롯을 기다리지 않습니다. 원본 바이트는 접수 후 백그라운드 worker가 열고 검사하므로 보관 원본이 없거나 읽을 수 없으면 작업 실패로 보고합니다. worker가 저장소를 기다리는 동안에도 실험 제어와 분석 상태 조회는 계속됩니다. 기존 완료 분석은 교체 작업 중이나 교체 실패 후에도 보존합니다.
 
-하나의 run 안에서는 독립된 관측 스냅샷의 그래프 메트릭을 병렬로 계산합니다. worker 수는 `min(4, max(1, GOMAXPROCS - 1))`이며 여러 CPU를 사용하는 Controller에서는 Go 실행 슬롯 하나를 여유로 남깁니다. 같은 그래프는 진행 중인 계산과 캐시를 공유하며 최대 256개를 보존합니다. 결과는 원래 관측 순서를 유지하고, `phase: graph metrics 완료/전체`는 계산이 끝난 관측 수를 표시합니다. 오류나 취소가 발생하면 남은 worker를 중단하고 종료를 기다립니다. 메트릭 정의와 캐시 분석 버전은 유지하며, 개별·배치·동기 분석에 모두 같은 계산 경로를 적용합니다.
+그래프 스냅샷, 메시지 전파, 수신 그룹 요약은 [분석 프로세스의 CPU 설정](https://github.com/k-p2p-lab/kpl-v3/wiki/swarm_deployment_ko#agent-분석)을 따릅니다. 각 단계의 워커 수는 해당 프로세스의 `GOMAXPROCS`와 독립적으로 처리할 수 있는 항목 수 중 작은 값이 상한입니다. 한 Run에서 최대 256개 그래프의 계산을 저장해 같은 입력에 대해 진행 중인 작업이나 완료된 결과를 공유합니다. 결과는 원래 관측 순서를 유지합니다. 진행 단계 `graph metrics 완료/전체`는 계산을 마친 관측 수를 표시합니다. 취소 또는 오류가 발생하면 대기 중인 작업을 중단하고 실행 중인 워커가 종료될 때까지 기다립니다. 배치와 동기 요청에서 개별 Run을 계산할 때도 같은 제한을 적용합니다.
 
 상태 `state`는 `idle`, `queued`, `running`, `completed`, `failed`, `canceled`, `interrupted`입니다. `idle`은 해당 저장 실행에 요청한 분석이 없다는 뜻입니다. 실패·취소·중단 작업은 다시 접수할 수 있습니다. 재시작 후 복구한 미완료 기록은 `interrupted`이며 정상 종료 과정에서 이미 `canceled`를 저장했을 수도 있습니다. 별도 작업 취소 endpoint는 없습니다. 삭제 가능한 저장 결과를 지우면 분석 작업도 취소하고 분석 파일을 제거합니다.
 
 | 상태 필드 | 의미 |
 |---|---|
 | `id`, `runId` | 분석 시도 ID와 원본 실행 ID. 재시도·갱신으로 새 시도가 생길 수 있음 |
-| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `11`. 시나리오 버전, 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개입니다. |
+| `version`, `analysisVersion` | 상태·응답 형식 버전 `1`, 현재 작업의 계산 버전 `12`. 시나리오 버전, 지표의 `definition`, 로그의 `rpcMetadataVersion`과 별개입니다. |
 | `phase`, `processedBytes`, `totalBytes`, `progress` | 현재 단계와 로그 읽기 바이트 진행률(0–100). 읽기 100% 뒤에도 그래프·전파 계산과 저장이 남으므로 `state: completed`를 확인 |
 | `createdAt`, `startedAt`, `updatedAt`, `finishedAt` | 작업 시각. 아직 도달하지 않은 단계의 시각에는 의미가 없음 |
 | `sourceHash`, `sourceRevision`, `reused` | 원본 표본의 해시, 가벼운 변경 감지용 값, 해시 확인 후 기존 분석 재사용 여부 |
@@ -414,9 +416,13 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 완료 후 `GET` 또는 `HEAD` `/api/v1/analysis-jobs/{id}/result?jobId={jobId}`는 전체 JSON, `/summary?jobId={jobId}`는 비교용 자료를 반환합니다. `jobId`를 지정하면 다른 분석 시도를 내려받지 않도록 확인하며 생략하면 현재 완료 시도를 선택합니다. 미완료·시도 불일치는 `409`, 실행 부재는 `404`, 잘못되거나 읽을 수 없는 저장 자료는 보통 `422`입니다. 경량 응답은 `observations`, `scoreTimeline`, `timeline`, `bandwidthTimeline`, `research.messages`를 빈 배열로 두고 `messageCount`·지표·집계·분포·적합 결과를 유지합니다. 개별 메시지 경로나 원본 시계열 용도로 사용할 수 없습니다. 두 응답 모두 `analysisId`, `analysisVersion`, 원본 경계 `asOf`를 포함합니다.
 
+`research.messageCount`는 로컬 전용 발행을 포함합니다. 전체·요약·배치 분석의 선택 필드 `research.localPublications`는 그중 로컬 전용인 발행 수입니다. `research.messages`에서 로컬 전용 항목은 `localPublication: true`와 `populationBasis: "local publication"`을 표시합니다. 원격 수신 대상, 수신 노드와 전달 지표는 비어 있습니다.
+
 `scoreTimeline`은 일반 관측 축약과 별도로 상세 점수 구성요소를 보존합니다. 그룹·측정점 필드, 한도와 결측 규칙은 [점수 구성요소 시계열](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko#score-component-timelines)에 정의합니다. 개별 전체 분석과 배치 분석에 보존하고 개별 비교용 요약에서는 빈 배열로 반환합니다.
 
 `research.receiverGroups`는 수신 피어 그룹(`group`; 빈 문자열은 정보 누락·충돌), 수신 대상 수, 메시지 수, 요약 통계, 경량 `overview`, 전파·중복·홉·eager/lazy 곡선과 기본 `latencyCDF`/`latencyHistogram`을 제공합니다. 지연 분포는 기본 지표 정의를, 나머지 그룹 곡선은 연구 지표 정의를 유지합니다. 그룹 자료는 배치 경량화 후에도 보존됩니다. 새 TraceEvent에는 선택 필드 `group`이 포함되며, 과거 분석은 화면용 다운샘플링 전에 전체 저장 그래프에서 그룹을 복원합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko#수신-그룹별-집계)을 참고하십시오.
+
+계산 버전 12에서 제공하는 `metrics.peerGroups`와 `groupSeries`는 `group`으로 대응시킵니다. 각 시리즈는 활동·대역폭·제어 구간과 각각의 폭, `summary`의 그래프·제어 통계, 차수 분포와 적합 결과를 담습니다. 전체 결과의 `members`는 이벤트를 기록한 노드 ID 목록입니다. `messageDuplicates`는 0부터 시작하는 `research.messages`의 위치별 누적 중복 곡선입니다. 배치와 비교용 결과는 두 상세 필드를 생략합니다. 비교용 요약은 활동·대역폭 구간도 비웁니다. `observations[].groups`와 `scoreTimeline`의 빈 이름은 실행 전체를, `metrics.peerGroups`, `groupSeries`, `research.receiverGroups`의 빈 이름은 소속 미상을 뜻합니다.
 
 `GET /api/v1/experiments/{id}/analysis`는 HTTP 대기 제한 2분의 동기 호환 경로입니다. 같은 중복 제거 백그라운드 작업을 접수·재사용하고 완료 JSON을 `200`으로 반환합니다. 요청 취소나 `504`는 HTTP 대기만 끝내며, 접수한 작업은 완료·명시적인 공통 큐 취소·Controller 종료까지 대기하거나 실행됩니다. 긴 대기·상태 조회·나중 다운로드에는 job API를 사용하십시오. 연구 정의는 [지표 가이드](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko#저장-결과-연구-지표), 보존 파일은 [결과 관리](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#분석-파일과-이미지-보존), 브라우저 조작은 [시각화](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko)에서 관리합니다.
 
@@ -430,11 +436,11 @@ Controller는 결과 삭제와 동일한 저장 잠금 아래 로컬 `current-ru
 
 배치 상태는 `reusedRuns`와 `analyzedRuns`를 추가로 제공할 수 있으며 값이 0이면 생략합니다. 두 값은 Run별 기여 결과의 재사용 수와 새 계산 수를 구분합니다. 배치 전체 snapshot을 재사용하면 완료 기여 Run을 재사용 수로 표시하며 이전 상태에는 두 필드가 모두 없을 수 있습니다. `Run N/M · reusing-analysis`는 캐시 재사용 진행 단계입니다. 일반 증분 집계는 분석 버전·정확한 원본 revision/hash·publication 확정 상태가 일치하는 Controller 로컬 `analysis-run-cache/<run-id>/` 항목만 재사용합니다. 새 Run이나 무효화된 Run은 원본 경로로 분석합니다. 캐시 누락·손상·크기 초과는 캐시 miss로 처리하며 `?refresh=1`은 이 항목들을 건너뜁니다. 현재 구성·배치 통계·신뢰성은 전체 선택 Run으로 다시 집계합니다. 기존 완료 배치 산출물에서 캐시를 구성할 수 있지만 개별 full 분석을 자동으로 가져오지는 않습니다. Run별 64 MiB 한도는 재사용 최적화에만 적용합니다. 원격 캐시 descriptor는 전송 프로토콜 2와 서로 일치하는 Controller/Agent 배포가 필요하며 이 전송 프로토콜은 위에 설명한 계산 버전과 별개입니다. [증분 배치 분석 보존](https://github.com/k-p2p-lab/kpl-v3/wiki/results_ko#증분-배치-분석)을 참고하십시오.
 
-구성원 서명에는 현재 완료 기여 Run의 원본 revision만 반영합니다. 제외된 시도와 이전 시도의 식별자·결과는 계속 반영하지만, 통계에 사용하지 않는 로그 변경으로 배치 평균의 원본 검증을 예약하지 않습니다.
+구성원 서명에는 현재 완료 기여 Run의 원본 revision만 반영합니다. 제외된 시도와 이전 시도의 식별자·결과는 계속 반영하지만, 통계에 사용하지 않는 로그 변경으로 배치 평균의 원본 검증을 예약하지 않습니다. Controller는 배치 입력을 선택할 때 재사용하거나 제외한 Run을 포함해 목록용 필드 `note`, `storage`, `sourceBytes`를 생략합니다. 현재 메모 미리보기, 보관 상태와 원본 크기는 저장 결과 목록에서 확인하십시오.
 
 통합 결과의 `reliability`는 `attempts`, `failed`, `canceled`, `interrupted`, `retries`, `failedAttemptRate`, `unknownAttempts`, `unverifiedRuns`, `incompleteRuns`, `environments`, `environmentChanged`, `warnings`를 제공합니다. 실제 시작한 시도와 삭제 후 보존된 시도 이력을 집계하며 미시작 대기 기록은 제외합니다. 실패율은 `failed / attempts`이고 지표 평균은 계속 최신 완료 회차만 사용합니다. 환경별 fingerprint, Run ID, Agent 스냅샷과 Controller 빌드 정보를 제공하지만 호스트 부하·미기록 네트워크 차이는 fingerprint 범위 밖입니다.
 
-결과는 `version: 1`, `analysisVersion: 11`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko#같은-실험의-반복-run-통합-평균)을 참고하십시오.
+결과는 `version: 1`, `analysisVersion: 12`, `aggregation: "equal-run-mean-v1"`, 배치·시도 ID, `expectedRuns`, `missingRuns`, `excluded`, `runs`, `summary`를 제공합니다. 선택 필드 `groupSummaries`의 행은 `group`과 그룹별 `summary`로 구성합니다. 해당 그룹이나 값이 없는 실행은 그 통계에서 제외하며 관측된 0은 포함합니다. `summary`는 `metrics.*`, `research.*`, `bandwidth.sentBytes`, `bandwidth.receivedBytes`별 `average`, `deviation`(run 간 표본 SD), `median`, `count`(유효 run 수)입니다. 결측 평균은 `null`, 유효 run 1개의 SD도 `null`입니다. `runs`는 그래프 지표·관측·대역폭·분포와 메시지 시계열/수신 곡선/기원 수를 담은 `research.overview`를 보존하고 원시 메시지·노드 경로를 생략합니다. 평균 차트의 축 정렬·분포 규칙은 [통합 평균 사용법](https://github.com/k-p2p-lab/kpl-v3/wiki/visualization_ko#같은-실험의-반복-run-통합-평균)을 참고하십시오.
 
 `excluded`는 배열이며 모든 대상 Run이 기여하면 `[]`입니다. 기존 버전-1 저장 파일에서 제외 목록이 생략되거나 `null`이면 빈 목록으로 읽습니다. 저장 차트에도 이 해석을 적용하며 분석 JSON 다운로드는 원본 파일의 바이트를 보존합니다.
 
@@ -530,7 +536,7 @@ Controller→Agent·Agent→Peer·telemetry 변경 endpoint는 설정한 canonic
 
 JSON 본문에는 값 하나만 있어야 합니다. 본문 한도 내의 후행 공백은 허용하며, 두 번째 JSON 값·유효하지 않은 후행 데이터·디코더 본문 한도 초과는 `400`을 반환합니다. Controller/Agent의 일반 JSON handler는 10 MiB, Peer `/publish`는 1 MiB, `/mesh-freeze`는 4 KiB 한도를 사용합니다. 시나리오 요청 envelope에는 위에서 설명한 별도 한도가 적용됩니다. Peer 내부에서 생성된 이벤트가 JSON으로 인코딩되지 않거나 단일 batch 한도를 넘으면 로그와 `telemetry_drop`에 유실 수를 남기고, 소스 sequence의 빈 번호를 유지한 채 후속 이벤트를 전송합니다. 네트워크 실패 시에는 대기 중인 batch를 보존해 재시도합니다.
 
-Peer `/publish`의 10초 발행 제한시간에는 다른 로컬 발행 뒤에서 기다리는 시간도 포함됩니다. 요청 취소나 제한시간 만료 시 현재 발행의 종료를 기다리지 않고 대기에서 빠져나오며, gate/readiness 대기 중에는 `504`를 반환합니다. 대기 중 취소된 요청은 발행하거나 성공 `publish` 이벤트를 남기지 않습니다. 발행 시각은 기존처럼 gate와 readiness 대기 이후에 기록합니다.
+Peer `/publish`의 10초 발행 제한시간에는 다른 로컬 발행 뒤에서 기다리는 시간도 포함됩니다. 요청 취소나 제한시간 만료 시 현재 발행의 종료를 기다리지 않고 대기에서 빠져나오며, gate/readiness 대기 중에는 `504`를 반환합니다. 대기 중 취소된 요청은 발행하거나 성공 `publish` 이벤트를 남기지 않습니다. 발행 시각은 기존처럼 gate와 readiness 대기 이후에 기록합니다. Peer API는 30초 동안 쓰지 않은 HTTP 연결을 닫습니다. Agent의 Run 워커용 제어 클라이언트와 실험 게이트웨이는 25초 동안 쓰지 않은 연결을 먼저 닫습니다. 처리 중인 명령은 각 명령의 제한시간을 따릅니다. KPL은 실패한 발행 명령을 자동 재전송하지 않습니다.
 
 Agent는 Controller가 cleanup에 사용하는 다음 endpoint도 제공합니다.
 
@@ -594,15 +600,15 @@ Node metadata의 문자열 값 `meshFreezeEnabled`는 설정된 허용 여부, `
 
 성공 `200` 응답은 `{nodeId, peerId, topologyId, stage, topic, frozen, neighbors}`이며 `neighbors`는 정확한 Peer ID 목록을 정렬한 값입니다. Apply 응답은 `frozen: true`여야 합니다. Agent와 Controller는 식별자·이웃 목록을 검사한 뒤 같은 Peer 실행 세대인지 다시 확인합니다. Peer 작업 제한은 30초이고, 하위 단계의 timeout 응답을 받을 여유를 두어 Agent→Peer 요청은 35초, Controller→Agent 요청은 40초까지 기다립니다. 전체 [시나리오 timeout](https://github.com/k-p2p-lab/kpl-v3/wiki/scenario_reference_ko#topology-formation)이 더 짧으면 해당 제한을 우선합니다. 응답 유실 뒤 이미 적용한 동일 계획을 명시적으로 다시 제출하는 것은 허용하며, 물리 링크가 사라졌어도 멤버십 일치 시 성공합니다. 다른 적용 계획은 충돌입니다. Prepare 성공은 원격 상태를 예약하지 않으므로 apply에서 현재 조건을 다시 검사합니다.
 
-Controller는 Peer별 준비 명령을 최대 세 번(최초 요청과 두 번의 재시도) 보냅니다. 일시적인 HTTP `503`/`504`, 네트워크 오류, 개별 요청 timeout만 재시도합니다. 재시도 전 각각 250 ms와 500 ms를 기다리며 취소 시 대기도 종료합니다. 매 시도마다 선택한 Peer의 실행 세대를 다시 검사하고 같은 계획을 보냅니다. 모든 시도는 같은 전체 phase 제한시간을 공유합니다. 검증 오류, Peer `409` 같은 영구 충돌과 잘못된 적용 응답은 재시도하지 않습니다. 정확한 계획의 prepare 응답을 모든 대상에서 받은 뒤에만 apply를 시작하며, apply는 자동 재시도하지 않습니다.
+Controller는 대상 Peer마다 `prepare`를 최대 세 번 전송하며 재전송 전 250 ms, 500 ms씩 기다립니다. 일시적인 HTTP `503`/`504`, 통신 오류, 응답 누락·중단, 개별 요청 시간 초과에만 재전송합니다. 취소하면 대기도 중단합니다. 매번 대상 Peer의 실행 세대를 다시 확인하며 같은 계획과 원래의 phase 제한시간을 유지합니다. 계획 충돌, 검증 실패, 계획과 일치하지 않는 응답은 해당 단계를 종료합니다. 모든 Peer에서 정확한 계획의 준비 응답을 받은 뒤 `apply`를 한 번 전송합니다.
 
 준비 중 각 Peer는 최대 네 이웃에 동시에 연결합니다. 즉시 접속할 수 있는 이웃이 대기 중인 이웃 네 개에 가로막히지 않도록 자신보다 Peer ID의 바이트 값이 큰 이웃부터 접속합니다. 아직 연결되지 않았다면 큰 쪽은 최대 20 ms 기다립니다. 한 번에 연결을 요청한 이웃 전체가 이 대기 시간을 공유합니다. 남은 제한시간이 20 ms 이하면 바로 시도합니다.
 
-일시적으로 연결에 실패하면 ID가 작은 쪽은 250 ms, 큰 쪽은 300 ms 후에 재시도합니다. 대기 간격은 최대 2초까지 두 배씩 늘어나므로 두 Peer가 같은 시점에 연결을 시도하다 실패해도 재시도 시점은 달라집니다. 첫 시도에서 libp2p dial backoff가 발생하면 해당 이웃의 backoff만 한 번 해제합니다. 이후 시도에서 발생한 backoff는 유지하며 시간 초과 진단에는 앞서 확인한 실제 연결 실패 원인을 보존합니다.
+일시적으로 연결에 실패하면 ID가 작은 쪽은 250 ms, 큰 쪽은 300 ms 후에 재시도합니다. 대기 간격은 최대 2초까지 두 배씩 늘어납니다. KPL은 명령 이전부터 적용된 libp2p dial backoff도 그대로 둡니다. 구독을 기다리는 동안 500 ms마다 계획에 포함된 이웃 중 연결이 끊긴 Peer에게만 다시 연결을 시도합니다. 모든 시도는 준비 명령과 함께 종료하며 명령 제한시간과 취소, 설정한 연결 제한시간을 따릅니다.
 
-구독을 기다리는 동안에는 500 ms마다 계획에 포함된 이웃 중 연결이 끊긴 Peer를 확인해 해당 이웃에게만 다시 연결을 시도합니다. 취소 요청과 기존 명령 제한시간, 설정한 연결 제한시간은 그대로 적용합니다. 이미 적용한 계획을 재시도할 때는 동결된 구성을 유지하며 끊긴 이웃에 다시 연결하지 않습니다.
+Peer는 준비와 적용, 독립적인 mesh freeze 명령을 한 번에 하나씩 처리합니다. 현재 계획의 `prepare`가 중복되면 첫 실행을 기다린 뒤 성공 또는 실패 결과를 그대로 반환합니다. 적용하기 전까지는 새 계획 ID로 현재 계획을 교체할 수 있습니다. 같은 계획 ID로 다른 토픽이나 다른 이웃 ID 집합을 보내면 충돌로 처리합니다. `apply`는 준비에 성공한 경우에만 실행하며 적용 시점에 이웃 자격을 다시 확인합니다. 적용에 성공한 뒤 같은 `apply`를 받으면 멤버 구성을 바꾸지 않고 응답을 반환합니다. 두 단계 모두 동결 후 끊긴 이웃을 다시 연결하지 않습니다. 명시한 `directPeers`에는 해당 라우터의 자체 동작 규칙이 계속 적용됩니다.
 
-Agent는 잘못된 입력에 `400`, 대상 검사 실패·영구 Peer 오류·잘못된 적용 응답에 `502`를 반환합니다. Peer의 일시적인 `503`/`504` 응답은 그대로 전달하고, 일시적인 전달 오류는 `503`, 자체 요청 timeout은 `504`로 반환합니다. Peer는 잘못된 필드에 `400`, 식별자·기능 허용·계획 충돌에 `409`, 취소에 `503`, timeout에 `504`를 반환합니다. 두 endpoint 모두 내부 인증(`401`)과 POST(`405`)를 요구합니다. Controller의 prepare 단계 오류에는 apply가 시작되지 않았음을 표시합니다. 취소되거나 실패한 apply도 이미 적용되었을 수 있으며 분산 rollback은 제공하지 않습니다.
+Agent는 잘못된 입력에 `400`, 대상 검사 실패·영구 Peer 오류·잘못된 적용 응답에 `502`를 반환합니다. Agent와 Run 워커는 Peer의 일시적인 `503`/`504` 응답을 보존합니다. 토폴로지 응답이 누락되거나 중단되면 `503`, 요청 시간이 초과되면 `504`를 반환합니다. 실험 게이트웨이가 `/topology`를 전달할 때도 Peer에 도달하지 못하거나 제한시간을 넘기면 같은 상태 코드를 사용합니다. Peer는 잘못된 필드에 `400`, 식별자·기능 허용·계획 충돌에 `409`, 취소에 `503`, timeout에 `504`를 반환합니다. 두 endpoint 모두 내부 인증(`401`)과 POST(`405`)를 요구합니다. Controller의 prepare 단계 오류에는 apply가 시작되지 않았음을 표시합니다. 취소되거나 실패한 apply도 이미 적용되었을 수 있으며 분산 rollback은 제공하지 않습니다.
 
 Controller의 `topology_generated`에는 모델·파라미터·실제 seed·생성기 버전·그래프 크기를 기록합니다. `topology_assignment`는 노드별 예정 이웃·선택적 좌표와 `evidence: "planned"`를 보존합니다. `topology_stage`는 prepare/apply 응답 수와 아래 필드를 기록합니다. Peer의 `topology_applied`는 로컬에서 확인한 계획 ID·토픽·이웃을 한 번 기록하며 일반 telemetry의 전달·유실 규칙을 따릅니다. 전체 이웃 목록은 저장 로그에 보존하고 최근 이벤트 목록에서는 제외합니다. 활성 간선은 계속 런타임 메시 snapshot으로 관측합니다. 타입은 [`internal/model/topology_command.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/model/topology_command.go)에 있습니다.
 

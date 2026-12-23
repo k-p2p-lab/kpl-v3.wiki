@@ -22,7 +22,7 @@ Worker profile 사이에서는 지연만 다릅니다. Balanced 배치로 각 �
 
 1. PubSub를 끈 안정적인 boot 10개를 생성하고 readiness를 기다립니다.
 2. `churn-low`, `churn-medium`, `churn-high`를 `await: false`로 시작합니다. 각 job 내부는 `parallel: false`로 간격을 유지합니다. 세 실행은 겹치지만 첫 join을 같은 시각에 맞추는 barrier는 아닙니다.
-3. 공통 topic discovery와 GossipSub overlay에 참여하며 5분간 warm-up합니다. 이미 종료된 노드도 포함하는 누적 churn 그룹에는 readiness barrier를 적용하지 않습니다.
+3. 5분간 준비하면서 worker 간 연결과 GossipSub 메시 형성을 확인합니다. 이 예제는 Controller 토픽 탐색을 끈 상태로 실행합니다. 이미 종료된 노드도 포함하는 누적 churn 그룹에는 readiness barrier를 적용하지 않습니다.
 4. **저지연 → 중지연 → 고지연**을 10회 순환하여 총 30 round를 실행합니다. 매 round는 해당 그룹의 조건에 맞는 publisher를 중복 없이 최대 10개 선택합니다. 그룹당 최대 100회이며 실제 성공은 churn으로 줄어들 수 있습니다. `group`은 발행자만 제한하고 다른 그룹의 구독자를 제외하지 않습니다.
 5. 200,000바이트 envelope, 수신 기한 `1s`, round 내부 평균 `12s` 지수분포 간격을 사용합니다. Round 사이에는 총 29번의 명시적 `10s` 대기를 두어 후보가 없어도 시간을 보냅니다.
 6. 마지막 30초 동안 더 수집한 뒤 `stop-all`로 남은 job을 취소하고 이 run의 Peer를 정리합니다. Churn은 유한한 join 예산이 남아 있는 동안 계속됩니다.
@@ -48,7 +48,7 @@ Worker profile 사이에서는 지연만 다릅니다. Balanced 배치로 각 �
 
 `E` epoch에 대한 slot당 decay는 `0.01^(1/(32×E))`입니다. P2는 20 epoch, P4는 50, P7은 10입니다. 비활성 mesh 항목도 5 epoch decay, threshold `16`, cap `160`, activation `25m36s`, window `2s`로 기록했습니다. 이 기준 실험에서는 두 mesh 가중치를 모두 0으로 유지합니다. 점수 inspection은 `1s`이며 decay의 `12s`와 별개입니다.
 
-이 실험은 **Prysm 스코어 파라미터를 적용한 KPL 합성 트래픽**입니다. Discovery·Kademlia·envelope는 KPL 구현이며 mesh degree도 설정한 `6/5/12`, `dScore: 3`을 사용합니다. Ethereum SSZ/snappy 블록, fork digest, 합의 검증이나 mainnet 블록 발행 일정을 재현하지 않습니다. 일반 트랜잭션 gossip은 [실행 계층 네트워크](https://ethereum.org/developers/docs/networking-layer/)의 역할이며 선택한 기준은 합의 계층의 `beacon_block`입니다.
+이 실험은 **Prysm 스코어 파라미터를 적용한 KPL 합성 트래픽**입니다. Kademlia와 KPL envelope를 사용하며 mesh degree도 설정한 `6/5/12`, `dScore: 3`을 사용합니다. Ethereum SSZ/snappy 블록, fork digest, 합의 검증이나 mainnet 블록 발행 일정을 재현하지 않습니다. 일반 트랜잭션 gossip은 [실행 계층 네트워크](https://ethereum.org/developers/docs/networking-layer/)의 역할이며 선택한 기준은 합의 계층의 `beacon_block`입니다.
 
 지연이 낮으면 P2 최초 전달 보상을 더 받을 수 있다는 가설을 관측합니다. P1은 mesh 체류 시간에도 영향을 받으므로 지연순 점수 순위를 보장하지 않습니다. P3/P3b가 꺼져 있어 느린 전달만으로 전달 부족 벌점이 생기지는 않습니다. 정상 합성 메시지는 Ethereum 고유의 P4 검증 실패도 만들지 않습니다. 동일한 외부 IP로 보이는 Peer나 프로토콜 행동 벌점은 지연과 별개로 점수를 바꿀 수 있습니다. 짧은 churn 수명에서는 한 시간짜리 P1 cap까지 도달하는 경우가 드뭅니다. `retainScore`는 연결 해제 Peer에 대한 router 정책이며 점수 이력 저장이나 새로운 Peer ID로의 승계가 아닙니다.
 

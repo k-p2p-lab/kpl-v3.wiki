@@ -12,9 +12,13 @@ PNG를 생성하지 않고 여러 저장 결과의 CSV를 내려받으려면 **S
 
 선택한 분류 안에서 **Search Metrics**로 이름·키워드·지표 ID를 대소문자 구분 없이 검색합니다. **Metric Type**은 Nodes & Peers, Topology, Delivery & Propagation, Control Traffic, Peer Scores, Bandwidth 등의 종류별 그룹을 필터링합니다. **Sort Within Groups**는 기본 순서, A–Z, Z–A를 지원하며 현재 조건에 맞는 지표 수를 표시합니다. **Clear Filters**는 검색과 종류 조건을 초기화합니다. 검색·정렬·분류를 바꿨다가 돌아와도 펼친 차트를 유지하며 준비된 이미지를 재사용합니다. 지표 제목은 단어 첫 글자의 대문자 표기를 통일하고 GossipSub·PageRank·FRT·ms 등 고유 표기와 단위를 유지합니다.
 
-Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/도달률/DRC·eager/lazy 추정을 All Peers와 수신 피어 그룹별로 함께 봅니다. 배치 평균과 PNG·CSV에도 같은 그룹 구분을 유지하며 과거 그룹 정보가 없으면 Unknown Group으로 표시합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko#수신-그룹별-집계)을 참고하십시오.
+**Peer Group**에서 개별 실행, 배치 평균과 요약 표의 대상 그룹을 선택합니다. 선택을 바꾸면 브라우저가 현재 분석 자료로 미리 보기를 다시 만듭니다. 지표 검색어와 정렬 순서는 유지합니다. 배치에는 해당 그룹이 관측된 완료 실행 수를 표시하며 각 통계에도 그 값에 기여한 실행 수를 따로 표시합니다. **Incomplete evidence**는 선택한 범위의 측정 기록에 누락이 있음을 나타냅니다. 시도 이력, 실행 환경과 신뢰성 경고는 배치 전체를 기준으로 합니다.
 
-**Download ZIP**은 검색·종류 필터·펼침 상태와 관계없이 모든 분류의 PNG와 CSV를 ZIP으로 저장합니다. 개별 결과와 배치 결과에 같은 구성을 적용합니다. 배치 요약 표도 Common과 GossipSub를 구분하며, 저장된 `research.node_count` 통계는 기존 GossipSub 모집단을 유지하므로 **GossipSub Node Count**로 명시합니다.
+**All Peers**를 선택하면 Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/도달률/DRC·eager/lazy 추정을 All Peers와 수신 피어 그룹별로 함께 봅니다. 배치 평균과 PNG·CSV에도 같은 그룹 구분을 유지하며 과거 그룹 정보가 없으면 Unknown Group으로 표시합니다. [수신 그룹별 집계 기준](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko#수신-그룹별-집계)을 참고하십시오.
+
+**Message images**는 선택한 그룹의 수신자를 집계하고 전달 경로상의 중간 피어도 그림에 남깁니다. 테두리만 있는 원은 그룹 밖의 중간 피어입니다. 경로 CSV에는 노드당 한 행을 기록합니다. 선택한 `peer_group`에서 수신한 피어를 셀 때는 `path_context=false`인 행만 사용합니다. 실행 비교에는 같은 그룹이 있는 결과를 선택합니다. 업로드한 곡선과 과거 참조 자료는 원래 범위를 유지합니다.
+
+**Download ZIP**은 검색·종류 필터·펼침 상태와 관계없이 선택한 그룹의 모든 분류에 대한 PNG와 CSV를 ZIP으로 저장합니다. 이미지 출처, CSV 및 차트 정의에 선택한 그룹을 기록합니다. **Download full analysis JSON**은 항상 전체 분석 결과를 반환합니다. 개별 결과와 배치 결과에 같은 구성을 적용합니다. 배치 요약 표도 Common과 GossipSub를 구분하며, 저장된 `research.node_count` 통계는 기존 GossipSub 모집단을 유지하므로 **GossipSub Node Count**로 명시합니다.
 
 창이나 브라우저를 닫아도 접수한 서버 분석은 계속됩니다. 같은 실행의 중복 요청은 기존 작업을 재사용합니다. 새 분석·원본 확인은 실험과 같은 [실행 큐](https://github.com/k-p2p-lab/kpl-v3/wiki/experiments_ko#다음-실험-예약)를 사용합니다. 실험 대기·실행 중에도 Images·배치 평균을 예약할 수 있고 선행 작업·Peer 정리 후 계산합니다. 접수 한도·취소는 [분석 API](https://github.com/k-p2p-lab/kpl-v3/wiki/api_ko#백그라운드-분석)를 따릅니다. 읽기 100% 이후에도 그래프 계산과 저장이 남을 수 있습니다. 완료 데이터는 Controller 재시작 후에도 보존됩니다. 진행 중 재시작한 작업은 `interrupted`가 되며 **Retry**로 다시 시작합니다. 네트워크 요청만 실패한 경우 Retry는 기존 작업에 연결합니다. PNG 변환과 비교 수식 계산은 창을 열었을 때 브라우저에서 수행합니다.
 
@@ -34,7 +38,7 @@ Delivery & Propagation에서는 지연·전파·중복·홉·메시지별 FRT/�
 
 - 기존 v3 지연 CDF·히스토그램, 메시지 활동, Peer 점수, lifecycle.
 - GossipSub·Kademlia·Transport별 평균 차수, v2의 비잎 분모 차수, 직경·평균 최단 경로, clustering, betweenness·PageRank·degree·closeness·eigenvector 중심성, assortativity, modularity, 연결된 노드 쌍의 비율을 별도 이미지로 표시.
-- 전체 그룹 GossipSub 차수 확률·누적분포와 가중 Student-t 적합. 이 차트는 GossipSub 분류에 표시.
+- GossipSub 분류에서 전체 피어 또는 선택한 그룹의 차수 확률·누적분포와 가중 Student-t 적합을 볼 수 있습니다.
 - 전파·중복 누적곡선, 선형·로그 시간 축과 복합 패널, hop 확률·누적분포, 메시지별 FRT·reachability·DRC, eager/lazy 추정과 미확인 경로.
 - IHAVE/IWANT 등의 RPC 수, control entry 수, message-ID 참조 수, GRAFT/PRUNE 전이와 reciprocal 논리 간선 수.
 - 전체·프로토콜별 송수신 kbit/s와 누적 KiB. 대역폭은 libp2p 스트림 사용량이며 회선 용량, IP/TCP 헤더·재전송·관리 API 트래픽을 포함하지 않습니다.
@@ -65,6 +69,8 @@ PNG/CSV ZIP에는 평균 차트 정의, 포함·제외 run 정보와 전체 요�
 4. **Compare selected runs**를 누릅니다. 선택된 서버 분석은 창을 닫아도 계속됩니다. 다시 비교할 때 완료 캐시를 사용합니다.
 
 저장 목록을 다시 불러오거나 창을 닫으면 이전 브라우저 작업을 취소합니다. 취소한 작업의 늦은 응답은 현재 선택이나 이미지를 덮어쓰거나 추가 분석 요청을 보내지 않습니다. 이미 접수된 서버 작업은 계속 실행됩니다.
+
+반복 평균과 범용 산점도의 CSV에서 `n`은 Y값을 측정한 실행 수입니다. 관측한 0은 세고 결측은 제외합니다. 분포를 겹쳐 표시할 때는 기여한 곡선 수를 셉니다. 적합한 차수 분포의 밀도는 차수마다 표본 수가 다를 수 있습니다. 서로 다른 평균 두 개를 비교하거나 표본 수가 없는 요약을 불러와서 하나의 기여 수를 정할 수 없으면 비워 둡니다.
 
 생성 항목은 반복 평균·표본 SD 음영, 차이/`target/(target+baseline)`/비율, 범용 산점도, FRT–DRC와 도달률 색상, 기준점 화살표, 2목적/3목적 Pareto, 가중 점수, i/f 그룹 그림, lazy 기여 추정, v2의 중복 회귀식 4개, Student-t 파라미터의 단변량·다변량 이차 회귀, 관측·적합·예측 비교 및 곡선 overlay입니다. Degree predictions에는 `Dlow,D,Dhigh`를 한 줄씩 입력하여 모델 분포를 만듭니다.
 

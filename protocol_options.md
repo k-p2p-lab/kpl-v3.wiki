@@ -159,7 +159,7 @@ The router retains its address book until cancellation even if its event subscri
 |---|---|---|
 | `d` | 6 | Target mesh degree. |
 | `dLow` | 5 | Mesh repair threshold. |
-| `dHigh` | 12 | Mesh pruning threshold. |
+| `dHigh` | 12 | GossipSub upper mesh threshold for pruning, inbound GRAFT admission and the router’s `EnoughPeers` check. It does not set a KPL connection or discovery quota. |
 | `dScore` | 4 | High-scoring peers retained during pruning. |
 | `dOut` | 2 | Minimum outbound mesh connections. |
 | `dLazy` | 6 | Minimum gossip recipient count. |
@@ -177,8 +177,8 @@ The router retains its address book until cancellation even if its event subscri
 | `connectors` | 8 | Concurrent workers shared by peer exchange (PX) and direct peers. |
 | `maxPendingConnections` | 128 | Queue limit shared by PX and direct connection requests. |
 | `connectionTimeout` | `30s` | Timeout for those connections. |
-| `directConnectTicks` | 300 | Heartbeats between direct-peer reconnect checks. The Peer queues immediate dials first when there is room for the entire set of pending direct peers. |
-| `directConnectInitialDelay` | `1s` | Time before queuing the first direct connections. For each initial or retry batch the larger Peer ID waits at most 20 ms from the start of the batch to reduce simultaneous dials. |
+| `directConnectTicks` | 300 | Heartbeats between direct-peer reconnect checks. |
+| `directConnectInitialDelay` | `1s` | Time before queuing the first direct connections. |
 | `opportunisticGraftTicks` | 60 | Heartbeats between opportunistic graft checks. |
 | `opportunisticGraftPeers` | 2 | Maximum peers selected by an opportunistic graft. Zero disables this graft. |
 | `graftFloodThreshold` | `10s` | Interval used to penalize early repeated GRAFT requests. |
@@ -300,7 +300,7 @@ Scoring remains opt-in (`gossipsub.score.enabled: true`). A positive `scoreInspe
 
 The inspector uses the same P5 application score and P6 IP colocation factor as the router total for that snapshot. Topic terms are summed across scored topics. Zero weights produce measured zeros; missing/disabled inspection produces gaps. Retained disconnected-peer scores are included, matching the router inspector. P3 may stay active after pruning, and P3b cannot be recovered reliably from a capped total. The pinned libp2p-pubsub copy has a [score inspection extension](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/KPL-CHANGES.md) exposing the actual activation flag, sticky counter and snapshot time. Router scoring/decay/routing arithmetic is unchanged, and out-of-order callbacks cannot overwrite newer measurements.
 
-Each inspection emits one `peer_score` event per observing Peer with component count/mean/min/max across valid scored peers. No per-pair/topic matrix is serialized; this bounds event size rather than multiplying it by every observer/target/topic combination. Events follow existing telemetry buffering/drop reporting and local-first result storage. The node status also carries the latest `scoreSample`; the Controller records pair-count-weighted group statistics in `observations.jsonl` on its existing five-second observation cycle. Samples older than `max(30s, 2 × inspection interval + 5s)` are excluded. Group names identify the **observer**, not the scored target.
+Each inspection emits one `peer_score` event per observing Peer with component count/mean/min/max across valid scored peers. No per-pair/topic matrix is serialized; this bounds event size rather than multiplying it by every observer/target/topic combination. Events follow existing telemetry buffering/drop reporting and local-first result storage. The node status also carries the latest `scoreSample`; the Controller records pair-count-weighted group statistics in `observations.jsonl` on its existing five-second observation cycle. The Controller omits component statistics and the paired per-target scores from both Run and observer-group observations when the inspection is older than `max(30s, 2 × inspection interval + 5s)` or more than five seconds ahead of the observation. A current status report still counts toward `reporting`. Legacy Peers that supply totals alone use status freshness. Group names identify the **observer**.
 
 Score samples carry an inspection sequence within each Peer process, so a backwards clock-offset correction cannot make the Agent reject a newer sample or an empty snapshot. `observedAt` retains the corrected observation time for freshness and analysis; it is not forced forward to establish ordering. See the [score API fields](https://github.com/k-p2p-lab/kpl-v3/wiki/api#score-components).
 
@@ -360,7 +360,9 @@ An omitted feature list uses the library's feature mapping for a known protocol 
 
 ### Discovery, authors, and publication
 
-An omitted `discovery` block retains KPL's capacity-aware Controller discovery loop. Explicit `discovery.mode: controller` (also the mode of `{}`) uses Controller candidates through libp2p's discovery pipeline; `routing` uses Kademlia and prefixes the namespace with the run ID; `none` disables topic discovery. Routing discovery requires Kademlia with providers and provider storage enabled. These options do not remove the separate initial bootstrap connection procedure.
+Omitting `gossipsub.discovery` or setting `mode: none` leaves topic discovery off. Use `discovery: {mode: controller}` to supply Controller candidates to libp2p. An explicitly present `{}` also selects `controller`. Mode `routing` uses Kademlia and prefixes the namespace with the run ID. It requires Kademlia with providers and provider storage enabled. [Initial bootstrap](https://github.com/k-p2p-lab/kpl-v3/wiki/topology#bootstrap-and-topic-discovery) runs independently.
+
+With discovery enabled, [libp2p PubSub](https://github.com/k-p2p-lab/kpl-v3/blob/master/third_party/go-libp2p-pubsub/discovery.go) checks each joined topic about once a second. It may repeat a lookup while the router’s `EnoughPeers(topic, 0)` returns false. For example, four GossipSub peers sharing a topic can each have at most three mesh neighbors, below the default `dLow` of five. Lookups can continue even when all four are connected. `limit` bounds the number of candidates per lookup. The connector applies backoff to connection attempts separately.
 
 `discovery.ttl` is a positive advertisement TTL and `limit` is a positive requested result limit. For Controller discovery, TTL controls renewal of the no-op advertisement callback; Controller liveness still follows Agent reports. An optional `connector` configures exponential connection backoff:
 
@@ -385,7 +387,7 @@ Without a connector block, libp2p supplies its connector defaults. Routing disco
 |---|---|
 | `readinessMinPeers` | Nonnegative minimum `pubsub.ListPeers(topic)` count, checked before generating payloads and timestamps. This is a known remote topic-peer count, not an upstream `MinTopicSize` mesh predicate or convergence guarantee. |
 | `readinessTimeout` | Optional positive duration up to `10s`. Requires `readinessMinPeers`. The limit includes waiting for the router to count connected topic peers and stays within the overall publish request deadline. |
-| `local` | Default false. True requests a local publication, bypasses remote readiness, and excludes that publication from remote session-delivery metrics. |
+| `local` | Default false. When true, publish only within this process and skip remote readiness. Both session and research metrics exclude it from remote delivery calculations. |
 | `validatorData` | Process-local map; supported `result` values are accept/reject/ignore and require a validator with `useValidatorData`. It is not serialized onto the P2P wire. |
 | `author` | Per-publication author override using the same identity fields; requires a private key and a signing policy, and cannot use `noAuthor` or be combined with `local: true`. |
 

@@ -77,7 +77,7 @@ Docker Peer lifetime은 v2의 ServiceCreate 반환에 대응하는 **Docker crea
 
 ## 초기 연결과 메시지 크기
 
-Peer는 v2처럼 TCP/Noise/Yamux를 명시적으로 사용합니다. Worker는 bootstrap 후보를 seed로 섞고 첫 연결 성공에서 초기 접속을 끝냅니다. bootstrap 전체 timeout은 목록 조회와 dial에도 적용됩니다. PubSub 시작 후 v3는 3초 간격으로 topic별 Peer 수를 확인하며 `DHigh` 미달 시 Controller에서 동일 run·topic의 후보를 조회하여 transport 연결을 보충합니다. 후보 순위·연결 예산·실패 재시도는 [`internal/peer/discovery.go`](https://github.com/k-p2p-lab/kpl-v3/blob/master/internal/peer/discovery.go)에 구현되어 있으며 실제 mesh는 GossipSub가 선택합니다. 이 추가 discovery 경로는 v2와 다르므로 DHT/GossipSub 파라미터가 같더라도 연결 구조와 churn 복구가 달라질 수 있습니다.
+Peer는 v2처럼 TCP/Noise/Yamux를 명시적으로 사용합니다. Worker는 bootstrap 후보를 seed로 섞고 첫 연결 성공에서 초기 접속을 끝냅니다. bootstrap 전체 timeout은 목록 조회와 dial에도 적용됩니다. KPL은 GossipSub 메시 상한까지 연결을 자동으로 보충하지 않습니다. [토픽 탐색](https://github.com/k-p2p-lab/kpl-v3/wiki/topology_ko#bootstrap과-topic-discovery)을 명시적으로 켜면 DHT와 GossipSub 파라미터가 일치하더라도 연결 구조와 churn 복구가 달라질 수 있습니다.
 
 v2의 `size`는 PubSub에 전달되는 무작위 바이트 길이입니다. v3에서 `payloadEncoding: raw`를 사용하면 `payloadSize`가 정확히 그 길이입니다. libp2p framing, 서명, TCP/IP 헤더까지 포함한 패킷 크기를 뜻하지는 않습니다. 기본 `envelope`는 전파 지연 계측을 위한 JSON과 base64 때문에 더 큽니다. `topic: '*'`는 선택한 노드가 가진 모든 발행 가능한 topic에 각각 메시지를 발행합니다.
 

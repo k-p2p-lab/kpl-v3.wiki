@@ -20,7 +20,9 @@
 - 키보드 초점을 받으면 상세가 열립니다. Left/Right로 이전·다음 카드, Home/End로 첫·마지막 카드로 이동합니다. Enter/Space는 상세를 열고 닫으며, Escape 또는 행 바깥 클릭·탭으로 닫습니다.
 - **How delivery is measured**는 행 바로 아래에 유지합니다. 설명과 펼침 상태는 실시간 갱신 중에도 유지됩니다.
 
-**Online Agents**와 **Ready Peers**는 전체 클러스터, 메시지·대역폭 카드는 **Run metrics**에 표시된 실행을 대상으로 합니다. **Observation quality**의 대표 값은 `Receipt / Continuity / Start` 순서의 각 unknown 수이며, 서로 겹칠 수 있는 범주를 합산하지 않습니다. 펼치면 전체 레이블과 outcome 수를 확인할 수 있습니다.
+**All peers**를 선택하면 **Online Agents**와 **Ready Peers**는 클러스터 전체를, 메시지·대역폭 카드는 **Run metrics**에 표시된 실행을 기준으로 합니다. **Peer group**에서 그룹을 선택하면 해당 실행에서 그 그룹에 속한 Ready Peer 수, 연결 수와 [그룹별 측정값](https://github.com/k-p2p-lab/kpl-v3/wiki/experiment_metrics_ko#수신-그룹별-집계)을 확인할 수 있습니다. **Windows**에는 그룹이 발행한 메시지의 수신 기간과 이 그룹의 수신자에 대해 평가를 마친 기간이 표시됩니다. 수신만 하는 그룹은 처음 기간이 끝나기 전까지 **N/A**로 표시될 수 있습니다. **Mature**와 **Pending**은 이 그룹에서 발행한 메시지를 세고, 도달률은 이 그룹의 수신 대상을 기준으로 계산합니다. 그룹 내 전송 연결과 다른 그룹에 닿은 연결을 각각 한 번씩 셉니다. Overview를 끄면 피어 수는 유지하고 연결 수는 미상으로 표시합니다. Agent 상태와 여유 용량은 항상 클러스터 전체 기준입니다. 실행이 바뀌면 선택을 초기화합니다.
+
+**Observation quality**의 대표 값은 `Receipt / Continuity / Start` 순서의 각 unknown 수이며, 서로 겹칠 수 있는 범주를 합산하지 않습니다. 펼치면 전체 항목명과 수신 결과별 건수를 확인할 수 있습니다. 선택한 범위의 측정 기록에 누락이 있으면 **Incomplete evidence**가 표시됩니다. 위 세 가지 건수가 모두 0이어도 표시될 수 있습니다.
 
 Run이 완료·실패·취소되면 해당 실험의 캐러셀 수치는 초기 N/A·0으로 돌아갑니다. 카드는 그대로 유지하며 다음 run이 시작되면 새 수치를 표시합니다. 클러스터 수치는 실시간 상태를 유지하고 최종 측정값은 **Saved results**에서 확인합니다.
 
